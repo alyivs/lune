@@ -110,7 +110,7 @@ final class Translate {
                     }
                     if (done == null) {
                         tab.web.evaluateJavascript("window.__neonTr&&__neonTr.fail(" + id + ")", null);
-                        tab.act.toast("couldn't translate ✧");
+                        tab.act.toast("Couldn't translate that text");
                     } else {
                         String safe = done.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
                         tab.web.evaluateJavascript("window.__neonTr&&__neonTr.apply(" + id + "," + safe + ")", null);

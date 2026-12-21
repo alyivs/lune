@@ -6328,42 +6328,36 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         floatingSheet(header, body, 66);
     }
 
-    private static final int GREEN = 0xFF4ADE80;
-
-    /** On/off key: green with the dot on the right when on. */
-    private FrameLayout switchPill(boolean on) {
-        FrameLayout f = new FrameLayout(this);
-        View knob = new View(this);
-        knob.setBackground(Ui.round(0xFFFFFFFF, Ui.dp(this, 11)));
-        f.addView(knob, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER_VERTICAL));
-        paintPill(f, on);
-        return f;
-    }
-
-    private void paintPill(FrameLayout f, boolean on) {
-        f.setBackground(Ui.round(on ? GREEN : Ui.a(Ui.TEXT, 0x30), Ui.dp(this, 15)));
-        View knob = f.getChildAt(0);
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) knob.getLayoutParams();
-        lp.leftMargin = Ui.dp(this, on ? 25 : 3);
-        knob.setLayoutParams(lp);
-    }
-
-    /** Paints green whatever shows "translating" when the open page is already translated. */
+    /** Paints honey whatever shows "translating" when the open page is already translated. */
     private void tintIfTranslated(Tab t, View v, boolean badge) {
         if (t == null || t.web == null) {
             return;
         }
         t.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
             if ("true".equals(r)) {
-                v.setBackground(badge ? Ui.round(Ui.a(GREEN, 0x33), Ui.dp(this, 15)) : greenRing(20));
+                v.setBackground(badge ? Ui.round(Ui.a(Ui.HONEY, 0x33), Ui.dp(this, 15)) : honeyRing(20));
             }
         });
     }
 
-    private android.graphics.drawable.GradientDrawable greenRing(int radius) {
-        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(GREEN, 0x30), Ui.dp(this, radius));
-        g.setStroke(Ui.dp(this, 2), GREEN);
+    private android.graphics.drawable.GradientDrawable honeyRing(int radius) {
+        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(Ui.HONEY, 0x30), Ui.dp(this, radius));
+        g.setStroke(Ui.dp(this, 2), Ui.HONEY);
         return g;
+    }
+
+    private static final String[] TR_CODES = {"pt", "en", "es", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "ar", "hi", "tr", "nl", "pl", "id"};
+    private static final String[] TR_ENGLISH = {"Portuguese", "English", "Spanish", "French", "German", "Italian", "Japanese", "Korean", "Chinese", "Russian", "Arabic", "Hindi", "Turkish", "Dutch", "Polish", "Indonesian"};
+    private static final String[] TR_NATIVE = {"Português", "English", "Español", "Français", "Deutsch", "Italiano", "日本語", "한국어", "简体中文", "Русский", "العربية", "हिन्दी", "Türkçe", "Nederlands", "Polski", "Bahasa Indonesia"};
+    private static final String[] TR_GREETING = {"Olá!", "Hello!", "¡Hola!", "Bonjour!", "Hallo!", "Ciao!", "こんにちは!", "안녕하세요!", "你好!", "Привет!", "مرحبا!", "नमस्ते!", "Merhaba!", "Hallo!", "Cześć!", "Halo!"};
+
+    private int trIndex() {
+        for (int i = 0; i < TR_CODES.length; i++) {
+            if (TR_CODES[i].equals(PageTranslator.lang)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     /** Automatic translation per site: turns on the current site and lists (with an option to remove) the ones already on. */
@@ -6382,14 +6376,19 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         header.addView(grab, grabp);
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.badge(this, "文", 44, 20, GREEN, Ui.a(GREEN, 0x26)), new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        top.addView(Ui.badge(this, "文", 44, 20, 0xFFFFFFFF, Ui.HONEY), new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        TextView ttl = Ui.label(this, "文  ⇄  A", 26, GREEN);
+        TextView ttl = Ui.label(this, "Translation", 22, Ui.TEXT);
         ttl.setGravity(Gravity.START);
-        ttl.setLetterSpacing(0.08f);
+        ttl.setTypeface(Ui.medium());
+        ttl.setLetterSpacing(0.02f);
         titles.addView(ttl);
+        TextView sub = Ui.label(this, "Read any page in your language", 13, Ui.DIM);
+        sub.setGravity(Gravity.START);
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0);
+        titles.addView(sub);
         top.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(top);
         String here = cur != null && cur.url != null && cur.url.startsWith("http") ? Tab.host(cur.url) : "";
@@ -6400,33 +6399,33 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             LinearLayout card = new LinearLayout(this);
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
-            card.setElevation(Ui.dp(this, 3));
             LinearLayout words = new LinearLayout(this);
             words.setOrientation(LinearLayout.VERTICAL);
-            TextView name = Ui.label(this, here, 18, Ui.TEXT);
+            TextView name = Ui.label(this, here, 16, Ui.TEXT);
             name.setGravity(Gravity.START);
             name.setTypeface(Ui.medium());
-            TextView state = Ui.label(this, "", 18, Ui.DIM);
+            TextView state = Ui.label(this, "", 12, Ui.DIM);
             state.setGravity(Gravity.START);
+            state.setPadding(0, Ui.dp(this, 3), 0, 0);
             words.addView(name);
             words.addView(state);
             card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            FrameLayout pill = switchPill(on[0]);
-            card.addView(pill, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 30)));
+            Ui.Toggle tg = new Ui.Toggle(this, on[0]);
+            card.addView(tg, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 30)));
             Runnable paint = () -> {
-                paintPill(pill, on[0]);
-                state.setText(on[0] ? "✓" : "○");
-                state.setTextColor(on[0] ? GREEN : Ui.DIM);
+                state.setText(on[0] ? "Auto-translate on" : "Auto-translate off");
+                state.setTextColor(on[0] ? Ui.HONEY : Ui.DIM);
                 android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
                         android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                        on[0] ? new int[]{Ui.a(GREEN, 0x40), Ui.a(GREEN, 0x0C)} : new int[]{Ui.a(Ui.TEXT, 0x18), Ui.a(Ui.TEXT, 0x08)});
+                        on[0] ? new int[]{Ui.a(Ui.HONEY, 0x40), Ui.a(Ui.HONEY, 0x0C)} : new int[]{Ui.a(Ui.TEXT, 0x18), Ui.a(Ui.TEXT, 0x08)});
                 bg.setCornerRadius(Ui.dp(this, 24));
-                bg.setStroke(Ui.dp(this, 1), on[0] ? Ui.a(GREEN, 0x88) : Ui.a(Ui.TEXT, 0x22));
+                bg.setStroke(Ui.dp(this, 1), on[0] ? Ui.a(Ui.HONEY, 0x88) : Ui.a(Ui.TEXT, 0x22));
                 card.setBackground(bg);
             };
             paint.run();
             card.setOnClickListener(v -> {
                 on[0] = !on[0];
+                tg.set(on[0], true);
                 Store.autoTranslateSet(this, here, on[0]);
                 paint.run();
                 if (on[0] && cur != null) {
@@ -6434,112 +6433,82 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 }
             });
             Ui.press(card);
-            body.addView(card, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams cardp = new LinearLayout.LayoutParams(-1, -2);
+            cardp.topMargin = Ui.dp(this, 6);
+            body.addView(card, cardp);
         }
         sites.remove(here);
-        // Target language: flags in a grid; the chosen one turns green.
-        String[][] langs = {{"pt", "🇧🇷"}, {"en", "🇺🇸"}, {"es", "🇪🇸"}, {"fr", "🇫🇷"}, {"de", "🇩🇪"}, {"it", "🇮🇹"}, {"ja", "🇯🇵"}, {"ko", "🇰🇷"},
-                {"zh-CN", "🇨🇳"}, {"ru", "🇷🇺"}, {"ar", "🇸🇦"}, {"hi", "🇮🇳"}, {"tr", "🇹🇷"}, {"nl", "🇳🇱"}, {"pl", "🇵🇱"}, {"id", "🇮🇩"}};
-        // Discrete language picker: a pill with the current flag; tapping opens a strip of codes that slides sideways.
-        String[] cur0 = null;
-        for (String[] l : langs) {
-            if (l[0].equals(PageTranslator.lang)) {
-                cur0 = l;
+        // Target language: slide to cycle, tap to preview each one as a card.
+        int at = trIndex();
+        Runnable[] rebind = {null};
+        LinearLayout langRow = pickRow(roundMark(Icons.GLOBE, Ui.TEXT), "Translate into", TR_ENGLISH[at]);
+        java.util.function.IntConsumer langPick = i -> {
+            PageTranslator.lang = TR_CODES[i];
+            Store.trLang(this, TR_CODES[i]);
+            valueOf(langRow).setText(TR_ENGLISH[i]);
+            if (rebind[0] != null) {
+                rebind[0].run();
             }
-        }
-        TextView pill = Ui.label(this, "🌐  " + (cur0 == null ? "" : cur0[1] + " " + cur0[0].toUpperCase()) + "  ▾", 16, GREEN);
-        pill.setGravity(Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable pg = Ui.round(Ui.a(GREEN, 0x1A), Ui.dp(this, 20));
-        pg.setStroke(Ui.dp(this, 1), Ui.a(GREEN, 0x55));
-        pill.setBackground(pg);
-        pill.setPadding(Ui.dp(this, 14), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
-        pill.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-        LinearLayout controls = new LinearLayout(this);
-        controls.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams controlsp = new LinearLayout.LayoutParams(-1, -2);
-        controlsp.topMargin = Ui.dp(this, 12);
-        body.addView(controls, controlsp);
-        controls.addView(pill, new LinearLayout.LayoutParams(0, Ui.dp(this, 46), 1f));
-        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        strip.setVisibility(View.GONE);
-        LinearLayout stripRow = new LinearLayout(this);
-        stripRow.setPadding(0, Ui.dp(this, 8), 0, 0);
-        java.util.ArrayList<TextView> chips = new java.util.ArrayList<>();
-        for (String[] l : langs) {
-            TextView chip = Ui.label(this, l[1] + " " + l[0].toUpperCase(), 14, Ui.TEXT);
-            chip.setTag(l[0]);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 12), Ui.dp(this, 9));
-            chips.add(chip);
-            chip.setOnClickListener(v -> {
-                PageTranslator.lang = l[0];
-                Store.trLang(this, l[0]);
-                pill.setText("🌐  " + l[1] + " " + l[0].toUpperCase() + "  ▾");
-                for (TextView c : chips) {
-                    boolean sel = c.getTag().equals(l[0]);
-                    android.graphics.drawable.GradientDrawable cb = Ui.round(sel ? Ui.a(GREEN, 0x2A) : Ui.a(Ui.TEXT, 0x10), Ui.dp(this, 16));
-                    cb.setStroke(Ui.dp(this, sel ? 2 : 1), sel ? GREEN : Ui.a(Ui.TEXT, 0x1E));
-                    c.setBackground(cb);
-                }
-                strip.animate().alpha(0f).setDuration(140).withEndAction(() -> strip.setVisibility(View.GONE));
-                retranslate(cur);
-            });
-            Ui.press(chip);
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.rightMargin = Ui.dp(this, 6);
-            stripRow.addView(chip, cp);
-        }
-        for (TextView c : chips) {
-            boolean sel = c.getTag().equals(PageTranslator.lang);
-            android.graphics.drawable.GradientDrawable cb = Ui.round(sel ? Ui.a(GREEN, 0x2A) : Ui.a(Ui.TEXT, 0x10), Ui.dp(this, 16));
-            cb.setStroke(Ui.dp(this, sel ? 2 : 1), sel ? GREEN : Ui.a(Ui.TEXT, 0x1E));
-            c.setBackground(cb);
-        }
-        strip.addView(stripRow);
-        body.addView(strip, new LinearLayout.LayoutParams(-1, -2));
-        pill.setOnClickListener(v -> {
-            if (strip.getVisibility() == View.VISIBLE) {
-                strip.animate().alpha(0f).setDuration(140).withEndAction(() -> strip.setVisibility(View.GONE));
-            } else {
-                strip.setAlpha(0f);
-                strip.setVisibility(View.VISIBLE);
-                strip.animate().alpha(1f).setDuration(180);
-            }
-        });
-        Ui.press(pill);
-        // Tools: translate now, go back to the original, clear what was stored.
-        Object[][] toolDefs = {
-                {"文▶", "translate now", GREEN, (Runnable) () -> translateOn(cur)},
-                {"↺", "original text", Ui.HONEY, (Runnable) () -> translateOff(cur)},
-                {"⌫", "clear the cache", Ui.PINK, (Runnable) () -> {
-                    PageTranslator.clear();
-                    toast("cache cleared ✧");
-                }},
+            retranslate(cur);
         };
-        for (Object[] def : toolDefs) {
-            int col = (Integer) def[2];
-            TextView tb = Ui.label(this, (String) def[0], 18, col);
-            tb.setGravity(Gravity.CENTER);
-            android.graphics.drawable.GradientDrawable tg = Ui.round(Ui.a(col, 0x26), Ui.dp(this, 23));
-            tg.setStroke(Ui.dp(this, 1), Ui.a(col, 0x70));
-            tb.setBackground(tg);
-            tb.setContentDescription((String) def[1]);
-            Runnable go = (Runnable) def[3];
-            tb.setOnClickListener(v -> go.run());
-            Ui.press(tb);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Ui.dp(this, def[0].equals("文▶") ? 54 : 46), Ui.dp(this, 46));
-            tp.leftMargin = Ui.dp(this, 8);
-            controls.addView(tb, tp);
+        android.graphics.drawable.GradientDrawable langBg = Ui.round(Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 20));
+        langBg.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x1E));
+        langRow.setBackground(langBg);
+        View[] screens = new View[TR_CODES.length];
+        for (int i = 0; i < TR_CODES.length; i++) {
+            screens[i] = new LangCard(this, TR_GREETING[i], TR_NATIVE[i], TR_CODES[i]);
         }
-        TextView head = Ui.label(this, sites.isEmpty() ? "✦" : "✦ " + sites.size(), 14, GREEN);
+        langRow.setOnClickListener(v -> glassCards("translate into", TR_ENGLISH, TR_NATIVE, screens, trIndex(), i -> langPick.accept(i)));
+        rebind[0] = () -> slideRow(langRow, valueOf(langRow), TR_ENGLISH, trIndex(), langPick);
+        rebind[0].run();
+        LinearLayout.LayoutParams langp = new LinearLayout.LayoutParams(-1, -2);
+        langp.topMargin = Ui.dp(this, 12);
+        body.addView(langRow, langp);
+        // Tools: translate this page now, back to the original, clear what was stored.
+        LinearLayout tools = new LinearLayout(this);
+        LinearLayout.LayoutParams toolsp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
+        toolsp.topMargin = Ui.dp(this, 12);
+        body.addView(tools, toolsp);
+        String[] toolNames = {"Translate now", "Original", "Clear cache"};
+        Runnable[] toolActions = {
+                () -> translateOn(cur),
+                () -> translateOff(cur),
+                () -> {
+                    PageTranslator.clear();
+                    toast("Cache cleared");
+                },
+        };
+        for (int i = 0; i < toolNames.length; i++) {
+            TextView tb = Ui.label(this, toolNames[i], 13, i == 0 ? 0xFFFFFFFF : i == 2 ? Ui.PINK : Ui.TEXT);
+            tb.setGravity(Gravity.CENTER);
+            tb.setTypeface(Ui.medium());
+            if (i == 0) {
+                android.graphics.drawable.GradientDrawable tg2 = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.BLUSH});
+                tg2.setCornerRadius(Ui.dp(this, 24));
+                tb.setBackground(tg2);
+            } else {
+                android.graphics.drawable.GradientDrawable tg2 = Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 24));
+                tg2.setStroke(Ui.dp(this, 1), Ui.a(i == 2 ? Ui.PINK : Ui.TEXT, 0x33));
+                tb.setBackground(tg2);
+            }
+            final int fi = i;
+            tb.setOnClickListener(v -> toolActions[fi].run());
+            Ui.press(tb);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -1, 1f);
+            if (i > 0) {
+                tp.leftMargin = Ui.dp(this, 8);
+            }
+            tools.addView(tb, tp);
+        }
+        TextView head = Ui.label(this, sites.isEmpty() ? "Auto-translate sites" : "Auto-translate sites · " + sites.size(), 13, Ui.DIM);
         head.setGravity(Gravity.START);
+        head.setTypeface(Ui.medium());
         head.setLetterSpacing(0.1f);
-        head.setPadding(Ui.dp(this, 6), Ui.dp(this, 18), 0, Ui.dp(this, 8));
+        head.setPadding(Ui.dp(this, 6), Ui.dp(this, 20), 0, Ui.dp(this, 8));
         body.addView(head);
         if (sites.isEmpty()) {
-            TextView none = Ui.label(this, "✧", 26, Ui.a(GREEN, 0x99));
+            TextView none = Ui.label(this, "No sites yet\nSites you turn on will appear here", 13, Ui.DIM);
             none.setGravity(Gravity.CENTER);
             none.setPadding(Ui.dp(this, 12), Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20));
             android.graphics.drawable.GradientDrawable nb = Ui.round(Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 20));
@@ -6558,20 +6527,20 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(Ui.dp(this, 14), Ui.dp(this, 13), Ui.dp(this, 14), Ui.dp(this, 13));
             android.graphics.drawable.GradientDrawable rb = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{mix(Ui.BG, GREEN, 0.26f), mix(Ui.BG, GREEN, 0.08f)});
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{mix(Ui.BG, Ui.HONEY, 0.26f), mix(Ui.BG, Ui.HONEY, 0.08f)});
             rb.setCornerRadius(Ui.dp(this, 20));
-            rb.setStroke(Ui.dp(this, 1), Ui.a(GREEN, 0x66));
+            rb.setStroke(Ui.dp(this, 1), Ui.a(Ui.HONEY, 0x66));
             r.setBackground(rb);
             View dot = new View(this);
-            android.graphics.drawable.GradientDrawable dg = Ui.round(GREEN, Ui.dp(this, 6));
-            dg.setStroke(Ui.dp(this, 3), Ui.a(GREEN, 0x44));
+            android.graphics.drawable.GradientDrawable dg = Ui.round(Ui.HONEY, Ui.dp(this, 6));
+            dg.setStroke(Ui.dp(this, 3), Ui.a(Ui.HONEY, 0x44));
             dot.setBackground(dg);
             r.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12)));
             TextView n = Ui.label(this, h, 16, Ui.TEXT);
             n.setGravity(Gravity.START);
             n.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
             r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
-            r.addView(Ui.label(this, "↗", 18, GREEN));
+            r.addView(Ui.label(this, "›", 18, Ui.DIM));
             cell.addView(r, new FrameLayout.LayoutParams(-1, -2));
             float[] down = new float[2];
             boolean[] drag = {false};
@@ -6676,11 +6645,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         PageTranslator.warm();
         t.web.evaluateJavascript(Translate.JS, r -> {
             if ("\"on\"".equals(r)) {
-                toast("translating… tap again for the original ✧");
+                toast("Translating — tap again for the original");
             } else if ("\"off\"".equals(r)) {
-                toast("original text is back ♡");
+                toast("Showing the original text");
             } else {
-                toast("this page blocked translation");
+                toast("Couldn't translate that text");
             }
         });
     }
