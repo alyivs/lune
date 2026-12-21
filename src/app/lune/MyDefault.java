@@ -21,7 +21,7 @@ final class MyDefault {
 
     /** Favorites and "already did this once" marks: the default neither stores nor touches them. */
     private static final Set<String> SKIP = new HashSet<>(Arrays.asList(
-            "f_quickbar", "f_quickbottom", "f_starquick", "f_favs_reset1", "f_favs_seed20", "f_welcomed2",
+            "f_starquick", "f_favs_reset1", "f_favs_seed20", "f_welcomed2",
             "f_news_clip1", "f_wipe_off1", "f_layout_reset1", "f_home_folder1", "f_tabmode_photo1", "f_tabmode_fix1", "f_tabmode_thin1", "f_favs_seed5_v1", "f_favs_unseed1"));
 
     private MyDefault() {
@@ -53,6 +53,9 @@ final class MyDefault {
     static void restore(Context c) {
         apply(file(c, "my_default"), file(c, "lune"), true);
         apply(file(c, "my_default_filters"), file(c, "filter_lists"), false);
+        // Favorites back on top, as on a fresh install.
+        Store.setFlag(c, "quickbar", true);
+        Store.setFlag(c, "quickbottom", false);
         // The real default is the thin strip: the appearance ↺ always goes back to it.
         Store.tabPhoto(c, false);
         Store.setFlag(c, "tabmode_thin1", true);
