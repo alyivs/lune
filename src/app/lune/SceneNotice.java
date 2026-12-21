@@ -418,11 +418,18 @@ abstract class SceneNotice extends View {
         }
     }
 
-    // ---- eclipse: a thin shadow outline slides off a small sun, revealing the light ----
+    // ---- eclipse: a clean glass pill; a thin shadow outline slides off a small sun ----
     private static final class Eclipse extends SceneNotice {
         private LinearGradient sunGrad;
         private int sunTheme = -1;
         private boolean sunBad;
+        private LinearGradient borderGrad;
+        private float borderW = -1f;
+        private int borderTheme = -1;
+        private LinearGradient barGrad;
+        private float barW = -1f;
+        private int barTheme = -1;
+        private boolean barBad;
 
         Eclipse(Context c) {
             super(c);
@@ -430,55 +437,97 @@ abstract class SceneNotice extends View {
 
         @Override
         int wide() {
-            return 120;
+            return 180;
+        }
+
+        @Override
+        int tall() {
+            return 64;
         }
 
         @Override
         protected void scene(Canvas c, float w, float h) {
-            float cx = w / 2f, cy = 44 * u, rad = 20 * u;
-            int rayCol = bad ? 0xFFFF5470 : Ui.HONEY;
-            // corona rays, gentle pulse
-            p.setStrokeWidth(1.5f * u);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            for (int i = 0; i < 12; i++) {
-                double a = i * Math.PI / 6 + time / 4000.0;
-                float len = (3.5f + 2.5f * (float) Math.abs(Math.sin(time / 700.0 + i * 1.3))) * u;
-                float x0 = cx + (float) Math.cos(a) * (rad + 3 * u);
-                float y0 = cy + (float) Math.sin(a) * (rad + 3 * u);
-                float x1 = cx + (float) Math.cos(a) * (rad + 3 * u + len);
-                float y1 = cy + (float) Math.sin(a) * (rad + 3 * u + len);
-                p.setColor(Ui.a(rayCol, 0x80));
-                c.drawLine(x0, y0, x1, y1, p);
+            // glass pill card with a hairline gradient edge
+            r.set(2 * u, 2 * u, w - 2 * u, h - 2 * u);
+            p.setColor(Ui.a(Ui.BAR, 0xF2));
+            c.drawRoundRect(r, 18 * u, 18 * u, p);
+            if (borderGrad == null || borderW != w || borderTheme != Ui.theme) {
+                borderW = w;
+                borderTheme = Ui.theme;
+                borderGrad = new LinearGradient(0, 0, w, 0,
+                        new int[]{Ui.a(Ui.HONEY, 0x80), Ui.a(Ui.BLUSH, 0x59)}, null, Shader.TileMode.CLAMP);
             }
-            // the sun disc
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1f, 1f * u));
+            p.setShader(borderGrad);
+            r.inset(1 * u, 1 * u);
+            c.drawRoundRect(r, 17 * u, 17 * u, p);
+            r.inset(-1 * u, -1 * u);
+            p.setShader(null);
+            p.setStyle(Paint.Style.FILL);
+
+            float cy = h / 2f;
+            float part = done && !bad ? 1f : now;
+            // little sun with its shadow outline sliding off as the download grows
+            float ix = 27 * u, ir = 11 * u;
+            Path sun = new Path();
+            sun.addCircle(ix, cy, ir, Path.Direction.CW);
+            c.save();
+            c.clipPath(sun);
             if (sunGrad == null || sunTheme != Ui.theme || sunBad != bad) {
                 sunTheme = Ui.theme;
                 sunBad = bad;
-                sunGrad = new LinearGradient(0, cy - rad, 0, cy + rad,
+                sunGrad = new LinearGradient(ix - ir, cy - ir, ix + ir, cy + ir,
                         new int[]{bad ? 0xFFFF8E9B : Ui.BLUSH, bad ? 0xFFF38BA8 : Ui.HONEY}, null, Shader.TileMode.CLAMP);
             }
             p.setShader(sunGrad);
-            c.drawCircle(cx, cy, rad, p);
+            c.drawCircle(ix, cy, ir, p);
             p.setShader(null);
-            // the shadow as a thin outline only (no filled disc, no halo): it slides off as the download grows
-            float part = done && !bad ? 1f : now;
-            float sx = cx + (-0.3f + 2.5f * part) * rad;
+            c.restore();
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1.5f * u);
+            p.setStrokeWidth(Math.max(1.2f * u, 1f));
             p.setColor(Ui.a(Ui.TEXT, 0x8C));
-            c.drawCircle(sx, cy, rad * 0.95f, p);
-            // progress ring around the corona
-            p.setStrokeWidth(2 * u);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(Ui.a(Ui.TEXT, 0x2E));
-            c.drawCircle(cx, cy, rad + 6 * u, p);
-            p.setColor(bad ? 0xFFFF5470 : Ui.HONEY);
-            r.set(cx - rad - 6 * u, cy - rad - 6 * u, cx + rad + 6 * u, cy + rad + 6 * u);
-            c.drawArc(r, -90, 360 * part, false, p);
+            float sx = ix + (-0.35f + 2.1f * part) * ir;
+            c.drawCircle(sx, cy, ir * 0.95f, p);
             p.setStyle(Paint.Style.FILL);
-            text(c, result("✓"), cx, 96 * u, 13 * u, Ui.TEXT, Typeface.DEFAULT_BOLD);
+
+            // percent (or check) and size, left aligned
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setTypeface(Ui.sansLight());
+            p.setTextSize(19 * u);
+            p.setColor(Ui.TEXT);
+            String big = result("✓");
+            c.drawText(big, 48 * u, cy - 1 * u - (p.ascent() + p.descent()) / 2f, p);
             if (!bytes.isEmpty()) {
-                text(c, bytes, cx, 111 * u, 9.5f * u, Ui.DIM, Typeface.DEFAULT);
+                p.setTextSize(9.5f * u);
+                p.setColor(Ui.DIM);
+                c.drawText(bytes, 48 * u, cy + 11 * u - (p.ascent() + p.descent()) / 2f, p);
+            }
+            p.setTypeface(Typeface.DEFAULT);
+            p.setTextAlign(Paint.Align.CENTER);
+
+            // thin gradient progress line at the bottom of the pill
+            float bx0 = 48 * u, bx1 = w - 14 * u, by = h - 9 * u, bh = 4 * u;
+            r.set(bx0, by, bx1, by + bh);
+            p.setColor(Ui.a(Ui.TEXT, 0x1A));
+            c.drawRoundRect(r, bh / 2, bh / 2, p);
+            if (part > 0.01f) {
+                if (bad) {
+                    p.setColor(0xFFF38BA8);
+                } else {
+                    if (barGrad == null || barW != w || barTheme != Ui.theme || barBad != bad) {
+                        barW = w;
+                        barTheme = Ui.theme;
+                        barBad = bad;
+                        barGrad = new LinearGradient(bx0, 0, bx1, 0,
+                                new int[]{Ui.HONEY, Ui.BLUSH}, null, Shader.TileMode.CLAMP);
+                    }
+                    p.setShader(barGrad);
+                }
+                float fw = Math.max(bh, (bx1 - bx0) * part);
+                r.set(bx0, by, bx0 + fw, by + bh);
+                c.drawRoundRect(r, bh / 2, bh / 2, p);
+                p.setShader(null);
             }
         }
     }
