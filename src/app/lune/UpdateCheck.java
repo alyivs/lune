@@ -64,15 +64,46 @@ final class UpdateCheck {
     }
 
     static void download(MainActivity act) {
-        if (!apkUrl.isEmpty()) {
-            final String url = apkUrl;
-            final String ref = releaseUrl.isEmpty() ? null : releaseUrl;
-            act.sassyConfirm("⇣", "Update lune browser?",
-                    "Version " + latestTag + " is ready. Download it now?", "Update", "Cancel",
-                    () -> act.download(url, "lune-update.apk", null, null, ref));
-        } else if (!releaseUrl.isEmpty()) {
-            act.newTabHere(releaseUrl, true);
+        if (apkUrl.isEmpty()) {
+            if (!releaseUrl.isEmpty()) {
+                act.newTabHere(releaseUrl, true);
+            }
+            return;
         }
+        // Remember update files already finished in the list, so polling only fires for this download.
+        java.util.Set<Integer> before = new java.util.HashSet<>();
+        for (Downloader.Item it : Downloader.items(act)) {
+            if (it.state == 1 && "lune-update.apk".equals(it.name)) {
+                before.add(it.id);
+            }
+        }
+        act.download(apkUrl, "lune-update.apk", null, null, releaseUrl.isEmpty() ? null : releaseUrl);
+        new Thread(() -> {
+            long deadline = System.currentTimeMillis() + 300_000;
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                for (Downloader.Item it : Downloader.items(act)) {
+                    if ("lune-update.apk".equals(it.name) && !before.contains(it.id)) {
+                        if (it.state == 2) {
+                            return;
+                        }
+                        if (it.state == 1 && it.uri != null && !it.uri.isEmpty()) {
+                            final String doneUri = it.uri, doneName = it.name, doneMime = it.mime;
+                            MAIN.post(() -> {
+                                if (!act.isFinishing() && !act.isDestroyed()) {
+                                    Dl.openApk(act, doneUri, doneName, doneMime);
+                                }
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
+        }).start();
     }
 
     private static String localVersion(Context c) {

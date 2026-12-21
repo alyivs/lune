@@ -151,37 +151,24 @@ final class Dl {
         openFile(c, it.uri, it.name, it.mime);
     }
 
-    /** APKs ask in English first (update vs fresh install), then go to the system installer. */
+    /** APKs go straight to the system installer (or its permission page when installs are not allowed yet). */
     static void openApk(MainActivity act, String uri, String name, String mime) {
-        boolean update = name != null && name.toLowerCase(java.util.Locale.ROOT).contains("lune");
-        android.app.AlertDialog.Builder ask = new android.app.AlertDialog.Builder(act)
-                .setTitle(update ? "Update lune browser?" : "Install app?")
-                .setMessage(update ? "A new version was downloaded. Open the installer to update?" : "Open the installer for this app?");
-        ask.setNegativeButton("Cancel", null);
         if (!act.getPackageManager().canRequestPackageInstalls()) {
-            ask.setTitle("Allow installs");
-            ask.setMessage("Lune needs permission to install APKs. Open Settings to allow it?");
-            ask.setPositiveButton("Open Settings", (dlg, w) -> {
-                try {
-                    act.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + act.getPackageName())));
-                } catch (RuntimeException e) {
-                    android.widget.Toast.makeText(act, "couldn't open Settings", android.widget.Toast.LENGTH_SHORT).show();
-                }
-            });
-            ask.show();
+            try {
+                act.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + act.getPackageName())));
+            } catch (RuntimeException e) {
+                android.widget.Toast.makeText(act, "couldn't open Settings", android.widget.Toast.LENGTH_SHORT).show();
+            }
             return;
         }
-        ask.setPositiveButton(update ? "Update" : "Install", (dlg, w) -> {
-            try {
-                act.startActivity(new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(Uri.parse(uri), "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (RuntimeException e) {
-                android.widget.Toast.makeText(act, "couldn't find an app to open that", android.widget.Toast.LENGTH_SHORT).show();
-            }
-        });
-        ask.show();
+        try {
+            act.startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(Uri.parse(uri), "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            android.widget.Toast.makeText(act, "couldn't find an app to open that", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Comics and videos open right here, without depending on another app; the rest goes to whoever knows how to open it. */
