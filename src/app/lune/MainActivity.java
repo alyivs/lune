@@ -3909,7 +3909,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 150));
         sp.setMargins(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), 0);
         box.addView(stage, sp);
-        TextView[] chips = new TextView[5];
         Runnable[] mark = new Runnable[1];
         int at = DownloadNotice.look(this);
         FrameLayout badge = new FrameLayout(this);
@@ -3955,36 +3954,28 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         });
         Ui.press(badge);
         box.addView(look);
-        TextView how = Ui.label(this, "how long it stays on screen", 12, Ui.DIM);
-        how.setGravity(Gravity.START);
-        how.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), 0, Ui.dp(this, 6));
-        box.addView(how);
+        FrameLayout howMark = new FrameLayout(this);
+        howMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
+        howMark.addView(new Icons(this, Icons.CLOCK, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         String[] stays = {"3 sec", "5 sec", "10 sec", "Until done", "Always"};
-        LinearLayout chipRow = new LinearLayout(this);
-        chipRow.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), Ui.dp(this, 10));
-        for (int i = 0; i < 5; i++) {
-            final int idx = i;
-            TextView c = Ui.label(this, stays[i], 12, Ui.TEXT);
-            c.setGravity(Gravity.CENTER);
-            c.setOnClickListener(v -> {
-                Store.noticeStay(this, idx);
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        LinearLayout howRow = pickRow(howMark, "How long it stays on screen", stays[Store.noticeStay(this)]);
+        java.util.function.IntConsumer howPick = i -> {
+            Store.noticeStay(this, i);
+            valueOf(howRow).setText(stays[i]);
+            if (mark[0] != null) {
                 mark[0].run();
-            });
-            Ui.press(c);
-            chips[i] = c;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 36), 1f);
-            lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
-            chipRow.addView(c, lp);
-        }
-        box.addView(chipRow);
-        mark[0] = () -> {
-            for (int i = 0; i < 5; i++) {
-                boolean on = i == Store.noticeStay(this);
-                android.graphics.drawable.GradientDrawable g = Ui.round(on ? sectionColor : Ui.a(Ui.PANEL, 0x55), Ui.dp(this, 18));
-                chips[i].setBackground(g);
-                chips[i].setTextColor(on ? Ui.BAR : Ui.TEXT);
             }
+        };
+        slideRow(howRow, valueOf(howRow), stays, Store.noticeStay(this), howPick);
+        howRow.setOnClickListener(v -> glassWheel(Icons.CLOCK, "how long it stays on screen", stays, null, Store.noticeStay(this), i -> {
+            howPick.accept(i);
+            slideRow(howRow, valueOf(howRow), stays, i, howPick);
+        }));
+        LinearLayout.LayoutParams howLp = new LinearLayout.LayoutParams(-1, -2);
+        howLp.topMargin = Ui.dp(this, 8);
+        box.addView(howRow, howLp);
+        mark[0] = () -> {
+            valueOf(howRow).setText(stays[Store.noticeStay(this)]);
             noticePreviewing = true;
             DownloadNotice.preview(this, stage);
         };
@@ -7752,24 +7743,24 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Store.setFlag(this, "tabstrip", on);
             reskin(false);
         }));
-        // Tab style: two clear options instead of a confusing on/off switch.
-        LinearLayout tabStyle = new LinearLayout(this);
-        tabStyle.setOrientation(LinearLayout.VERTICAL);
-        tabStyle.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 4));
-        TextView tsTitle = Ui.label(this, "tab style", 15, Ui.TEXT);
-        tsTitle.setGravity(Gravity.START);
-        tsTitle.setTypeface(Ui.medium());
-        TextView tsSub = Ui.label(this, "with photo shows the card with the tab's image; thin strip is just the icons", 12, Ui.DIM);
-        tsSub.setGravity(Gravity.START);
-        tsSub.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
-        tabStyle.addView(tsTitle);
-        tabStyle.addView(tsSub);
-        tabStyle.addView(choiceRow(new String[]{"thin strip", "with photo"}, Store.tabPhoto(this) ? 1 : 0, i -> {
+        // Tab style: drag to cycle, tap to see both looks.
+        FrameLayout tsMark = new FrameLayout(this);
+        tsMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
+        tsMark.addView(new Icons(this, Icons.TABS, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
+        String[] tabStyleNames = {"Thin strip", "Photo tabs"};
+        int tsAt = Store.tabPhoto(this) ? 1 : 0;
+        LinearLayout tsRow = pickRow(tsMark, "Tab style", tabStyleNames[tsAt]);
+        java.util.function.IntConsumer tsPick = i -> {
             Store.tabPhoto(this, i == 1);
             Store.setFlag(this, "tabmode_thin1", true);
+            valueOf(tsRow).setText(tabStyleNames[i]);
             reskin(false);
-        }));
-        tabG.addView(tabStyle);
+        };
+        tsRow.setOnClickListener(v -> glassCards("tab style", tabStyleNames,
+                new String[]{"small icons in a row", "big cards with the page photo"},
+                new View[]{new TabStyleCard(this, 0), new TabStyleCard(this, 1)}, tsAt, tsPick));
+        slideRow(tsRow, valueOf(tsRow), tabStyleNames, tsAt, tsPick);
+        tabG.addView(tsRow);
         tabG.addView(toggleRow("i:tabs", "names on tabs", "off: just the icon, more fit", Store.flag(this, "tabnames", false), on -> {
             Store.setFlag(this, "tabnames", on);
             if (strip != null) {
@@ -7798,8 +7789,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         barPick.addView(barRow());
         subhead(body, "three-dot menu");
         LinearLayout menuPick = group(body);
-        menuPick.addView(choiceRow(new String[]{"new", "old"}, Store.flag(this, "menu_classic", true) ? 1 : 0,
-                i -> Store.setFlag(this, "menu_classic", i == 1)));
+        FrameLayout menuMark = new FrameLayout(this);
+        menuMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
+        menuMark.addView(new Icons(this, Icons.LIST, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
+        String[] menuNames = {"New menu", "Old menu"};
+        int menuAt = Store.flag(this, "menu_classic", true) ? 1 : 0;
+        LinearLayout menuRow = pickRow(menuMark, "Three-dot menu", menuNames[menuAt]);
+        java.util.function.IntConsumer menuPickAction = i -> {
+            Store.setFlag(this, "menu_classic", i == 1);
+            valueOf(menuRow).setText(menuNames[i]);
+        };
+        menuRow.setOnClickListener(v -> glassCards("three-dot menu", menuNames,
+                new String[]{"switches and shortcuts in cards", "icon row and a plain list"},
+                new View[]{new MenuCard(this, 0), new MenuCard(this, 1)}, menuAt, menuPickAction));
+        slideRow(menuRow, valueOf(menuRow), menuNames, menuAt, menuPickAction);
+        menuPick.addView(menuRow);
         subhead(body, "download notice");
         LinearLayout noticePick = group(body);
         noticePicker(noticePick);
