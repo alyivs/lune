@@ -41,7 +41,7 @@ final class UpdateCheck {
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             try {
-                byte[] data = PageFetch.fetch(API, "lune-android", null, null, 65_536, true);
+                byte[] data = PageFetch.fetch(API, "lune-android", null, null, 65_536, false);
                 JSONObject o = new JSONObject(new String(data, java.nio.charset.StandardCharsets.UTF_8));
                 String tag = o.optString("tag_name", "");
                 String remote = tag.startsWith("v") ? tag.substring(1) : tag;
