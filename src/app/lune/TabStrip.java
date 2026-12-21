@@ -35,6 +35,7 @@ final class TabStrip extends FrameLayout {
     private final FrameLayout session;
     private final View plus;
     private final View closeOthers;
+    private final View updateBtn;
     private boolean sessionAnon;
     private boolean sessionSet;
     private Tab drawnActive;
@@ -117,6 +118,18 @@ final class TabStrip extends FrameLayout {
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.END | Gravity.CENTER_VERTICAL);
         clp.rightMargin = dp(6);
         addView(closeOthers, clp);
+        updateBtn = new FrameLayout(act);
+        updateBtn.setBackground(Ui.round(Ui.HONEY, dp(13)));
+        ((FrameLayout) updateBtn).addView(new Icons(act, Icons.DOWNLOAD, Ui.BAR), new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+        updateBtn.setContentDescription("Download update");
+        updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
+        updateBtn.setOnClickListener(v -> UpdateCheck.download(act));
+        Ui.press(updateBtn);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(dp(26), dp(26));
+        ulp.leftMargin = dp(6);
+        ulp.gravity = Gravity.CENTER_VERTICAL;
+        updateBtn.setLayoutParams(ulp);
+        UpdateCheck.addListener(() -> updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE));
     }
 
     /** One switch per gesture, as soon as the finger passes the threshold. */
@@ -166,6 +179,7 @@ final class TabStrip extends FrameLayout {
         }
         want.clear();
         want.add(session);
+        want.add(updateBtn);
         int at = 0;
         for (Tab t : tabs) {
             String lbl = lbls.get(at);

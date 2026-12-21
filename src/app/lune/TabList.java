@@ -40,6 +40,7 @@ final class TabList extends LinearLayout {
     private final StringBuilder sigBuf = new StringBuilder();
     private boolean sessionsBuilt;
     private boolean sessionsAnon;
+    private View updateBtn;
     /** Last row that received the focus scroll: avoids animating again on every title change. */
     private View focusedRow;
     private static final android.view.animation.Interpolator BACK_SPRING = new android.view.animation.OvershootInterpolator(1.6f);
@@ -70,6 +71,11 @@ final class TabList extends LinearLayout {
         pl.rightMargin = dp(18);
         head.addView(plus, pl);
         addView(head, new LayoutParams(-1, dp(34)));
+        UpdateCheck.addListener(() -> {
+            if (updateBtn != null) {
+                updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
+            }
+        });
         scroll = new ScrollView(act);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setVerticalScrollBarEnabled(false);
@@ -206,6 +212,17 @@ final class TabList extends LinearLayout {
         v.setOnClickListener(x -> act.switchSession());
         Ui.press(v);
         sessions.addView(v, new LayoutParams(dp(24), dp(22)));
+        FrameLayout ub = new FrameLayout(act);
+        ub.setBackground(Ui.round(Ui.HONEY, dp(11)));
+        ub.addView(new Icons(act, Icons.DOWNLOAD, Ui.BAR), new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+        ub.setContentDescription("Download update");
+        ub.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
+        ub.setOnClickListener(x -> UpdateCheck.download(act));
+        Ui.press(ub);
+        LayoutParams ulp2 = new LayoutParams(dp(22), dp(22));
+        ulp2.leftMargin = dp(6);
+        sessions.addView(ub, ulp2);
+        updateBtn = ub;
     }
 
     /** One tab: a floating image card, like the images in the download menu. The current one lights up pink. */

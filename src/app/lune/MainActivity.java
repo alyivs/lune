@@ -77,7 +77,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private FrameLayout lockBtn;
     private FrameLayout undoBtn;
     private LinearLayout navBar;
-    private View menuDot;
     private TextView navBack;
     private TextView navFwd;
     private boolean secured;
@@ -1496,17 +1495,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         // With the bottom bar on, tabs and menu live down there (like in browser/); otherwise they stay up here.
         final boolean navOn = Store.flag(this, "navbar", true);
         TextView menuBtn = Ui.button(this, "⋮", 24, this::showMenu);
-        FrameLayout menuWrap = new FrameLayout(this);
-        menuWrap.addView(menuBtn, new FrameLayout.LayoutParams(-1, -1));
-        View dot = new View(this);
-        dot.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 5)));
-        dot.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams dotLp = new FrameLayout.LayoutParams(Ui.dp(this, 9), Ui.dp(this, 9), Gravity.TOP | Gravity.END);
-        dotLp.topMargin = Ui.dp(this, 7);
-        dotLp.rightMargin = Ui.dp(this, 7);
-        menuWrap.addView(dot, dotLp);
-        menuDot = dot;
-        UpdateCheck.onChecked = () -> dot.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
         UpdateCheck.check(this);
         // holding the three dots goes straight to settings
         menuBtn.setOnLongClickListener(v -> {
@@ -1523,7 +1511,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             bar.addView(navBack, new LinearLayout.LayoutParams(Ui.dp(this, 28), -1));
             bar.addView(navFwd, new LinearLayout.LayoutParams(Ui.dp(this, 28), -1));
             bar.addView(tabsBtn, new LinearLayout.LayoutParams(Ui.dp(this, 42), -1));
-            bar.addView(menuWrap, new LinearLayout.LayoutParams(Ui.dp(this, 36), -1));
+            bar.addView(menuBtn, new LinearLayout.LayoutParams(Ui.dp(this, 36), -1));
         }
         final boolean addrBottom = Store.flag(this, "addrbottom", false);
         addrBottomOn = addrBottom;
@@ -1624,7 +1612,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             navBar.addView(navFwd, new LinearLayout.LayoutParams(0, -1, 1f));
             navBar.addView(navHome, new LinearLayout.LayoutParams(0, -1, 1f));
             navBar.addView(tabsBtn, new LinearLayout.LayoutParams(0, -1, 1f));
-            navBar.addView(menuWrap, new LinearLayout.LayoutParams(0, -1, 1f));
+            navBar.addView(menuBtn, new LinearLayout.LayoutParams(0, -1, 1f));
             menuBtn.setGravity(Gravity.CENTER);
             root.addView(navBar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
         }
@@ -4933,21 +4921,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         grabp.gravity = Gravity.CENTER_HORIZONTAL;
         grabp.bottomMargin = Ui.dp(this, 14);
         card.addView(grab, grabp);
-        if (UpdateCheck.available) {
-            TextView upd = Ui.label(this, "● Update available — tap to download " + UpdateCheck.latestTag, 13, Ui.HONEY);
-            upd.setGravity(Gravity.CENTER);
-            upd.setTypeface(Ui.medium());
-            upd.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-            upd.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x26), Ui.dp(this, 14)));
-            upd.setOnClickListener(v -> {
-                d.dismiss();
-                UpdateCheck.download(this);
-            });
-            Ui.press(upd);
-            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
-            ulp.bottomMargin = Ui.dp(this, 12);
-            card.addView(upd, ulp);
-        }
 
         // Only on a web page: which site this menu belongs to.
         if (web) {
@@ -5122,21 +5095,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         grabp.gravity = Gravity.CENTER_HORIZONTAL;
         grabp.bottomMargin = Ui.dp(this, 8);
         card.addView(grab, grabp);
-        if (UpdateCheck.available) {
-            TextView upd = Ui.label(this, "● Update available — tap to download " + UpdateCheck.latestTag, 13, Ui.HONEY);
-            upd.setGravity(Gravity.CENTER);
-            upd.setTypeface(Ui.medium());
-            upd.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-            upd.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x26), Ui.dp(this, 14)));
-            upd.setOnClickListener(v -> {
-                d.dismiss();
-                UpdateCheck.download(this);
-            });
-            Ui.press(upd);
-            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
-            ulp.bottomMargin = Ui.dp(this, 12);
-            card.addView(upd, ulp);
-        }
 
         // Top: the current page on one side, back / forward / reload on the other.
         LinearLayout head = new LinearLayout(this);

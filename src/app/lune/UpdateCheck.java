@@ -19,7 +19,16 @@ final class UpdateCheck {
     static volatile String latestTag = "";
     static volatile String apkUrl = "";
     static volatile String releaseUrl = "";
-    static volatile Runnable onChecked;
+    static final java.util.List<Runnable> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    static void addListener(Runnable r) {
+        if (!listeners.contains(r)) {
+            listeners.add(r);
+        }
+        if (available) {
+            MAIN.post(r);
+        }
+    }
     private static volatile long lastCheck;
 
     /** At most one network check per 10 minutes; safe to call on every menu open. */
@@ -56,8 +65,7 @@ final class UpdateCheck {
                 }
             } catch (Exception ignored) {
             }
-            Runnable r = onChecked;
-            if (r != null) {
+            for (Runnable r : listeners) {
                 MAIN.post(r);
             }
         }).start();
