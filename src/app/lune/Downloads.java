@@ -1115,10 +1115,7 @@ final class Downloads {
         String mime = it.mime == null ? "" : it.mime.toLowerCase(java.util.Locale.ROOT);
         String nm = it.name == null ? "" : it.name.toLowerCase(java.util.Locale.ROOT);
         if (mime.contains("apk") || nm.endsWith(".apk")) {
-            boolean update = nm.contains("lune");
-            act.sassyConfirm("⇣", update ? "Update lune browser?" : "Install app?",
-                    update ? "A new version was downloaded. Open the installer to update?" : "Open the installer for this app?",
-                    update ? "Update" : "Install", "Cancel", launch);
+            Dl.openApk(act, it.uri, it.name, it.mime);
             return;
         }
         launch.run();
