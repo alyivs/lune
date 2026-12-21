@@ -65,7 +65,11 @@ final class UpdateCheck {
 
     static void download(MainActivity act) {
         if (!apkUrl.isEmpty()) {
-            act.download(apkUrl, "lune-update.apk", null, null, releaseUrl.isEmpty() ? null : releaseUrl);
+            final String url = apkUrl;
+            final String ref = releaseUrl.isEmpty() ? null : releaseUrl;
+            act.sassyConfirm("⇣", "Update lune browser?",
+                    "Version " + latestTag + " is ready. Download it now?", "Update", "Cancel",
+                    () -> act.download(url, "lune-update.apk", null, null, ref));
         } else if (!releaseUrl.isEmpty()) {
             act.newTabHere(releaseUrl, true);
         }

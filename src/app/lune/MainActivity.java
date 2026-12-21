@@ -567,7 +567,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         orb.addView(new Icons(this, Icons.SPARK, Ui.BLUSH), smlp);
         hw.addView(orb, new LinearLayout.LayoutParams(Ui.dp(this, 150), Ui.dp(this, 150)));
 
-        TextView nm = Ui.label(this, "lune", 52, Ui.TEXT);
+        TextView nm = Ui.label(this, "lune browser", 40, Ui.TEXT);
         nm.setGravity(Gravity.CENTER);
         nm.setTypeface(Ui.sansLight());
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
@@ -10706,7 +10706,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (unlocked && android.os.SystemClock.elapsedRealtime() - leftAt < 60000) {
             return;
         }
-        Intent in = km.createConfirmDeviceCredentialIntent("lune", "unlock to continue");
+        Intent in = km.createConfirmDeviceCredentialIntent("lune browser", "unlock to continue");
         if (in != null) {
             unlocked = false;
             asking = true;

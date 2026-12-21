@@ -23,7 +23,7 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="lune"
+        android:label="lune browser"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
         <activity

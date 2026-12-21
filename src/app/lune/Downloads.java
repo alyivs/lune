@@ -1104,12 +1104,24 @@ final class Downloads {
         if (it.state != 1 || it.uri.isEmpty()) {
             return;
         }
-        try {
-            act.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(it.uri), it.mime.isEmpty() ? "*/*" : it.mime)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-        } catch (RuntimeException e) {
-            act.toast("couldn't find an app to open that ✧");
+        Runnable launch = () -> {
+            try {
+                act.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(it.uri), it.mime.isEmpty() ? "*/*" : it.mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            } catch (RuntimeException e) {
+                act.toast("couldn't find an app to open that");
+            }
+        };
+        String mime = it.mime == null ? "" : it.mime.toLowerCase(java.util.Locale.ROOT);
+        String nm = it.name == null ? "" : it.name.toLowerCase(java.util.Locale.ROOT);
+        if (mime.contains("apk") || nm.endsWith(".apk")) {
+            boolean update = nm.contains("lune");
+            act.sassyConfirm("⇣", update ? "Update lune browser?" : "Install app?",
+                    update ? "A new version was downloaded. Open the installer to update?" : "Open the installer for this app?",
+                    update ? "Update" : "Install", "Cancel", launch);
+            return;
         }
+        launch.run();
     }
 
     private static void options(MainActivity act, Downloader.Item it) {

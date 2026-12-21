@@ -98,9 +98,9 @@ final class ThemePreview extends View {
         // title and phrase
         paint.setShader(null);
         paint.setColor(p[2]);
-        paint.setTextSize(22 * u);
+        paint.setTextSize(13 * u);
         paint.setTypeface(Ui.sansLight());
-        cv.drawText("lune", 18 * u, 80 * u, paint);
+        cv.drawText("lune browser", 18 * u, 80 * u, paint);
         paint.setLetterSpacing(0f);
 
         // favorites
