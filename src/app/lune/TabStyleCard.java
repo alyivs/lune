@@ -8,7 +8,7 @@ import android.view.View;
 
 /** Thumbnail of the tab strip: 0 thin strip (icons only), 1 photo tabs (cards with the page image). */
 final class TabStyleCard extends View {
-    private static final float[] THUMB_TINTS = {0xFF8E6FB8, 0xFFC26A8A, 0xFF5E8FB8};
+    private static final int[] THUMB_TINTS = {0xFF8E6FB8, 0xFFC26A8A, 0xFF5E8FB8};
     private final int style;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
