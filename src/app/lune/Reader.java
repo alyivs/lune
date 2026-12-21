@@ -3,9 +3,15 @@ package app.lune;
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.Window;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
@@ -47,6 +53,22 @@ final class Reader {
                 })();
                 """;
 
+    /** News-list detection: many headline links and few long paragraphs means this page is a cover, not an article. */
+    private static final String HEADLINES_JS = """
+                (function(){
+                var seen={},out=[],longp=0;
+                document.querySelectorAll('p').forEach(function(p){var tx=(p.innerText||p.textContent||'').trim();if(tx.length>200)longp++;});
+                document.querySelectorAll('a[href]').forEach(function(a){
+                if(out.length>=40)return;
+                var tx=(a.innerText||a.textContent||'').replace(/\\s+/g,' ').trim();
+                if(tx.length<25||tx.length>220)return;
+                var u=a.href;if(!/^https?:/.test(u))return;
+                try{var p=new URL(u);if(p.hostname!==location.hostname)return;if(/\\/(tag|author|user|login|register|search|category|section|topic|channel|videos|photos)\\//i.test(p.pathname))return;}catch(e){return;}
+                if(seen[u])return;seen[u]=1;out.push([tx,u]);});
+                return JSON.stringify({items:out.slice(0,30),longp:longp});
+                })();
+                """;
+
     /** Kept for callers on app open; the panel creates its WebView on first read. */
     static void warm(MainActivity act) {
     }
@@ -65,7 +87,7 @@ final class Reader {
         CACHE.evictAll();
     }
 
-    private static final class Article {
+    static final class Article {
         final String title, byline, html;
 
         Article(String title, String byline, String html) {
@@ -89,11 +111,21 @@ final class Reader {
             final Article a = cached;
             MAIN.post(() -> {
                 done.run();
-                show(act, a.title, a.byline, a.html);
+                show(act, tab, a.title, a.byline, a.html, null, -1);
             });
             return;
         }
         final String pageHost = Tab.host(tab.url);
+        tab.web.evaluateJavascript(HEADLINES_JS, hraw -> {
+            if (tryHeadlines(act, tab, hraw)) {
+                MAIN.post(done);
+                return;
+            }
+            extract(act, tab, pageKey, pageHost, done);
+        });
+    }
+
+    private static void extract(MainActivity act, Tab tab, String pageKey, String pageHost, Runnable done) {
         tab.web.evaluateJavascript(JS, raw -> {
             // after this callback finishes: destroying the page in here is risky
             MAIN.post(done);
@@ -112,18 +144,18 @@ final class Reader {
                     byline = host + (author.isEmpty() && date.isEmpty() ? "" : "\n" + author + "\n" + date);
                     html = o.optString("html", "");
                 } catch (Exception e) {
-                    act.toast("that page didn't want to be read ✧");
+                    fetchFallback(act, tab, pageKey, () -> act.toast("that page didn't want to be read ✧"));
                     return;
                 }
                 if (!hasText(html)) {
-                    act.toast("that doesn't look like an article, dear ✧");
+                    fetchFallback(act, tab, pageKey, () -> act.toast("that doesn't look like an article, dear ✧"));
                     return;
                 }
                 final String ft = title, fb = byline, fh = html;
                 if (!pageKey.isEmpty()) {
                     CACHE.put(pageKey, new Article(ft, fb, fh));
                 }
-                act.runOnUiThread(() -> show(act, ft, fb, fh));
+                act.runOnUiThread(() -> show(act, tab, ft, fb, fh, null, -1));
             });
         });
     }
@@ -146,7 +178,7 @@ final class Reader {
         return false;
     }
 
-    private static void show(MainActivity act, String title, String byline, String html) {
+    private static void show(MainActivity act, Tab tab, String title, String byline, String html, java.util.List<String> queue, int index) {
         Dialog d = new Dialog(act, android.R.style.Theme_Translucent_NoTitleBar);
         ReaderOverlay[] box = new ReaderOverlay[1];
         box[0] = new ReaderOverlay(act, new ReaderOverlay.Listener() {
@@ -163,11 +195,15 @@ final class Reader {
 
             @Override
             public boolean hasNext() {
-                return false;
+                return queue != null && index < queue.size() - 1;
             }
 
             @Override
             public void onNext() {
+                if (hasNext()) {
+                    d.dismiss();
+                    openUrl(act, tab, queue.get(index + 1), queue, index + 1);
+                }
             }
 
             @Override
@@ -177,20 +213,25 @@ final class Reader {
 
             @Override
             public boolean hasPrev() {
-                return false;
+                return queue != null && index > 0;
             }
 
             @Override
             public void onPrev() {
+                if (hasPrev()) {
+                    d.dismiss();
+                    openUrl(act, tab, queue.get(index - 1), queue, index - 1);
+                }
             }
 
             @Override
             public String queueLabel() {
-                return null;
+                return queue == null ? null : (index + 1) + "/" + queue.size();
             }
 
             @Override
             public void endQueue() {
+                d.dismiss();
             }
         });
         d.setContentView(box[0]);
@@ -211,5 +252,127 @@ final class Reader {
         d.setOnDismissListener(x -> box[0].release());
         d.show();
         box[0].show(title, byline, html);
+    }
+
+    /** Direct fetch first (fast, no page render); the article cache makes queue steps instant. */
+    static void openUrl(MainActivity act, Tab tab, String url, java.util.List<String> queue, int index) {
+        Article cached = CACHE.get(url);
+        if (cached != null) {
+            show(act, tab, cached.title, cached.byline, cached.html, queue, index);
+            return;
+        }
+        act.toast("loading article\u2026");
+        PARSE.execute(() -> {
+            String ua = null;
+            try {
+                ua = tab != null ? tab.userAgent() : null;
+            } catch (Exception ignored) {
+            }
+            Article a = ReaderFetch.fetchParse(url, ua);
+            if (a == null) {
+                act.runOnUiThread(() -> act.toast("couldn't load that article"));
+                return;
+            }
+            CACHE.put(url, a);
+            act.runOnUiThread(() -> show(act, tab, a.title, a.byline, a.html, queue, index));
+        });
+    }
+
+    /** WebView extraction found nothing: try the direct fetch before giving up. */
+    private static void fetchFallback(MainActivity act, Tab tab, String pageKey, Runnable onFail) {
+        PARSE.execute(() -> {
+            String ua = null;
+            try {
+                ua = tab.userAgent();
+            } catch (Exception ignored) {
+            }
+            Article a = ReaderFetch.fetchParse(pageKey, ua);
+            if (a == null) {
+                act.runOnUiThread(onFail);
+                return;
+            }
+            if (!pageKey.isEmpty()) {
+                CACHE.put(pageKey, a);
+            }
+            act.runOnUiThread(() -> show(act, tab, a.title, a.byline, a.html, null, -1));
+        });
+    }
+
+    private static boolean tryHeadlines(MainActivity act, Tab tab, String raw) {
+        try {
+            Object v = new JSONTokener(raw).nextValue();
+            JSONObject o = new JSONObject((String) v);
+            if (o.optInt("longp", 0) >= 2) {
+                return false;
+            }
+            JSONArray items = o.optJSONArray("items");
+            if (items == null || items.length() < 6) {
+                return false;
+            }
+            java.util.List<String> titles = new java.util.ArrayList<>();
+            java.util.List<String> urls = new java.util.ArrayList<>();
+            for (int i = 0; i < items.length(); i++) {
+                JSONArray it = items.optJSONArray(i);
+                if (it != null && it.length() >= 2) {
+                    titles.add(it.optString(0));
+                    urls.add(it.optString(1));
+                }
+            }
+            if (titles.size() < 6) {
+                return false;
+            }
+            MAIN.post(() -> showHeadlines(act, tab, titles, urls));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void showHeadlines(MainActivity act, Tab tab, java.util.List<String> titles, java.util.List<String> urls) {
+        Dialog d = new Dialog(act, android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout col = new LinearLayout(act);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackground(Ui.round(Ui.BAR, Ui.dp(act, 20)));
+        col.setPadding(Ui.dp(act, 18), Ui.dp(act, 16), Ui.dp(act, 18), Ui.dp(act, 12));
+        TextView h = Ui.label(act, "Top stories", 17, Ui.TEXT);
+        h.setGravity(Gravity.START);
+        h.setTypeface(Ui.medium());
+        col.addView(h);
+        ScrollView sv = new ScrollView(act);
+        LinearLayout list = new LinearLayout(act);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < titles.size(); i++) {
+            if (i > 0) {
+                View div = new View(act);
+                div.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), 0));
+                list.addView(div, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(act, 1))));
+            }
+            TextView row = Ui.label(act, titles.get(i), 15, Ui.TEXT);
+            row.setGravity(Gravity.START);
+            row.setTypeface(Ui.medium());
+            row.setMaxLines(2);
+            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.setPadding(0, Ui.dp(act, 11), 0, Ui.dp(act, 11));
+            final int idx = i;
+            row.setOnClickListener(v -> {
+                d.dismiss();
+                openUrl(act, tab, urls.get(idx), urls, idx);
+            });
+            Ui.press(row);
+            list.addView(row);
+        }
+        sv.addView(list, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        svLp.topMargin = Ui.dp(act, 8);
+        col.addView(sv, svLp);
+        d.setContentView(col);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(-1, Ui.dp(act, 480));
+            w.setGravity(Gravity.BOTTOM);
+            w.setWindowAnimations(0);
+        }
+        d.show();
     }
 }
