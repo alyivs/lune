@@ -7734,39 +7734,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (settingsDialog != d) {
             return;
         }
-        if (cat == null) {
-        // Simple mode: a card at the top, well in sight.
-        LinearLayout simpleCard = new LinearLayout(this);
-        simpleCard.setGravity(Gravity.CENTER_VERTICAL);
-        simpleCard.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        simpleCard.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x0E), Ui.dp(this, 22)));
-        simpleCard.addView(new Icons(this, Icons.FEED, Ui.HONEY), new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26)));
-        LinearLayout sw0 = new LinearLayout(this);
-        sw0.setOrientation(LinearLayout.VERTICAL);
-        sw0.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        TextView st0 = Ui.label(this, "simple mode", 16, Ui.TEXT);
-        st0.setGravity(Gravity.START);
-        st0.setTypeface(Ui.medium());
-        TextView sn0 = Ui.label(this, "no photos, strips and lines. ads stay blocked", 12, Ui.DIM);
-        sn0.setGravity(Gravity.START);
-        sw0.addView(st0);
-        sw0.addView(sn0);
-        simpleCard.addView(sw0, new LinearLayout.LayoutParams(0, -2, 1f));
-        Ui.Toggle simpleTg = new Ui.Toggle(this, Store.simple(this));
-        simpleCard.addView(simpleTg);
-        simpleCard.setOnClickListener(v -> {
-            boolean now = !simpleTg.isOn();
-            simpleTg.set(now, true);
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            Store.simple(this, now);
-            reskin(false);
-        });
-        Ui.press(simpleCard);
-        LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(-1, -2);
-        scp.setMargins(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 2));
-        body.addView(simpleCard, scp);
-        }
-
         if (wantApp) {
         section(body, "appearance", "theme, bar and favorites");
         sectionColor = colorOf("bar");
@@ -8953,47 +8920,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         cardsLp.topMargin = Ui.dp(this, 4);
         sheet.addView(cards, cardsLp);
 
-        // Simple mode: card in the same style, with the key on the right.
-        int simpleAccent = 0xFFFFC46B;
-        LinearLayout simpleRow = new LinearLayout(this);
-        simpleRow.setGravity(Gravity.CENTER_VERTICAL);
-        simpleRow.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        simpleRow.setBackground(settingsCardBg(simpleAccent, Ui.dp(this, 22)));
-        simpleRow.setClickable(true);
-        simpleRow.setContentDescription("Simple mode");
-        FrameLayout sbadge = new FrameLayout(this);
-        sbadge.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 20)));
-        sbadge.addView(new Icons(this, Icons.FEED, Ui.light() ? 0xFFFFFFFF : Ui.BAR), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        simpleRow.addView(sbadge, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        LinearLayout sw = new LinearLayout(this);
-        sw.setOrientation(LinearLayout.VERTICAL);
-        sw.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        TextView smt = Ui.label(this, "Simple mode", 16, Ui.TEXT);
-        smt.setGravity(Gravity.START);
-        smt.setSingleLine(true);
-        smt.setTypeface(Ui.medium());
-        TextView smd = Ui.label(this, "no photos, strips and lines", 12, Ui.DIM);
-        smd.setGravity(Gravity.START);
-        smd.setTypeface(Ui.sansLight());
-        smd.setSingleLine(true);
-        smd.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        smd.setPadding(0, Ui.dp(this, 1), 0, 0);
-        sw.addView(smt);
-        sw.addView(smd);
-        simpleRow.addView(sw, new LinearLayout.LayoutParams(0, -2, 1f));
-        Ui.Toggle simpleTg = new Ui.Toggle(this, Store.simple(this));
-        simpleRow.addView(simpleTg);
-        simpleRow.setOnClickListener(v -> {
-            boolean now = !simpleTg.isOn();
-            simpleTg.set(now, true);
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            Store.simple(this, now);
-            reskin(false);
-        });
-        Ui.press(simpleRow);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-        slp.topMargin = Ui.dp(this, 7);
-        sheet.addView(simpleRow, slp);
 
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         sp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 32));
