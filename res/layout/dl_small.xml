@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView android:id="@+id/dl_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:singleLine="true" android:ellipsize="middle" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+        <TextView android:id="@+id/dl_pct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="10dp"
+            android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+    </LinearLayout>
+    <ProgressBar android:id="@+id/dl_bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
+        android:layout_height="6dp" android:layout_marginTop="6dp" android:progressDrawable="@drawable/dl_bar" />
+</LinearLayout>

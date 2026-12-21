@@ -1,0 +1,50 @@
+# build outputs
+build/
+*.apk
+*.apk.idsig
+*.dex
+*.class
+
+# signing secrets — never commit (if one ever lands here, rotate the key)
+keystore.jks
+keystore.pass
+*.jks
+*.keystore
+*.pass
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+key.properties
+signing.properties
+gradle.properties
+
+# env / local config
+.env
+.env.*
+!.env.example
+local.properties
+.versioncode
+src/.versioncode
+
+# generated photos (add-photos.sh fills these from local folders)
+res/drawable/a[0-9]*.jpg
+res/drawable/t[0-9]*.jpg
+res/drawable/p[0-9]*.jpg
+
+# logs, backups and editor junk
+*.log
+*.bak
+*.bak-*
+*.orig
+*.rej
+*.tmp
+*~
+*.swp
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+*.iml

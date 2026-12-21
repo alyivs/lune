@@ -1,0 +1,56 @@
+package app.lune;
+
+/** Tech sites (and the basics) to pick as favorites. "#" opens a group; the rest is "address|name". */
+final class Sites {
+    private Sites() {
+    }
+
+    static final String[] LIST = {
+            "#the big ones",
+            "google.com|Google", "youtube.com|YouTube", "github.com|GitHub", "chatgpt.com|ChatGPT", "claude.ai|Claude",
+            "gemini.google.com|Gemini", "stackoverflow.com|Stack Overflow", "pt.wikipedia.org|Wikipedia", "reddit.com|Reddit", "x.com|X",
+            "news.ycombinator.com|Hacker News", "microsoft.com|Microsoft", "apple.com|Apple", "cloudflare.com|Cloudflare", "aws.amazon.com|AWS",
+            "linkedin.com|LinkedIn", "whatsapp.com|WhatsApp", "telegram.org|Telegram",
+            "#artificial intelligence",
+            "chatgpt.com|ChatGPT", "claude.ai|Claude", "gemini.google.com|Gemini", "perplexity.ai|Perplexity", "huggingface.co|Hugging Face",
+            "aistudio.google.com|Google AI Studio", "openai.com|OpenAI", "anthropic.com|Anthropic", "midjourney.com|Midjourney", "civitai.com|Civitai",
+            "kaggle.com|Kaggle", "arxiv.org|arXiv", "paperswithcode.com|Papers with Code",
+            "#code",
+            "github.com|GitHub", "gitlab.com|GitLab", "stackoverflow.com|Stack Overflow", "developer.mozilla.org|MDN", "dev.to|DEV",
+            "codepen.io|CodePen", "replit.com|Replit", "stackblitz.com|StackBlitz", "codesandbox.io|CodeSandbox", "regex101.com|Regex101",
+            "leetcode.com|LeetCode", "hackerrank.com|HackerRank", "freecodecamp.org|freeCodeCamp", "w3schools.com|W3Schools", "caniuse.com|Can I use",
+            "developer.android.com|Android Dev", "developer.apple.com|Apple Dev", "docs.python.org|Python", "rust-lang.org|Rust", "go.dev|Go",
+            "nodejs.org|Node.js", "react.dev|React", "vuejs.org|Vue", "tailwindcss.com|Tailwind", "typescriptlang.org|TypeScript",
+            "npmjs.com|npm", "pypi.org|PyPI", "crates.io|crates.io", "hub.docker.com|Docker Hub", "colab.research.google.com|Colab",
+            "#cloud and servers",
+            "cloudflare.com|Cloudflare", "aws.amazon.com|AWS", "cloud.google.com|Google Cloud", "azure.microsoft.com|Azure", "vercel.com|Vercel",
+            "netlify.com|Netlify", "digitalocean.com|DigitalOcean", "supabase.com|Supabase", "firebase.google.com|Firebase", "render.com|Render",
+            "#systems",
+            "wiki.archlinux.org|Arch Wiki", "ubuntu.com|Ubuntu", "debian.org|Debian", "fedoraproject.org|Fedora", "kernel.org|Linux Kernel",
+            "f-droid.org|F-Droid", "xda-developers.com|XDA", "grapheneos.org|GrapheneOS", "lineageos.org|LineageOS", "microsoft.com|Microsoft",
+            "#tech news",
+            "news.ycombinator.com|Hacker News", "theverge.com|The Verge", "arstechnica.com|Ars Technica", "techcrunch.com|TechCrunch", "wired.com|Wired",
+            "engadget.com|Engadget", "androidauthority.com|Android Authority", "9to5google.com|9to5Google", "9to5mac.com|9to5Mac", "phoronix.com|Phoronix",
+            "tecnoblog.net|Tecnoblog", "canaltech.com.br|Canaltech", "tecmundo.com.br|TecMundo", "olhardigital.com.br|Olhar Digital", "hardware.com.br|Hardware.com.br",
+            "adrenaline.com.br|Adrenaline", "tomshardware.com|Tom's Hardware", "gsmarena.com|GSMArena", "notebookcheck.net|Notebookcheck", "lobste.rs|Lobsters",
+            "#communities",
+            "reddit.com|Reddit", "discord.com|Discord", "web.telegram.org|Telegram", "x.com|X", "bsky.app|Bluesky",
+            "producthunt.com|Product Hunt", "medium.com|Medium", "substack.com|Substack", "quora.com|Quora", "slashdot.org|Slashdot",
+            "#tools",
+            "mail.google.com|Gmail", "drive.google.com|Drive", "docs.google.com|Docs", "notion.so|Notion", "figma.com|Figma",
+            "canva.com|Canva", "proton.me|Proton", "translate.google.com|Translate", "wolframalpha.com|Wolfram Alpha", "archive.org|Archive",
+            "speedtest.net|Speedtest", "virustotal.com|VirusTotal", "haveibeenpwned.com|Have I Been Pwned", "web.whatsapp.com|WhatsApp", "slack.com|Slack",
+            "#hardware and gadgets",
+            "gsmarena.com|GSMArena", "notebookcheck.net|NotebookCheck", "techpowerup.com|TechPowerUp", "tomshardware.com|Tom's Hardware", "rtings.com|RTINGS",
+            "pcpartpicker.com|PCPartPicker", "userbenchmark.com|UserBenchmark", "ifixit.com|iFixit", "dxomark.com|DXOMARK", "hardware.com.br|Hardware.com.br",
+            "#security",
+            "virustotal.com|VirusTotal", "haveibeenpwned.com|Have I Been Pwned", "krebsonsecurity.com|Krebs on Security", "owasp.org|OWASP", "cve.mitre.org|CVE",
+            "bleepingcomputer.com|BleepingComputer", "thehackernews.com|The Hacker News", "privacyguides.org|Privacy Guides", "proton.me|Proton", "bitwarden.com|Bitwarden",
+            "#buying tech",
+            "kabum.com.br|KaBuM", "pichau.com.br|Pichau", "terabyteshop.com.br|Terabyte", "amazon.com.br|Amazon", "mercadolivre.com.br|Mercado Livre",
+            "aliexpress.com|AliExpress", "pelando.com.br|Pelando", "promobit.com.br|Promobit", "zoom.com.br|Zoom", "buscape.com.br|Buscapé",
+            "#the basics",
+            "google.com|Google", "youtube.com|YouTube", "pt.wikipedia.org|Wikipedia", "duckduckgo.com|DuckDuckGo", "maps.google.com|Maps",
+            "spotify.com|Spotify", "netflix.com|Netflix", "twitch.tv|Twitch", "instagram.com|Instagram", "tiktok.com|TikTok",
+    };
+}

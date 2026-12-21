@@ -1,0 +1,761 @@
+package app.lune;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.view.MotionEvent;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Reader mode: floating panel over the page, no buttons. Tap outside closes, pinch changes the
+ * font size and tapping the title switches the theme (black, sepia, white).
+ */
+final class ReaderOverlay extends FrameLayout {
+    interface Listener {
+        void onClose();
+        void onOpenLink(String url);
+
+        /** There is a next news item in the queue chosen on the cover. */
+        boolean hasNext();
+
+        void onNext();
+
+        /** Opens the article's page (closes the reader). */
+        void onOpenPage();
+
+        boolean hasPrev();
+
+        void onPrev();
+
+        /** Like "2/8" when there is a queue; null outside of it. */
+        String queueLabel();
+
+        void endQueue();
+    }
+
+    /** Background, text, faint text, links. */
+    private static final String[][] THEMES = {
+            {"#000000", "#E9E9EC", "#85858F", ""},
+            {"#F4EAD5", "#3A2E21", "#86745D", "#A0522D"},
+            {"#FFFFFF", "#18181C", "#71717A", ""},
+    };
+    private static final String[] THEME_NAMES = {"Black", "Sepia", "White"};
+    private static final String THEME_NAMES_JS = "['" + String.join("','", THEME_NAMES) + "']";
+    /** Theme colours parsed once instead of on every panel paint/layout. */
+    private static final int[] THEME_BG = new int[THEMES.length];
+    private static final int[] THEME_FG = new int[THEMES.length];
+    static {
+        for (int i = 0; i < THEMES.length; i++) {
+            THEME_BG[i] = Color.parseColor(THEMES[i][0]);
+            THEME_FG[i] = Color.parseColor(THEMES[i][1]);
+        }
+    }
+
+    private final Listener listener;
+    private final FrameLayout card;
+    private WebView readerWeb;
+    private String articleTitle = "";
+    private String articleByline = "";
+    private String articleHtml = "";
+
+    ReaderOverlay(Context context, Listener listener) {
+        super(context);
+        this.listener = listener;
+        setVisibility(GONE);
+        setClickable(true);
+        setBackgroundColor(0x73000000);
+        // Tapping outside the panel closes the reader and returns to the page.
+        setOnClickListener(v -> hide());
+
+        card = new FrameLayout(context);
+        card.setClickable(true);
+        card.setElevation(dp(18));
+        card.setClipToOutline(true);
+        LayoutParams cardLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (context.getResources().getDisplayMetrics().heightPixels * 0.74f), Gravity.BOTTOM);
+        cardLp.setMargins(dp(12), 0, dp(12), dp(16));
+        addView(card, cardLp);
+
+        // Queue symbol: tap goes to the next one, hold ends the queue.
+        queueChip = new LinearLayout(context);
+        queueChip.setGravity(Gravity.CENTER_VERTICAL);
+        queueChip.setPadding(dp(9), 0, dp(9), 0);
+        queueChip.setBackground(Palette.roundRect(Palette.alpha(Palette.accent, 0xE6), 0, 0, dp(14)));
+        queueChip.setElevation(dp(6));
+        queueCount = new TextView(context);
+        queueCount.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        queueCount.setTextColor(Palette.onAccent);
+        queueCount.setTypeface(Ui.medium());
+        queueChip.addView(queueCount);
+        BrowserIcon next = new BrowserIcon(context, BrowserIcon.FORWARD, Palette.onAccent);
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(dp(14), dp(14));
+        nextLp.leftMargin = dp(4);
+        queueChip.addView(next, nextLp);
+        queueChip.setContentDescription("Next news in queue");
+        queueChip.setOnClickListener(v -> {
+            if (listener.hasNext()) {
+                listener.onNext();
+            }
+        });
+        queueChip.setOnLongClickListener(v -> {
+            listener.endQueue();
+            refreshQueue();
+            return true;
+        });
+        Palette.springy(queueChip);
+        queueChip.setVisibility(GONE);
+        LayoutParams chipLp = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28), Gravity.BOTTOM | Gravity.END);
+        chipLp.setMargins(0, 0, dp(26), dp(30));
+        addView(queueChip, chipLp);
+    }
+
+    /** Translation on: applies to the next articles in the queue, until you turn it off. */
+    private boolean autoTranslate;
+
+    boolean autoTranslate() {
+        return autoTranslate;
+    }
+    private LinearLayout queueChip;
+    private TextView queueCount;
+
+    /** Shows or hides the queue symbol, with the current position. */
+    void refreshQueue() {
+        String label = listener.queueLabel();
+        queueChip.setVisibility(label == null ? GONE : VISIBLE);
+        if (label != null) {
+            queueCount.setText(label);
+            queueChip.setAlpha(listener.hasNext() ? 1f : 0.5f);
+        }
+    }
+
+    /** Only on first read: creating a WebView when opening the app slowed down the first screen. */
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void createWeb() {
+        readerWeb = new WebView(getContext());
+        readerWeb.setVerticalScrollBarEnabled(false);
+        readerWeb.setOverScrollMode(OVER_SCROLL_NEVER);
+        WebSettings s = readerWeb.getSettings();
+        // The text arrives clean (only tags and href); the script is only ours, for pinch and theme.
+        s.setJavaScriptEnabled(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setTextZoom(100);
+        readerWeb.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void translate(String textsJson, String target) {
+                PageTranslator.IO.execute(() -> {
+                    String result = PageTranslator.translate(textsJson, target);
+                    post(() -> {
+                        if (readerWeb != null) {
+                            readerWeb.evaluateJavascript("window.__trDone(" + (result == null ? "null" : org.json.JSONObject.quote(result)) + ")", null);
+                        }
+                    });
+                });
+            }
+
+            @JavascriptInterface
+            public void font(int px) {
+                post(() -> Store.setReaderFontSize(getContext(), px));
+            }
+
+            @JavascriptInterface
+            public boolean queued() {
+                return Store.readerAutoNext(getContext()) && listener.hasNext();
+            }
+
+            @JavascriptInterface
+            public void end() {
+                post(() -> {
+                    if (isShowing() && Store.readerAutoNext(getContext()) && listener.hasNext()) {
+                        listener.onNext();
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            public void openPage() {
+                post(listener::onOpenPage);
+            }
+
+            @JavascriptInterface
+            public void auto(boolean on) {
+                autoTranslate = on;
+            }
+
+            @JavascriptInterface
+            public void save() {
+                post(() -> {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    saveAsImage();
+                });
+            }
+
+            @JavascriptInterface
+            public void menu(float x, float y) {
+                post(() -> showSaveMenu(x, y));
+            }
+
+            @JavascriptInterface
+            public void theme(int t) {
+                post(() -> {
+                    Store.setReaderTheme(getContext(), t);
+                    paintCard();
+                });
+            }
+        }, "Reader");
+        readerWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String u = request.getUrl().toString();
+                    if (u.startsWith("http://") || u.startsWith("https://")) {
+                        listener.onOpenLink(u);
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                post(() -> {
+                    if (view != readerWeb) {
+                        return;
+                    }
+                    card.removeView(view);
+                    view.destroy();
+                    readerWeb = null;
+                    if (isShowing()) {
+                        hide();
+                    }
+                });
+                return true;
+            }
+        });
+        // Swiping sideways in a queue moves to the next or previous one.
+        android.view.GestureDetector sideSwipe = new android.view.GestureDetector(getContext(), new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                if (a == null || b == null || b.getPointerCount() > 1 || Math.abs(vx) < dp(900) || Math.abs(vx) < Math.abs(vy) * 2.5f
+                        || Math.abs(b.getX() - a.getX()) < dp(90)) {
+                    return false;
+                }
+                if (vx < 0 && listener.hasNext()) {
+                    listener.onNext();
+                } else if (vx > 0 && listener.hasPrev()) {
+                    listener.onPrev();
+                }
+                return false;
+            }
+        });
+        readerWeb.setOnTouchListener((v, ev) -> {
+            sideSwipe.onTouchEvent(ev);
+            return false;
+        });
+        card.addView(readerWeb, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Menu next to the tapped site name: save the reading as a pretty image or as a PDF. */
+    private void showSaveMenu(float x, float y) {
+        if (readerWeb == null) {
+            return;
+        }
+        int[] at = new int[2];
+        readerWeb.getLocationOnScreen(at);
+        LongPressSheet.touchX = at[0] + x;
+        LongPressSheet.touchY = at[1] + y;
+        String[] by = bylineParts();
+        String head = by[0].isEmpty() ? "Reader" : by[0];
+        ReaderMenu.show(getContext(), head, new ReaderMenu.Host() {
+            @Override
+            public int step(int delta) {
+                int px = Math.max(6, Math.min(20, Store.readerFontSize(getContext()) + delta));
+                Store.setReaderFontSize(getContext(), px);
+                if (readerWeb != null) {
+                    readerWeb.evaluateJavascript("document.documentElement.style.fontSize='" + px + "px';window.__size&&window.__size(" + px + ")", null);
+                }
+                return px;
+            }
+
+            @Override
+            public int size() {
+                return Store.readerFontSize(getContext());
+            }
+
+            @Override
+            public boolean pinch() {
+                return Store.readerPinch(getContext());
+            }
+
+            @Override
+            public void setPinch(boolean on) {
+                Store.setReaderPinch(getContext(), on);
+                if (readerWeb != null) {
+                    readerWeb.evaluateJavascript("window.__pinch=" + on, null);
+                }
+            }
+
+            @Override
+            public boolean auto() {
+                return Store.readerAutoNext(getContext());
+            }
+
+            @Override
+            public void setAuto(boolean on) {
+                Store.setReaderAutoNext(getContext(), on);
+            }
+
+            @Override
+            public boolean hasNext() {
+                return listener.hasNext();
+            }
+
+            @Override
+            public void next() {
+                listener.onNext();
+            }
+
+            @Override
+            public boolean hasPrev() {
+                return listener.hasPrev();
+            }
+
+            @Override
+            public void prev() {
+                listener.onPrev();
+            }
+
+            @Override
+            public void saveImage() {
+                ReaderOverlay.this.saveAsImage();
+            }
+
+            @Override
+            public void savePage() {
+                ReaderOverlay.this.saveAsPage();
+            }
+
+            @Override
+            public void share() {
+                shareText();
+            }
+        });
+    }
+
+    /** Saves a self-contained, themed HTML copy of the reading in Downloads; opens in any browser, offline. */
+    private void saveAsPage() {
+        Context context = getContext();
+        String[] t = THEMES[theme()];
+        String link = t[3].isEmpty() ? hex(Palette.accent) : t[3];
+        String doc = "<!doctype html><html lang='pt'><head><meta charset='utf-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'><title>" + esc(articleTitle) + "</title><style>"
+                + "body{margin:0;padding:32px 22px 56px;background:" + t[0] + ";color:" + t[1] + ";font:18px/1.8 Georgia,'Noto Serif',serif;}"
+                + "main{max-width:660px;margin:0 auto;}h1{font:800 1.8rem/1.2 system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 .6em;}"
+                + ".by{font:700 .7rem system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:" + link + ";margin-bottom:12px;}"
+                + "a{color:" + link + ";}img{max-width:100%;height:auto;border-radius:14px;}figure{margin:28px 0;}"
+                + "figcaption{font:.75rem system-ui,sans-serif;color:" + t[2] + ";}blockquote{margin:28px 0;padding-left:18px;border-left:3px solid " + link + ";font-style:italic;}"
+                + "</style></head><body><main><div class='by'>" + esc(bylineParts()[0] + (bylineParts()[2].isEmpty() ? "" : " · " + bylineParts()[2])) + "</div>"
+                + "<h1>" + esc(articleTitle) + "</h1>" + articleHtml + "</main></body></html>";
+        String name = articleTitle.replaceAll("[\\\\/:*?\"<>|\\n]", " ").trim();
+        if (name.isEmpty()) {
+            name = "Reader";
+        }
+        final String fileName = (name.length() > 70 ? name.substring(0, 70).trim() : name) + ".html";
+        Screenshots.IO.execute(() -> {
+            boolean ok = false;
+            try {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName);
+                cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/html");
+                cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = context.getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri != null) {
+                    try (java.io.OutputStream raw = context.getContentResolver().openOutputStream(uri)) {
+                        java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(raw, 1 << 15);
+                        out.write(doc.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        out.flush();
+                        ok = true;
+                    }
+                }
+            } catch (Exception | Error ignored) {
+            }
+            boolean saved = ok;
+            post(() -> Notice.show(context, saved ? "Page saved to Downloads" : "Failed to save"));
+        });
+    }
+
+    /** Sends the title, site and plain text of the reading to another app. */
+    private void shareText() {
+        if (readerWeb == null) {
+            return;
+        }
+        readerWeb.evaluateJavascript("(function(){var m=document.querySelector('main');return m?m.innerText:''})()", raw -> {
+            String text = "";
+            try {
+                Object v = new org.json.JSONTokener(raw == null ? "\"\"" : raw).nextValue();
+                text = v instanceof String ? (String) v : "";
+            } catch (Exception ignored) {
+            }
+            if (text.trim().isEmpty()) {
+                return;
+            }
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, articleTitle)
+                    .putExtra(android.content.Intent.EXTRA_TEXT, text);
+            try {
+                getContext().startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException ignored) {
+            }
+        });
+    }
+
+    /** Draws the whole reading on a soft rounded card over a gradient and saves it as a PNG. */
+    private void saveAsImage() {
+        if (readerWeb == null || readerWeb.getWidth() <= 0) {
+            return;
+        }
+        // The page skips drawing far-away blocks; force everything to render for the capture.
+        readerWeb.evaluateJavascript("document.documentElement.classList.add('shot')", null);
+        postDelayed(() -> {
+            if (readerWeb == null) {
+                return;
+            }
+            // Height up to the end of the text, not the screen: no empty band at the bottom.
+            readerWeb.evaluateJavascript("(function(){var e=document.querySelector('.end');return e?Math.ceil(e.getBoundingClientRect().top+scrollY+4):0;})()", v -> {
+                int css = 0;
+                try {
+                    css = (int) Double.parseDouble(v);
+                } catch (RuntimeException ignored) {
+                }
+                drawImage(css);
+                if (readerWeb != null) {
+                    readerWeb.evaluateJavascript("document.documentElement.classList.remove('shot')", null);
+                }
+            });
+        }, 450L);
+    }
+
+    private void drawImage(int contentCss) {
+        if (readerWeb == null) {
+            return;
+        }
+        Context context = getContext();
+        int w = readerWeb.getWidth();
+        int full = Math.max(readerWeb.getHeight(), (int) (readerWeb.getContentHeight() * context.getResources().getDisplayMetrics().density));
+        int own = contentCss > 0 ? Math.round(contentCss * context.getResources().getDisplayMetrics().density) : full;
+        int h = Math.max(dp(80), Math.min(Math.min(full, own), 14000));
+        try {
+            // Only the reading, as it is on screen: theme background, text and photos, no frame or site name.
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            c.drawColor(THEME_BG[theme()]);
+            readerWeb.draw(c);
+            Screenshots.IO.execute(() -> {
+                Uri saved = Screenshots.save(context, out, imageName());
+                out.recycle();
+                post(() -> Notice.show(context, saved == null ? "Failed to save" : "Image saved to Pictures/lune"));
+            });
+        } catch (RuntimeException | OutOfMemoryError e) {
+            Notice.show(context, "Article too large for an image");
+        }
+    }
+
+    /** E.g.: g1_07h12_13-12-2026, with Brasília time. */
+    private String imageName() {
+        String host = bylineParts()[0].toLowerCase(java.util.Locale.ROOT).replaceFirst("^(www|m|mobile|amp)\\.", "");
+        String site = host.contains(".") ? host.substring(0, host.indexOf('.')) : host;
+        site = site.replaceAll("[^a-z0-9-]", "");
+        if (site.isEmpty()) {
+            site = "reader";
+        }
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("HH'h'mm_dd-MM-yyyy", java.util.Locale.US);
+        when.setTimeZone(java.util.TimeZone.getTimeZone("America/Sao_Paulo"));
+        return site + "_" + when.format(new java.util.Date());
+    }
+
+    /** Assembles the hidden article, so tapping the dot just shows the panel. */
+    /** Site, author and date, in that order; whatever is missing stays empty. */
+    private String[] bylineParts() {
+        if (bylineCache != null && articleByline.equals(bylineCacheFor)) {
+            return bylineCache;
+        }
+        String[] p = articleByline.split("\n", 3);
+        bylineCache = new String[]{p[0], p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : ""};
+        bylineCacheFor = articleByline;
+        return bylineCache;
+    }
+
+    private String[] bylineCache;
+    private String bylineCacheFor = "";
+
+    void prepare(String title, String byline, String bodyHtml) {
+        if (isShowing()) {
+            return;
+        }
+        articleTitle = title == null ? "" : title;
+        articleByline = byline == null ? "" : byline;
+        articleHtml = bodyHtml == null ? "" : bodyHtml;
+        renderHtml();
+    }
+
+    /** Link tapped in the reading: the panel stays open, pulsing, until the next article arrives. */
+    void loading() {
+        warm();
+        refreshQueue();
+        articleTitle = "";
+        articleHtml = "";
+        paintCard();
+        String[] t = THEMES[theme()];
+        String link = t[3].isEmpty() ? hex(Palette.accent) : t[3];
+        String doc = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>"
+                + "html,body{margin:0;height:100%;background:" + t[0] + ";}"
+                + "body{display:flex;align-items:center;justify-content:center;}"
+                + "i{width:10px;height:10px;border-radius:5px;background:" + link + ";margin:0 5px;animation:p 1s ease-in-out infinite;}"
+                + "i:nth-child(2){animation-delay:.15s}i:nth-child(3){animation-delay:.3s}"
+                + "@keyframes p{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}"
+                + "</style></head><body><i></i><i></i><i></i></body></html>";
+        readerWeb.loadDataWithBaseURL(null, doc, "text/html", "utf-8", null);
+        if (!isShowing()) {
+            reveal();
+        }
+    }
+
+    /** Creates the WebView before the first tap, so the reader opens without a hitch. */
+    void warm() {
+        if (readerWeb == null) {
+            createWeb();
+        }
+    }
+
+    void show(String title, String byline, String bodyHtml) {
+        // The same article again: just reopens, and the text continues where it left off.
+        // The site changes parts of the page on its own (ads, photos), so it compares only title and site.
+        boolean same = readerWeb != null && !articleTitle.isEmpty() && articleTitle.equals(title == null ? "" : title)
+                && articleByline.equals(byline == null ? "" : byline);
+        if (same) {
+            reveal();
+            return;
+        }
+        this.articleTitle = title == null ? "" : title;
+        this.articleByline = byline == null ? "" : byline;
+        this.articleHtml = bodyHtml == null ? "" : bodyHtml;
+        renderHtml();
+        reveal();
+    }
+
+    boolean reopen() {
+        if (readerWeb == null || articleTitle.isEmpty()) {
+            return false;
+        }
+        reveal();
+        return true;
+    }
+
+    private void reveal() {
+        refreshQueue();
+        setKeepScreenOn(Store.readerAwake(getContext()));
+        setVisibility(VISIBLE);
+        setAlpha(0f);
+        card.setTranslationY(dp(70));
+        animate().alpha(1f).setDuration(110L).setInterpolator(Palette.EASE_OUT).withLayer().start();
+        card.animate().translationY(0f).setDuration(150L).setInterpolator(Palette.EASE_OUT).withLayer().start();
+    }
+
+    void hide() {
+        setKeepScreenOn(false);
+        card.animate().translationY(dp(70)).setDuration(110L).setInterpolator(Palette.EASE_OUT).withLayer().start();
+        animate().alpha(0f).setDuration(110L).setInterpolator(Palette.EASE_OUT).withLayer()
+                .withEndAction(() -> {
+                    setVisibility(GONE);
+                    listener.onClose();
+                }).start();
+    }
+
+    /** Releases the reader's WebView when the panel closes. */
+    void release() {
+        WebView w = readerWeb;
+        if (w == null) {
+            return;
+        }
+        readerWeb = null;
+        try {
+            card.removeView(w);
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            w.stopLoading();
+            w.clearHistory();
+        } catch (RuntimeException ignored) {
+        }
+        try {
+            w.destroy();
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    boolean isShowing() {
+        return getVisibility() == VISIBLE;
+    }
+
+    private int theme() {
+        return Math.max(0, Math.min(THEMES.length - 1, Store.readerTheme(getContext())));
+    }
+
+    private void paintCard() {
+        int t = theme();
+        card.setBackground(Palette.roundRect(THEME_BG[t], Palette.alpha(THEME_FG[t], 0x1A), Math.max(1, dp(1)), dp(26)));
+    }
+
+    private static String hex(int c) {
+        return String.format("#%06X", 0xFFFFFF & c);
+    }
+
+    /** Prefix (CSS/head up to the grip) and suffix (end + JS) of the reader HTML are cached per configuration. */
+    private static String htmlPrefixKey = "", htmlPrefix = "";
+    private static String htmlTailKey = "", htmlTail = "";
+
+    private void renderHtml() {
+        paintCard();
+        int fontPx = Store.readerFontSize(getContext());
+        String accent = hex(Palette.accent);
+        String[] by = bylineParts();
+        String prefixKey = theme() + "|" + fontPx + "|" + Store.readerSans(getContext()) + "|" + accent;
+        if (!prefixKey.equals(htmlPrefixKey)) {
+            htmlPrefixKey = prefixKey;
+            boolean sansFont = Store.readerSans(getContext());
+            StringBuilder vars = new StringBuilder();
+            for (int i = 0; i < THEMES.length; i++) {
+                String[] t = THEMES[i];
+                String link = t[3].isEmpty() ? accent : t[3];
+                vars.append("html.t").append(i).append("{--bg:").append(t[0]).append(";--fg:").append(t[1])
+                        .append(";--sub:").append(t[2]).append(";--link:").append(link).append(";}");
+            }
+            String sans = "font-family:'Google Sans',Roboto,system-ui,sans-serif;";
+            String names = THEME_NAMES_JS;
+            htmlPrefix = "<!doctype html><html lang='pt' class='t" + theme() + "'><head>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>"
+                + "<style>" + vars
+                + "html{-webkit-text-size-adjust:100%;background:var(--bg);font-size:" + fontPx + "px;}"
+                + "html.fade,html.fade *{transition:background-color .3s,color .3s;}"
+                + "body{margin:0;padding:8px 20px 22px;background:var(--bg);color:var(--fg);"
+                + (sansFont ? "font-family:'Google Sans',Roboto,system-ui,sans-serif;" : "font-family:'Noto Serif',Georgia,serif;")
+                + "font-size:1rem;line-height:1.65;"
+                + "word-wrap:break-word;hyphens:manual;-webkit-hyphens:manual;"
+                + "-webkit-tap-highlight-color:transparent;touch-action:pan-y;}"
+                + "::selection{background:color-mix(in srgb,var(--link) 30%,transparent);}"
+                + "main{max-width:640px;margin:0 auto;transform-origin:50% 0;}"
+                // What is far from the screen is not drawn until it gets close.
+                + "main>p,main>figure,main>ul,main>ol,main>blockquote,main>h3{content-visibility:auto;contain-intrinsic-size:auto 160px;}"
+                + ".grip{width:38px;height:4px;border-radius:2px;background:var(--sub);opacity:.35;margin:0 auto 18px;}"
+                + "html.shot main>*{content-visibility:visible!important;}html.shot .grip,html.shot #tr{display:none;}html.shot .end{visibility:hidden;}"
+                + "#op{display:inline-block;margin:-4px 0 -4px 6px;padding:5px 6px;opacity:.45;vertical-align:-1px;}html.shot #op{display:none;}#tr{display:inline-block;margin:-4px 0 -4px 4px;padding:4px 6px;font-size:.62rem;letter-spacing:0;opacity:.5;}#tr.on{opacity:1;color:var(--link);}"
+                + ".meta{" + sans + "font-size:.78rem;opacity:.6;margin:-6px 0 24px;line-height:1.5;}"
+                + ".host{" + sans + "font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--link);margin-bottom:10px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}"
+                + "h1{" + sans + "font-size:.98rem;font-weight:700;line-height:1.3;letter-spacing:0;margin:0 0 12px;cursor:pointer;text-wrap:pretty;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;}"
+                + "h1:after{content:'';display:block;width:24px;height:2px;border-radius:1px;background:var(--link);margin-top:10px;}"
+                + "main>p:first-of-type{font-size:1.04em;}"
+                + "h3{" + sans + "font-size:.86rem;font-weight:700;line-height:1.35;margin:1.8em 0 .5em;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;}"
+                + "p{margin:0 0 1.05em;}"
+                // Headlines that lead to another article: link without underline, with an arrow.
+                + ".go a{color:var(--fg);text-decoration:none;}"
+                + ".go a:after{content:' \\2192';color:var(--link);}"
+                + "b,strong{font-weight:700;}"
+                + "a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;"
+                + "text-decoration-color:color-mix(in srgb,var(--link) 45%,transparent);}"
+                + "figure{margin:22px -6px;}"
+                + "img{display:block;width:100%;height:auto!important;border-radius:18px;background:color-mix(in srgb,var(--sub) 15%,transparent);}"
+                + "figcaption{" + sans + "font-size:.72rem;line-height:1.5;color:var(--sub);margin:10px 8px 0;}"
+                + "blockquote{margin:22px 0;padding:0 0 0 16px;border-left:2px solid var(--link);font-size:1.04em;font-style:italic;}"
+                + "ul,ol{padding-left:1.3em;margin:0 0 1.25em;}li{margin:.5em 0;padding-left:.2em;}li::marker{color:var(--link);}"
+                + ".end{width:6px;height:6px;border-radius:3px;background:var(--link);margin:22px auto 0;opacity:.7;}"
+                + ".toast{" + sans + "position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);opacity:0;"
+                + "padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.28);background:var(--fg);color:var(--bg);"
+                + "pointer-events:none;transition:opacity .2s,transform .2s;}"
+                + ".toast.on{opacity:.92;transform:translate(-50%,0);}"
+                + "#bar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--link);transform-origin:0 0;"
+                + "transform:scaleX(0);will-change:transform;z-index:9;}"
+                + "</style></head><body><main>"
+                + "<div class='grip'></div>";
+        }
+        boolean auto = autoTranslate;
+        boolean pinch = Store.readerPinch(getContext());
+        boolean progress = Store.readerProgress(getContext());
+        String tailKey = THEME_NAMES_JS + "|" + fontPx + "|" + auto + "|" + pinch + "|" + progress;
+        if (!tailKey.equals(htmlTailKey)) {
+            htmlTailKey = tailKey;
+            htmlTail = "<div class='end'></div>"
+                + "</main><div class='toast' id='toast'></div>"
+                + (progress ? "<div id='bar'></div>" : "")
+                + "<script>(function(){"
+                + "var tb=document.getElementById('tr'),items=[].slice.call(document.querySelectorAll('main h1,main p,main h3,main blockquote,main li,main figcaption,.meta')),nodes=[],got=new Set();"
+                + "items.forEach(function(e){var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),n;while((n=w.nextNode())){if(n.nodeValue.trim()&&!got.has(n)){got.add(n);nodes.push(n);}}});"
+                + "var orig=nodes.map(function(n){return n.nodeValue;}),plain=orig.map(function(v){return v.trim();}),shown=false,busy=false;"
+                + "var sample=plain.join(' ').toLowerCase().slice(0,4000),en=(sample.match(/\\b(the|and|of|to|is|that|with|for|was|on)\\b/g)||[]).length,pt=(sample.match(/\\b(de|que|e|o|a|do|da|em|para|com|não|uma|os)\\b/g)||[]).length,goal=en>pt?'pt':'en';"
+                + "tb.textContent='文A';"
+                + "tb.addEventListener('click',function(ev){ev.stopPropagation();if(busy)return;"
+                + "if(shown){nodes.forEach(function(n,i){n.nodeValue=orig[i];});shown=false;tb.classList.remove('on');Reader.auto(false);return;}"
+                + "busy=true;Reader.auto(true);tb.style.opacity='.3';Reader.translate(JSON.stringify(plain),goal);});"
+                + "window.__trDone=function(json){busy=false;tb.style.opacity='';if(!json){say('No connection');return;}"
+                + "var r=JSON.parse(json);nodes.forEach(function(n,i){if(r[i]){var o=orig[i];n.nodeValue=o.match(/^\\s*/)[0]+r[i]+o.match(/\\s*$/)[0];}});shown=true;tb.classList.add('on');};"
+                + "var op=document.getElementById('op');if(op)op.addEventListener('click',function(ev){ev.stopPropagation();Reader.openPage();});var hs=document.getElementById('host'),lp=0,lt=0;if(hs){hs.addEventListener('touchstart',function(){lp=0;clearTimeout(lt);lt=setTimeout(function(){lp=1;Reader.save();},500);},{passive:true});['touchend','touchmove','touchcancel'].forEach(function(n){hs.addEventListener(n,function(){clearTimeout(lt);},{passive:true});});hs.addEventListener('contextmenu',function(ev){ev.preventDefault();});hs.addEventListener('click',function(ev){if(lp){lp=0;return;}Reader.menu(ev.clientX*devicePixelRatio,ev.clientY*devicePixelRatio);});}"
+                + "var H=document.documentElement,N=" + THEME_NAMES_JS + ",size=" + fontPx + ",toast=document.getElementById('toast'),tt=0;"
+                + "function say(m){toast.textContent=m;toast.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('on');},900);}"
+                + "document.getElementById('t').addEventListener('click',function(){"
+                + "var t=(+(H.className.match(/t(\\d)/)||[0,0])[1]+1)%N.length;H.className='fade t'+t;setTimeout(function(){H.classList.remove('fade');},350);Reader.theme(t);say(N[t]);});"
+                // Progress: only on the next frame, never inside the scroll event.
+                + "var bar=document.getElementById('bar'),pend=0;function prog(){pend=0;var m=document.documentElement.scrollHeight-innerHeight;"
+                + "bar.style.transform='scaleX('+(m>0?Math.min(1,scrollY/m):1)+')';}"
+                + "if(bar){addEventListener('scroll',function(){if(!pend)pend=requestAnimationFrame(prog);},{passive:true});prog();}"
+                // Pinch: changes the font size, keeping the same passage on screen.
+                + "var moved=false,done=false,endT=0;addEventListener('touchmove',function(){moved=true;},{passive:true});"
+                + "addEventListener('scroll',function(){if(!moved||done||!Reader.queued())return;clearTimeout(endT);"
+                + "if(innerHeight+scrollY>=document.documentElement.scrollHeight-6){endT=setTimeout(function(){if(done||innerHeight+scrollY<document.documentElement.scrollHeight-6)return;done=true;say('Next news…');setTimeout(function(){Reader.end();},500);},900);}},{passive:true});"
+                + "window.__auto=" + autoTranslate + ";"
+                + "window.__pinch=" + pinch + ";window.__size=function(p){size=p;};"
+                + "var d0=0,s0=0,y0=0;function dist(e){var a=e.touches[0],b=e.touches[1];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);}"
+                + "addEventListener('touchstart',function(e){if(window.__pinch&&e.touches.length===2){d0=dist(e);s0=size;want=size;y0=scrollY/(document.body.scrollHeight||1);}},{passive:true});"
+                // All passive: scrolling never waits for the script. The browser zoom is already off.
+// During the pinch only the text's image stretches (cheap); the font actually changes once, on release.
+                + "var want=0,raf=0,M=document.querySelector('main');function apply(){raf=0;"
+                + "M.style.transformOrigin='50% '+(scrollY+innerHeight/2)+'px';M.style.transform='scale('+(want/s0)+')';say(want+'');}"
+                + "addEventListener('touchmove',function(e){if(e.touches.length!==2||!d0)return;"
+                + "want=Math.round(Math.max(6,Math.min(20,s0*dist(e)/d0)));if(!raf)raf=requestAnimationFrame(apply);},{passive:true});"
+                + "addEventListener('touchend',function(e){if(!d0||e.touches.length>=2)return;d0=0;if(raf){cancelAnimationFrame(raf);raf=0;}"
+                + "M.style.transform='';if(want&&want!==size){size=want;H.style.fontSize=size+'px';scrollTo(0,y0*document.body.scrollHeight);Reader.font(size);}},{passive:true});"
+                + "setTimeout(function(){if(window.__auto&&goal==='pt'&&!shown&&!busy)tb.click();},80);"
+                + "})();</script>"
+                + "</body></html>";
+        }
+        String doc = htmlPrefix
+                + (articleByline.isEmpty() ? "" : "<div class='host' id='host'>" + esc(by[0] + (by[2].isEmpty() ? "" : "  ·  " + by[2])) + "<span id='tr'></span><span id='op' aria-label='Open page'><svg viewBox='0 0 24 24' width='11' height='11' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/></svg></span></div>")
+                + "<h1 id='t'>" + esc(articleTitle) + "</h1>"
+                + (by[1].isEmpty() ? "" : "<div class='meta'>" + esc(by[1]) + "</div>")
+                + articleHtml
+                + htmlTail;
+        if (readerWeb == null) {
+            createWeb();
+        }
+        readerWeb.loadDataWithBaseURL(null, doc, "text/html", "utf-8", null);
+    }
+
+    private static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private int dp(int v) {
+        return Palette.dp(getContext(), v);
+    }
+}

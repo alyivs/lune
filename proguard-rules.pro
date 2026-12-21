@@ -1,0 +1,7 @@
+-dontobfuscate
+-keepattributes *
+-ignorewarnings
+-dontwarn **
+-keep,allowoptimization class app.lune.** { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keep class com.google.zxing.** { *; }
