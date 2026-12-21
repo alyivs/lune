@@ -85,7 +85,7 @@ final class UpdateCheck {
                 before.add(it.id);
             }
         }
-        act.download(apkUrl, "lune-update.apk", null, null, releaseUrl.isEmpty() ? null : releaseUrl);
+        act.downloadApk(apkUrl, "lune-update.apk", null, releaseUrl.isEmpty() ? null : releaseUrl);
         new Thread(() -> {
             long deadline = System.currentTimeMillis() + 300_000;
             while (System.currentTimeMillis() < deadline) {

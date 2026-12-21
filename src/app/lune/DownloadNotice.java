@@ -285,7 +285,7 @@ final class DownloadNotice {
             float t = (android.os.SystemClock.uptimeMillis() % 2400L) / 2400f * (float) (Math.PI * 2);
             // aurora ribbons: soft diagonal bands that brighten as the download grows
             float glow = 0.25f + 0.75f * now;
-            int[] bandCols = {Ui.a(Ui.HONEY, (int) (0x4D * glow)), Ui.a(Ui.BLUSH, (int) (0x38 * glow)), Ui.a(Ui.TEXT, (int) (0x24 * glow))};
+            int[] bandCols = {Ui.a(Ui.HONEY, (int) (0x30 * glow)), Ui.a(Ui.BLUSH, (int) (0x26 * glow)), Ui.a(Ui.TEXT, (int) (0x18 * glow))};
             float[] bandThick = {10 * u, 7 * u, 5 * u};
             for (int k = 0; k < bandCols.length; k++) {
                 int col = bandCols[k];

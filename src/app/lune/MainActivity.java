@@ -10402,6 +10402,82 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return dot >= 0 && RISKY.contains(n.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
     }
 
+    /** Compact confirmation before downloading an executable file: two direct buttons, no wheel. */
+    private void askDownload(Runnable go, String name) {
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        android.graphics.drawable.GradientDrawable edge = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Ui.a(Ui.HONEY, 0x73), Ui.a(Ui.BLUSH, 0x4D)});
+        edge.setCornerRadius(Ui.dp(this, 22));
+        android.graphics.drawable.GradientDrawable core = Ui.round(Ui.a(Ui.BAR, 0xF7), Ui.dp(this, 21));
+        android.graphics.drawable.LayerDrawable bg = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{edge, core});
+        int line = Math.max(1, Ui.dp(this, 1));
+        bg.setLayerInset(1, line, line, line, line);
+        card.setBackground(bg);
+        card.setElevation(Ui.dp(this, 6));
+        card.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        card.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 16));
+        FrameLayout seal = new FrameLayout(this);
+        seal.setBackground(Ui.round(Ui.a(0xFFFF7A8A, 0x24), Ui.dp(this, 22)));
+        seal.addView(new Icons(this, Icons.ALERT, 0xFFFF7A8A), new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        card.addView(seal, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        TextView title = Ui.label(this, "Dangerous file", 19, Ui.TEXT);
+        title.setGravity(Gravity.CENTER);
+        title.setTypeface(Ui.medium());
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.topMargin = Ui.dp(this, 12);
+        card.addView(title, tlp);
+        TextView msg = Ui.label(this, (name == null || name.isEmpty() ? "That file" : name)
+                + " installs or runs stuff on your phone. Only download it if you trust the source.", 13, Ui.DIM);
+        msg.setGravity(Gravity.CENTER);
+        msg.setLineSpacing(0, 1.25f);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
+        mlp.topMargin = Ui.dp(this, 8);
+        card.addView(msg, mlp);
+        LinearLayout btns = new LinearLayout(this);
+        btns.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
+        blp.topMargin = Ui.dp(this, 16);
+        TextView cancel = Ui.label(this, "Cancel", 14, Ui.TEXT);
+        cancel.setGravity(Gravity.CENTER);
+        cancel.setTypeface(Ui.medium());
+        cancel.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 22)));
+        cancel.setOnClickListener(v -> d.dismiss());
+        Ui.press(cancel);
+        btns.addView(cancel, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+        TextView goBtn = Ui.label(this, "Download", 14, Ui.BAR);
+        goBtn.setGravity(Gravity.CENTER);
+        goBtn.setTypeface(Ui.mediumBold());
+        android.graphics.drawable.GradientDrawable goBg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.BLUSH});
+        goBg.setCornerRadius(Ui.dp(this, 22));
+        goBtn.setBackground(goBg);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f);
+        glp.leftMargin = Ui.dp(this, 10);
+        goBtn.setOnClickListener(v -> {
+            d.dismiss();
+            go.run();
+        });
+        Ui.press(goBtn);
+        btns.addView(goBtn, glp);
+        card.addView(btns, blp);
+        d.setContentView(card);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(Ui.dp(this, 300), -2);
+            w.setWindowAnimations(0);
+            android.view.WindowManager.LayoutParams attrs = w.getAttributes();
+            attrs.dimAmount = 0.55f;
+            w.setAttributes(attrs);
+        }
+        d.show();
+    }
+
     /** The APK the person asked for by tapping the F-Droid button: doesn't repeat the dangerous file notice. */
     void downloadApk(String url, String name, String ua, String referer) {
         runOnUiThread(() -> startDownload(url, name, null, ua, referer, true));
@@ -10414,10 +10490,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     /** Same, but with its own subfolder (the board button on Pinterest sends pinterest/<board>/). */
     void download(String url, String name, Map<String, String> headers, String ua, String referer, boolean say, String folder) {
         if (risky(name, url)) {
-            runOnUiThread(() -> sassyConfirm("!", "dangerous file",
-                    (name == null || name.isEmpty() ? "that file" : name) + " installs or runs stuff on your phone. if the site isn't trustworthy, it's a virus for sure.",
-                    "don't download", "download anyway", () -> {
-                    }, () -> startDownload(url, name, headers, ua, referer, say, folder)));
+            runOnUiThread(() -> askDownload(() -> startDownload(url, name, headers, ua, referer, say, folder), name));
             return;
         }
         startDownload(url, name, headers, ua, referer, say, folder);
