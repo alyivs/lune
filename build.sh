@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 APP=lune
 DNAME="CN=Lune"
-VERSION_CODE=3
-VERSION_NAME=1.2
+VERSION_CODE=4
+VERSION_NAME=1.3
 D8_MODE=--release
 SHRINK=1
 ROOT="$(cd "$(dirname "$0")" && pwd)"
