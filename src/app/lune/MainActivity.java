@@ -573,7 +573,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         nlp.topMargin = Ui.dp(this, 24);
         hw.addView(nm, nlp);
 
-        TextView tag = Ui.label(this, "Search, read and download.\nSimple and calm.", 16, Ui.DIM);
+        TextView tag = Ui.label(this, "Search, read and download.\nSoft and simple.", 16, Ui.DIM);
         tag.setGravity(Gravity.CENTER);
         tag.setTypeface(Ui.serifItalic());
         tag.setLineSpacing(0, 1.35f);

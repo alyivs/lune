@@ -133,7 +133,7 @@ final class Home {
                 + "input{flex:1;min-width:0;padding:15px 20px;border:0;background:transparent;color:#f6ebe3;font-size:16px;outline:none}"
                 + "input::placeholder{color:#b09a98}"
                 + "button{width:52px;height:52px;border:0;background:transparent;color:#f0c987;padding:0}"
-                + "</style></head><body><div class=orb>" + moonSvg + "</div><h1>lune browser</h1><p class=tag>simple and calm</p>"
+                + "</style></head><body><div class=orb>" + moonSvg + "</div><h1>lune browser</h1><p class=tag>soft and simple</p>"
                 + "<form action='https://www.google.com/search' method=get><input name=q placeholder='Search Google' autocomplete=off><button aria-label='Search'>" + searchSvg + "</button></form>"
                 + "</body></html>";
     }
