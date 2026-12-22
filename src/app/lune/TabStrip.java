@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.util.List;
 
@@ -146,6 +147,7 @@ final class TabStrip extends FrameLayout {
     void refresh() {
         List<Tab> tabs = act.tabList();
         Tab active = act.current();
+        boolean names = names(act);
         // The signature is built in the same pass the tabs are read, without new lists or maps.
         StringBuilder sig = sigBuf;
         sig.setLength(0);
@@ -156,7 +158,7 @@ final class TabStrip extends FrameLayout {
             boolean cur = t == active;
             String lbl = label(t);
             String host = t.url.startsWith("http") ? t.pageHost() : "";
-            sig.append(cur ? '*' : '-').append(lbl).append(host)
+            sig.append(cur ? names ? '+' : '*' : '-').append(lbl).append(host)
                     .append(t.loading ? 'L' : '.').append(t.incognito ? 'i' : 'n').append('|');
             lbls.add(lbl);
             hosts.add(host);
@@ -187,16 +189,20 @@ final class TabStrip extends FrameLayout {
             String host = hosts.get(at);
             at++;
             // The chip face is only built now that the signature is known to have changed.
-            String face = lbl + '\n' + host + '\n' + t.loading + t.incognito + (t == active);
+            String face = lbl + '\n' + host + '\n' + t.loading + t.incognito + (t == active) + (names && t == active);
             boolean cur = t == active;
             Object[] old = kept.get(t);
             View chip;
             if (old != null && old[0].equals(face)) {
                 chip = (View) old[1];
             } else {
-                chip = chip(t, cur, lbl, host);
+                chip = chip(t, cur, lbl, host, names && cur);
                 if (old != null) {
-                    if (cur && active != drawnActive) {
+                    if (cur && names) {
+                        if (active != drawnActive || !Boolean.TRUE.equals(old[2])) {
+                            unroll(chip);
+                        }
+                    } else if (cur && active != drawnActive) {
                         // the chosen one lights up with a small jump
                         chip.setScaleX(0.75f);
                         chip.setScaleY(0.75f);
@@ -205,8 +211,9 @@ final class TabStrip extends FrameLayout {
                     }
                     old[0] = face;
                     old[1] = chip;
+                    old[2] = names && cur;
                 } else {
-                    kept.put(t, new Object[]{face, chip});
+                    kept.put(t, new Object[]{face, chip, names && cur});
                     if (drawnActive != null) {
                         // a new tab grows into the strip
                         chip.setAlpha(0f);
@@ -373,12 +380,17 @@ final class TabStrip extends FrameLayout {
         });
     }
 
-    private View chip(Tab tab, boolean current, String lbl, String hostRaw) {
+    private View chip(Tab tab, boolean current, String lbl, String hostRaw, boolean named) {
         int look = Math.min(TabArt.SIGHT, TabArt.look(act));
-        View chip = face(act, look, current, lbl, Tab.noWww(hostRaw), tab.incognito, tab.loading);
+        View chip = face(act, look, current, lbl, Tab.noWww(hostRaw), tab.incognito, tab.loading, named);
         chip.setOnClickListener(v -> {
             if (tab != act.current()) {
                 afterFrame(() -> act.pickTab(tab));
+            } else {
+                // already open: its name comes out or goes back in
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                names(act, !names(act));
+                refresh();
             }
         });
         // no close button: holding (or flicking up) closes
@@ -394,15 +406,49 @@ final class TabStrip extends FrameLayout {
         return chip;
     }
 
+    /** Whether the open tab shows its name; the others are always only the icon. */
+    static boolean names(Context c) {
+        return Store.flag(c, "tabname_open", false);
+    }
+
+    static void names(Context c, boolean on) {
+        Store.setFlag(c, "tabname_open", on);
+    }
+
+    /** The name slides out from behind the icon. */
+    private void unroll(View chip) {
+        if (!Motion.moving()) {
+            return;
+        }
+        chip.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(dp(28), MeasureSpec.EXACTLY));
+        int full = chip.getMeasuredWidth();
+        ViewGroup.LayoutParams lp = chip.getLayoutParams();
+        View name = ((FrameLayout) chip).getChildAt(((FrameLayout) chip).getChildCount() - 1);
+        lp.width = dp(30);
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(260);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        a.addUpdateListener(v -> {
+            float k = (float) v.getAnimatedValue();
+            lp.width = k >= 1f ? ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(dp(30) + (full - dp(30)) * k);
+            name.setAlpha(k * k);
+            name.setTranslationX(-dp(10) * (1f - k));
+            chip.requestLayout();
+        });
+        a.start();
+    }
+
     /** How a tab looks, with nothing that answers to touch: the strip and the samples of the picker use it. */
-    static View face(Context c, int look, boolean current, String lbl, String host, boolean incognito, boolean loading) {
+    static View face(Context c, int look, boolean current, String lbl, String host, boolean incognito, boolean loading, boolean named) {
         float u = c.getResources().getDisplayMetrics().density;
         FrameLayout chip = new FrameLayout(c);
         chip.setContentDescription(lbl);
         chip.setSelected(current);
         android.graphics.Bitmap known = incognito || host.isEmpty() ? null : Favicons.peek(host);
-        chip.setBackground(new TabArt(c, look, current, incognito ? Ui.PINK : host.isEmpty() ? Ui.DIM : known != null ? Palette.dominant(known, Ui.DIM) : Palette.tileColor(host)));
+        chip.setBackground(new TabArt(c, look, current, incognito ? Ui.PINK : host.isEmpty() ? Ui.DIM : known != null ? Palette.dominant(known, Ui.DIM) : Palette.tileColor(host), named));
         int size = Math.round(TabArt.icon(look, current) * u);
+        // with a name, the icon keeps its place at the start
+        int zone = Math.round(TabArt.wide(look, current) * u);
         if (size > 0) {
             View mark;
             if (incognito || host.isEmpty()) {
@@ -422,14 +468,35 @@ final class TabStrip extends FrameLayout {
             }
             // the others step back; the current one is the only one in full light
             mark.setAlpha(current ? 1f : 0.55f);
-            chip.addView(mark, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+            chip.addView(mark, spot(size, zone, named));
         }
         if (loading) {
             int ring = Math.round((size == 0 ? 12 : 22) * u);
-            chip.addView(new Ring(c, incognito ? Ui.PINK : Ui.HONEY), new FrameLayout.LayoutParams(ring, ring, Gravity.CENTER));
+            chip.addView(new Ring(c, incognito ? Ui.PINK : Ui.HONEY), spot(ring, zone, named));
         }
-        chip.setLayoutParams(new LinearLayout.LayoutParams(Math.round(TabArt.wide(look, current) * u), ViewGroup.LayoutParams.MATCH_PARENT));
+        if (named) {
+            TextView name = new TextView(c);
+            name.setText(lbl);
+            name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+            name.setTextColor(Ui.TEXT);
+            name.setTypeface(look == TabArt.SIGHT ? android.graphics.Typeface.MONOSPACE : Ui.medium());
+            name.setSingleLine(true);
+            name.setIncludeFontPadding(false);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setMaxWidth(Math.round(130 * u));
+            FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL);
+            np.leftMargin = zone + Math.round((look == TabArt.GLASS ? 0 : 2) * u);
+            np.rightMargin = Math.round(10 * u);
+            chip.addView(name, np);
+        }
+        chip.setLayoutParams(new LinearLayout.LayoutParams(named ? ViewGroup.LayoutParams.WRAP_CONTENT : zone, ViewGroup.LayoutParams.MATCH_PARENT));
         return chip;
+    }
+
+    private static FrameLayout.LayoutParams spot(int size, int zone, boolean named) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, named ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+        lp.leftMargin = named ? (zone - size) / 2 : 0;
+        return lp;
     }
 
     private String label(Tab t) {

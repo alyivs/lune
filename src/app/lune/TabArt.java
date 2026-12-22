@@ -32,13 +32,15 @@ final class TabArt extends Drawable {
     private final int look;
     private final boolean current;
     private final int tint;
+    private final boolean named;
     private final float u;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF box = new RectF();
     private final Path path = new Path();
 
-    /** tint: the site's colour, for the look where the other tabs are only points. */
-    TabArt(Context c, int look, boolean current, int tint) {
+    /** tint: the site's colour, for the look where the other tabs are only points. named: the name comes after the icon. */
+    TabArt(Context c, int look, boolean current, int tint, boolean named) {
+        this.named = named;
         this.c = c;
         this.look = look;
         this.current = current;
@@ -90,13 +92,13 @@ final class TabArt extends Drawable {
     public void draw(Canvas k) {
         k.save();
         k.translate(getBounds().left, getBounds().top);
-        float w = getBounds().width(), h = getBounds().height(), x = w / 2f, y = h / 2f;
+        float w = getBounds().width(), h = getBounds().height(), x = named ? wide(look, current) * u / 2f : w / 2f, y = h / 2f;
         if (look == BEADS) {
             // a thread through all the tabs, open around each icon
             float gap = 10.5f * u;
             line(1f, Ui.a(Ui.HONEY, 0x70));
             k.drawLine(0, y, x - gap, y, p);
-            k.drawLine(x + gap, y, w, y, p);
+            k.drawLine(named ? w - 6 * u : x + gap, y, w, y, p);
         } else if (look == DOTS && !current) {
             dot(k, x, y, 3.2f, dotColor());
         } else if (look == GLASS && !current) {
@@ -106,7 +108,7 @@ final class TabArt extends Drawable {
             k.drawRoundRect(x - e, y - e, x + e, y + e, 7.5f * u, 7.5f * u, p);
         }
         if (current) {
-            now(k, x, y, h);
+            now(k, x, y, w, h);
         }
         k.restore();
     }
@@ -118,11 +120,16 @@ final class TabArt extends Drawable {
         return !Ui.light() && hsv[2] < 0.4f || hsv[1] < 0.12f ? Ui.a(Ui.TEXT, 0xA0) : tint | 0xFF000000;
     }
 
-    private void now(Canvas k, float x, float y, float h) {
+    private void now(Canvas k, float x, float y, float w, float h) {
         switch (look) {
             case MOON:
                 // the icon rests on the dark side, held by the lit edge
-                MoonDot.lit(k, p, box, c, x, y, 12.5f * u, 0);
+                if (Ui.light()) {
+                    // on a light bar the dark side needs more colour for the lit edge to show
+                    MoonDot.draw(k, p, box, MoonDot.phase(c, 1, true), x, y, 12.5f * u, MoonSky.mix(Ui.BG, Ui.HONEY, 0.7f), 0xFFFFFFFF);
+                } else {
+                    MoonDot.lit(k, p, box, c, x, y, 12.5f * u, 0);
+                }
                 break;
             case ORBIT:
                 line(1.2f, Ui.a(Ui.HONEY, 0xA0));
@@ -155,14 +162,14 @@ final class TabArt extends Drawable {
                 k.drawLine(x - half, low, x + half, low, p);
                 break;
             case GLASS:
-                float e = 11.5f * u;
+                float e = 11.5f * u, right = named ? w - 3 * u : x + e;
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(0xFF000000);
-                p.setShader(new LinearGradient(x - e, y - e, x + e, y + e, Ui.a(Ui.HONEY, 0x90), Ui.a(Ui.HONEY, 0x20), Shader.TileMode.CLAMP));
-                k.drawRoundRect(x - e, y - e, x + e, y + e, 7.5f * u, 7.5f * u, p);
+                p.setShader(new LinearGradient(x - e, y - e, right, y + e, Ui.a(Ui.HONEY, 0x90), Ui.a(Ui.HONEY, 0x20), Shader.TileMode.CLAMP));
+                k.drawRoundRect(x - e, y - e, right, y + e, 7.5f * u, 7.5f * u, p);
                 p.setShader(null);
                 line(1f, Ui.a(bright(), 0x90));
-                k.drawRoundRect(x - e, y - e, x + e, y + e, 7.5f * u, 7.5f * u, p);
+                k.drawRoundRect(x - e, y - e, right, y + e, 7.5f * u, 7.5f * u, p);
                 break;
             default:
                 // the corners of a sight

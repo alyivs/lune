@@ -3729,7 +3729,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         head.setTypeface(Ui.serif());
         top.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
         if (floating != null) {
-            top.addView(floating, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+            top.addView(floating, floating.getLayoutParams() != null ? floating.getLayoutParams() : new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         }
         panel.addView(top);
         panel.addView(content, new LinearLayout.LayoutParams(-1, -2));
@@ -4165,7 +4165,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             favs = favs.subList(0, 8);
         }
         java.util.List<String[]> shown = favs;
-        samplePicker("strip style", STRIPS, STRIP_ORDER, this::favLook, i -> STRIP_H[i], i -> {
+        samplePicker("strip style", null, STRIPS, STRIP_ORDER, this::favLook, i -> STRIP_H[i], i -> {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             fillQuick(row, shown, i, false);
@@ -4191,15 +4191,15 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         for (int i = 0; i < order.length; i++) {
             order[i] = i;
         }
-        samplePicker("tab style", TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        LinearLayout[] rows = new LinearLayout[order.length];
+        java.util.function.IntConsumer fill = i -> {
+            LinearLayout row = rows[i];
+            row.removeAllViews();
             for (int k = 0; k < (i == TabArt.PHOTO ? 3 : 5); k++) {
                 String[] f = sites.get(k);
                 String host = favHost(f[0]);
                 if (i != TabArt.PHOTO) {
-                    row.addView(TabStrip.face(this, i, k == 1, favName(f, 14), host, false, false));
+                    row.addView(TabStrip.face(this, i, k == 1, favName(f, 14), host, false, false, k == 1 && TabStrip.names(this)));
                     continue;
                 }
                 // the photo tabs in small: a card in the site's colour with its icon
@@ -4216,6 +4216,39 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 cp.rightMargin = k < 2 ? Ui.dp(this, 6) : 0;
                 row.addView(card, cp);
             }
+        };
+        // the switch: the open tab with or without its name
+        LinearLayout naming = new LinearLayout(this);
+        naming.setGravity(Gravity.CENTER_VERTICAL);
+        naming.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
+        naming.addView(Ui.label(this, "Names", 14, Ui.TEXT));
+        Ui.Toggle sw = new Ui.Toggle(this, TabStrip.names(this));
+        sw.setClickable(false);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 28));
+        wp.leftMargin = Ui.dp(this, 12);
+        naming.addView(sw, wp);
+        naming.setContentDescription("Name on the open tab");
+        naming.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
+        naming.setOnClickListener(v -> {
+            boolean on = !TabStrip.names(this);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            TabStrip.names(this, on);
+            sw.set(on, Motion.moving());
+            for (int i = 0; i < rows.length; i++) {
+                if (i != TabArt.PHOTO) {
+                    fill.accept(i);
+                }
+            }
+            if (strip != null) {
+                strip.refresh();
+            }
+        });
+        samplePicker("tab style", naming, TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+            rows[i] = row;
+            fill.accept(i);
             return row;
         }, i -> {
             boolean was = Store.tabPhoto(this), photo = i == TabArt.PHOTO;
@@ -4233,7 +4266,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     /** Low sheet with a card per option, each with the real thing inside; the browser above changes on tap. */
-    private void samplePicker(String title, String[] names, int[] order, java.util.function.IntSupplier now, java.util.function.IntUnaryOperator tall,
+    private void samplePicker(String title, View extra, String[] names, int[] order, java.util.function.IntSupplier now, java.util.function.IntUnaryOperator tall,
             java.util.function.IntFunction<View> made, java.util.function.IntConsumer pick) {
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(LinearLayout.VERTICAL);
@@ -4295,7 +4328,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         paint.run();
-        liveSheet(title, null, all, false, null);
+        liveSheet(title, extra, all, false, null);
     }
 
     /** The little dot on the bar's downloads button. */
