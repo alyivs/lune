@@ -13,7 +13,7 @@ final class UpdateCheck {
     private UpdateCheck() {
     }
 
-    private static final String API = "https://api.github.com/repos/alyivs/lune/releases/latest";
+    private static final String API = "https://api.github.com/repos/alyivs/lune-browser/releases/latest";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     static volatile boolean available;
     static volatile String latestTag = "";

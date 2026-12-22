@@ -11,7 +11,7 @@ No Gradle, no Kotlin, and an APK of about 1 MB.
 
 <br>
 
-[![Download](https://img.shields.io/github/v/release/alyivs/lune?style=flat-square&label=download&labelColor=1D1433&color=B794FF)](https://github.com/alyivs/lune/releases/latest)
+[![Download](https://img.shields.io/github/v/release/alyivs/lune-browser?style=flat-square&label=download&labelColor=1D1433&color=B794FF)](https://github.com/alyivs/lune-browser/releases/latest)
 ![Android 11 or newer](https://img.shields.io/badge/android-11%2B-B794FF?style=flat-square&labelColor=1D1433)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-B794FF?style=flat-square&labelColor=1D1433)](LICENSE)
 
@@ -31,7 +31,7 @@ No Gradle, no Kotlin, and an APK of about 1 MB.
 
 ## ☾ Install
 
-1. Download `lune.apk` from the [latest release](https://github.com/alyivs/lune/releases/latest).
+1. Download `lune.apk` from the [latest release](https://github.com/alyivs/lune-browser/releases/latest).
 2. Open it on a phone with Android 11 or newer and allow the installation.
 
 When a new version comes out, an update button shows up beside the tabs.
@@ -72,8 +72,8 @@ Prefer stillness? One switch turns every animation off.
 You need JDK 17 and the Android SDK with platform 35 and build-tools 35.0.0. Point `JAVA_HOME` and `ANDROID_HOME` at them.
 
 ```bash
-git clone https://github.com/alyivs/lune.git
-cd lune
+git clone https://github.com/alyivs/lune-browser.git
+cd lune-browser
 
 ./build.sh            # builds and signs lune.apk
 ./build.sh install    # builds and installs over adb
@@ -97,7 +97,7 @@ If there is no `keystore.jks`, the script makes one and stores its random passwo
 <br>
 
 ```text
-lune
+lune-browser
 ├─ src/app/lune/          all the code, in one package
 │  ├─ MainActivity.java   screens and settings
 │  └─ Tab.java            a tab and its WebView
