@@ -409,12 +409,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 line.addView(new View(this), gap);
             }
         };
-        bin.setOnClickListener(v -> quickWheel(Icons.TRASH, "remove all favorites", () -> {
+        bin.setOnClickListener(v -> Night.ask(this, "Remove all favorites?", "", "Remove all", "Keep", () -> {
             Store.favsClear(this);
             quickSig = null;
             updateStar();
             fill[0].run();
-        }));
+        }, null));
         fill[0].run();
         d.setContentView(card);
         android.view.Window w = d.getWindow();
@@ -4492,16 +4492,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         body.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
         ScrollView sv = new ScrollView(this);
         sv.addView(body);
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(title)
-                .setView(sv)
-                .setPositiveButton("copy", (d, w) -> {
-                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("error", shown));
-                    Toast.makeText(this, "copied ♡", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("close", null)
-                .show();
+        FrameLayout box = new FrameLayout(this);
+        box.addView(sv, new FrameLayout.LayoutParams(-1, Math.min(getResources().getDisplayMetrics().heightPixels / 2, Ui.dp(this, 320))));
+        Night.ask(this, cap(title), "", box, "Copy", "Close", () -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("error", shown));
+            Toast.makeText(this, "copied ♡", Toast.LENGTH_SHORT).show();
+        }, null);
     }
 
     /** Tabs in a grid of three: big thumbnails, scroll down. Swiping a card to the side dismisses the tab. */
@@ -4591,11 +4588,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sweep.setOnClickListener(v -> {
             d.dismiss();
             List<Tab> all = anon[0] ? anonTabs : tabs;
-            quickWheel(anon[0] ? Icons.MASK : Icons.TRASH, anon[0] ? "close the incognito ones" : "close all tabs", () -> {
+            Night.ask(this, anon[0] ? "Close the incognito tabs?" : "Close all tabs?", "", "Close " + (all.size() == 1 ? "it" : "all " + all.size()), "Keep", () -> {
                 for (Tab x : new java.util.ArrayList<>(all)) {
                     close(x);
                 }
-            });
+            }, null);
         });
         Ui.press(sweep);
         LinearLayout.LayoutParams swp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
@@ -4786,68 +4783,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sky.rise();
     }
 
-    /** What to erase of a site: 0 cookies, 1 permissions, 2 its own settings. Nothing happens until the button is tapped. */
+    /** What to erase of a site: 0 cookies, 1 permissions, 2 its own settings. */
     private void startOver(String site, java.util.function.IntConsumer pick) {
-        String[] notes = {"You'll be signed out of " + site, "Camera, microphone and location ask again", "This site goes back to the general settings"};
-        String[] does = {"Clear cookies", "Reset permissions", "Reset settings"};
-        int[] at = {1};
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
-        FrameLayout root = new FrameLayout(this);
-        root.setOnClickListener(v -> d.dismiss());
-        LinearLayout sheet = new LinearLayout(this);
-        sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setGravity(Gravity.CENTER_HORIZONTAL);
-        sheet.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.light() ? mix(Ui.BG, Ui.HONEY, 0.34f) : mix(Ui.DEEP, Ui.HONEY, 0.14f), MoonSky.ground()}));
-        Ui.clip(sheet, Ui.dp(this, 30));
-        sheet.setElevation(Ui.dp(this, 22));
-        sheet.setClickable(true);
-        sheet.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 22));
-        TextView head = Ui.label(this, "Start over", 26, Ui.TEXT);
-        head.setTypeface(Ui.serif());
-        head.setGravity(Gravity.CENTER);
-        sheet.addView(head);
-        TextView where = Ui.label(this, site, 13, Ui.DIM);
-        where.setGravity(Gravity.CENTER);
-        sheet.addView(where);
-        TextView note = Ui.label(this, notes[1], 14, Ui.DIM);
-        note.setGravity(Gravity.CENTER);
-        TextView go = Ui.label(this, does[1], 15, Ui.light() ? 0xFFFFFFFF : Ui.BG);
-        MoonDial dial = new MoonDial(this, new String[]{"Cookies", "Permissions", "Settings"}, 1, i -> {
-            at[0] = i;
-            note.setText(notes[i]);
-            go.setText(does[i]);
-        });
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 146));
-        dp.topMargin = Ui.dp(this, 8);
-        sheet.addView(dial, dp);
-        note.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
-        sheet.addView(note, new LinearLayout.LayoutParams(-1, -2));
-        go.setTypeface(Ui.medium());
-        go.setGravity(Gravity.CENTER);
-        go.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 22)));
-        go.setOnClickListener(v -> {
-            d.dismiss();
-            pick.accept(at[0]);
-        });
-        Ui.press(go);
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(Ui.dp(this, 210), Ui.dp(this, 44));
-        gp.topMargin = Ui.dp(this, 16);
-        sheet.addView(go, gp);
-
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
-        root.addView(sheet, sp);
-        d.setContentView(root);
-        android.view.Window win = d.getWindow();
-        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        Motion.window(win);
-        win.setLayout(-1, -1);
-        win.setWindowAnimations(0);
-        win.setDimAmount(0.6f);
-        sheet.setTranslationY(Ui.dp(this, 300));
-        d.show();
-        sheet.animate().translationY(0f).setDuration(220).setInterpolator(DECEL2).start();
+        Night.dial(this, "Start over", site, new String[]{"Cookies", "Permissions", "Settings"},
+                new String[]{"You'll be signed out of " + site, "Camera, microphone and location ask again", "This site goes back to the general settings"},
+                new String[]{"Clear cookies", "Reset permissions", "Reset settings"}, 1, pick);
     }
 
     /** What a session without tabs shows. */
@@ -5391,17 +5331,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         root.setOnClickListener(v -> d.dismiss());
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{mix(Ui.BAR, Ui.ACCENT, 0.24f), mix(Ui.BG, Ui.ACCENT, 0.06f)});
-        sg.setCornerRadius(Ui.dp(this, 32));
-        sg.setStroke(Ui.dp(this, 1), Ui.a(Ui.ACCENT, 0x44));
-        sheet.setBackground(sg);
-        sheet.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+        sheet.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
         sheet.setClipToOutline(true);
         sheet.setElevation(Ui.dp(this, 20));
         sheet.setClickable(true);
-        sheet.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        sheet.addView(header, new LinearLayout.LayoutParams(-1, header instanceof MoonSky ? Ui.dp(this, 104) : -2));
         ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.addView(body);
         sheet.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -5409,7 +5345,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         boolean hug = false;
         if (percent <= 0) {
             // as tall as what is inside, up to 80% of the screen
-            sheet.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 32), View.MeasureSpec.EXACTLY),
+            sheet.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24), View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             hug = sheet.getMeasuredHeight() <= height;
             if (hug) {
@@ -5418,7 +5354,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
         }
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, hug ? -2 : height, Gravity.BOTTOM);
-        sp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 48));
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
         root.addView(sheet, sp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
@@ -5666,13 +5602,15 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setTag(label);
         row.setAlpha(enabled ? 1f : 0.3f);
-        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 9), Ui.dp(this, 8), Ui.dp(this, 9));
-        row.addView(Ui.badge(this, icon, 30, 14, sectionColor, Ui.a(sectionColor, 0x26)), new LinearLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30)));
-        TextView t = Ui.label(this, label, 15, Ui.TEXT);
+        row.setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 9));
+        row.addView(Ui.badge(this, icon, 30, 14, sectionColor, 0), new LinearLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30)));
+        TextView t = Ui.label(this, cap(label), 16, Ui.TEXT);
         t.setGravity(Gravity.START);
         t.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.label(this, "›", 22, Ui.HONEY));
+        Icons arrow = new Icons(this, Icons.BACK, Ui.DIM);
+        arrow.setScaleX(-1f);
+        row.addView(arrow, new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14)));
         row.setOnClickListener(v -> {
             if (enabled) {
                 if (sheetDialog != null) {
@@ -5724,121 +5662,18 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return c;
     }
 
-    /** Confirmation card: photo on top, seal with icon on the divide, question, scolding and two springy buttons. */
-    /**
-     * A question without words: a photo, a seal telling what it is about and a wheel with undo or trash.
-     * Scrolling to the trash (or tapping it) already counts.
-     */
-    private void quickWheel(int seal, String description, Runnable onYes) {
-        quickWheel(seal, description, new CharSequence[]{iconText(Icons.UNDO), iconText(Icons.TRASH)}, 0, i -> {
-            if (i == 1) {
-                onYes.run();
-            }
-        });
-    }
-
-    /** Clear the downloads list: one way the finished ones, the other way everything, nothing in the middle. */
+    /** Clear the downloads list: only the finished ones or everything. */
     void clearWheel(Runnable finished, Runnable all) {
-        quickWheel(Icons.TRASH, "clear the list", new CharSequence[]{iconText(Icons.CHECK), iconText(Icons.UNDO), iconText(Icons.TRASH)}, 1, i -> {
-            if (i == 0) {
-                finished.run();
-            } else if (i == 2) {
-                all.run();
-            }
-        });
+        Night.dial(this, "Clear the list", "The files stay on the phone", new String[]{"Finished", "Everything"},
+                new String[]{"What is still downloading goes on", "Also stops what is still downloading"},
+                new String[]{"Clear finished", "Clear everything"}, 0, i -> (i == 0 ? finished : all).run());
     }
 
-    /** Clear the history: 0 last hour, 1 today, 2 everything. The wheel starts on ↩, which deletes nothing. */
+    /** Clear the history: 0 last hour, 1 today, 2 everything. */
     void historyWheel(java.util.function.IntConsumer clear) {
-        quickWheel(Icons.TRASH, "clear history", new CharSequence[]{"1 h", "today", iconText(Icons.UNDO), iconText(Icons.TRASH)}, 2, i -> {
-            if (i != 2) {
-                clear.accept(i == 3 ? 2 : i);
-            }
-        });
-    }
-
-    private void quickWheel(int seal, String description, CharSequence[] faces, int start, java.util.function.IntConsumer pick) {
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
-        FrameLayout root = new FrameLayout(this);
-        root.setOnClickListener(v -> d.dismiss());
-        int r = Ui.dp(this, 34);
-        int hot = 0xFFF38BA8;
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.a(mix(Ui.glassTop(), Ui.ACCENT, 0.08f), 0xF5), Ui.a(Ui.glassBottom(), 0xFA)});
-        glass.setCornerRadius(r);
-        glass.setStroke(Ui.dp(this, 1), 0x38FFFFFF);
-        card.setBackground(glass);
-        Ui.clip(card, r);
-        card.setClickable(true);
-        card.setContentDescription(description);
-
-        FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(Ui.backdrop(this, Ui.randomPhoto(), 0));
-        card.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, 96)));
-
-        // the seal, straddling the photo and the glass
-        FrameLayout badge = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.HONEY, hot});
-        face.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        face.setStroke(Ui.dp(this, 3), 0x66FFFFFF);
-        badge.setBackground(face);
-        badge.setElevation(Ui.dp(this, 6));
-        badge.addView(new Icons(this, seal, 0xFFFFFFFF), new FrameLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26), Gravity.CENTER));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(this, 58), Ui.dp(this, 58));
-        bp.topMargin = -Ui.dp(this, 29);
-        card.addView(badge, bp);
-
-        String[] blank = new String[faces.length];
-        for (int i = 0; i < faces.length; i++) {
-            blank[i] = " ";
-        }
-        WheelView wheel = new WheelView(this, blank, start, 48, 3, 17f, false);
-        wheel.setAccent(hot, 0xFFFFFFFF);
-        wheel.setFaces(faces);
-        wheel.setOnPick(i -> {
-            // the wheel may still settle after the panel has already closed
-            if (!d.isShowing()) {
-                return;
-            }
-            d.dismiss();
-            pick.accept(i);
-        });
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, wheel.wheelHeight());
-        wp.setMargins(Ui.dp(this, 36), Ui.dp(this, 4), Ui.dp(this, 36), Ui.dp(this, 10));
-        card.addView(wheel, wp);
-        root.addView(card, new FrameLayout.LayoutParams(Ui.dp(this, 240), -2, Gravity.CENTER));
-        d.setContentView(root);
-        android.view.Window win = d.getWindow();
-        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        Motion.window(win);
-        win.setLayout(-1, -1);
-        win.setWindowAnimations(0);
-        win.setDimAmount(0.35f);
-        d.show();
-        card.setAlpha(0f);
-        card.setScaleX(0.92f);
-        card.setScaleY(0.92f);
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
-    }
-
-    /** A drawn icon, in white, as if it were a letter. */
-    private CharSequence iconText(int icon) {
-        int size = Ui.dp(this, 24);
-        Icons view = new Icons(this, icon, 0xFFFFFFFF);
-        view.measure(View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY));
-        view.layout(0, 0, size, size);
-        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
-        view.draw(new android.graphics.Canvas(bmp));
-        android.graphics.drawable.Drawable d = new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
-        d.setBounds(0, 0, size, size);
-        android.text.SpannableString text = new android.text.SpannableString(" ");
-        text.setSpan(new android.text.style.ImageSpan(d, android.text.style.ImageSpan.ALIGN_CENTER), 0, 1, 0);
-        return text;
+        Night.dial(this, "Clear history", "", new String[]{"Last hour", "Today", "Everything"},
+                new String[]{"Pages opened in the last 60 minutes", "Pages opened since midnight", "Every page in the history"},
+                new String[]{"Clear last hour", "Clear today", "Clear everything"}, 0, clear);
     }
 
     void sassyConfirm(String icon, String title, String msg, String yes, String no, Runnable onYes) {
@@ -5846,105 +5681,36 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     private void sassyConfirm(String icon, String title, String msg, String yes, String no, Runnable onYes, Runnable onNo) {
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
-        FrameLayout root = new FrameLayout(this);
-        root.setOnClickListener(v -> d.dismiss());
-        int r = Ui.dp(this, 32);
-        int hot = 0xFFFF7A8A;
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.RAISED, Ui.BG}));
-        ((android.graphics.drawable.GradientDrawable) card.getBackground()).setCornerRadius(r);
-        Ui.clip(card, r);
-        card.setElevation(Ui.dp(this, 22));
-        card.setClickable(true);
-
-        // The photo fading into the card.
-        FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(Ui.backdrop(this, Ui.randomPhoto(), 0));
-        card.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, 124)));
-
-        // Seal over the divide: gradient ring, dark center and the icon in pinkish red.
-        FrameLayout seal = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.HONEY, hot});
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        seal.setBackground(ring);
-        seal.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
-        seal.setElevation(Ui.dp(this, 6));
-        FrameLayout core = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable inner = new android.graphics.drawable.GradientDrawable();
-        inner.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        inner.setColor(Ui.BAR);
-        core.setBackground(inner);
-        int k = Icons.forGlyph(icon);
-        core.addView(k >= 0 ? new Icons(this, k, hot) : Ui.label(this, icon, 30, hot),
-                new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
-        seal.addView(core, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 76));
-        sp.topMargin = -Ui.dp(this, 38);
-        card.addView(seal, sp);
-
-        TextView t = Ui.label(this, title, 28, Ui.TEXT);
-        t.setTypeface(Ui.serif());
-        t.setPadding(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 24), 0);
-        card.addView(t);
-        TextView s = Ui.label(this, msg, 14, Ui.DIM);
-        s.setLineSpacing(0, 1.2f);
-        s.setPadding(Ui.dp(this, 26), Ui.dp(this, 10), Ui.dp(this, 26), Ui.dp(this, 22));
-        card.addView(s);
-
-        // Wheel like the file manager's. It starts on "no", and scrolling only picks: it counts when you confirm,
-        // so an accidental drag deletes nothing.
-        WheelView wheel = new WheelView(this, new String[]{no, yes}, 0, 46, 3, 17f, false);
-        wheel.setAccent(Ui.HONEY, Ui.BAR);
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, wheel.wheelHeight());
-        wp.setMargins(Ui.dp(this, 22), 0, Ui.dp(this, 22), 0);
-        card.addView(wheel, wp);
-
-        FrameLayout go = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.HONEY, hot});
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        go.setBackground(g);
-        go.setElevation(Ui.dp(this, 4));
-        go.addView(new Icons(this, Icons.CHECK, Ui.BG), new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
-        go.setContentDescription("confirm");
-        go.setOnClickListener(v -> {
-            boolean sim = wheel.selected() == 1;
-            d.dismiss();
-            if (sim) {
-                onYes.run();
-            } else if (onNo != null) {
-                onNo.run();
-            }
-        });
-        Ui.press(go);
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54));
-        gp.setMargins(0, Ui.dp(this, 12), 0, Ui.dp(this, 20));
-        card.addView(go, gp);
-
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.dp(this, 318), -2, Gravity.CENTER);
-        root.addView(card, cp);
-        d.setContentView(root);
-        android.view.Window win = d.getWindow();
-        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        Motion.window(win);
-        win.setLayout(-1, -1);
-        win.setWindowAnimations(0);
-        win.setDimAmount(0.66f);
-        card.setAlpha(0f);
-        card.setScaleX(0.9f);
-        card.setScaleY(0.9f);
-        card.setTranslationY(Ui.dp(this, 20));
-        d.show();
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(170)
-                .setInterpolator(OVER11);
+        Night.ask(this, cap(title), cap(msg), cap(yes), cap(no), onYes, onNo);
     }
 
-    /** A bottom-up sheet with a photo on top, a title and a scrolling body. Returns the body for whoever wants to fill it. */
+    /** Top of a sheet: the sky with the title in it, and a way back when there is one. */
+    private MoonSky skyHead(String title, String sub, Runnable back) {
+        MoonSky sky = new MoonSky(this, false);
+        if (back != null) {
+            FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.TOP | Gravity.START);
+            bp.setMargins(Ui.dp(this, 10), Ui.dp(this, 8), 0, 0);
+            sky.addView(settingsHomeIcon(Icons.BACK, "back", back), bp);
+        }
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView t = Ui.label(this, cap(title), 30, Ui.TEXT);
+        t.setGravity(Gravity.START);
+        t.setTypeface(Ui.serif());
+        t.setSingleLine(true);
+        words.addView(t);
+        if (!sub.isEmpty()) {
+            TextView s = Ui.label(this, cap(sub), 13, Ui.DIM);
+            s.setGravity(Gravity.START);
+            words.addView(s);
+        }
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        wp.setMargins(Ui.dp(this, 22), 0, Ui.dp(this, 118), Ui.dp(this, 10));
+        sky.addView(words, wp);
+        return sky;
+    }
+
+    /** A bottom-up sheet with the sky on top, a title and a scrolling body. Returns the body for whoever wants to fill it. */
     Dialog sheetDialog;
 
     LinearLayout openSheet(String title, String sub, int percent, Runnable[] onShow) {
@@ -5952,36 +5718,15 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sheetDialog = d;
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
-        int rr = Ui.dp(this, 30);
-        int pad = Ui.dp(this, 14);
+        int pad = Ui.dp(this, 22);
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackgroundColor(Ui.BAR);
+        sheet.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
         sheet.setClickable(true);
-        sheet.setElevation(Ui.dp(this, 16));
-        sheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight() + rr, rr);
-            }
-        });
+        sheet.setElevation(Ui.dp(this, 22));
         sheet.setClipToOutline(true);
-        FrameLayout hero = new FrameLayout(this);
-        hero.setBackground(Ui.backdrop(this, Ui.randomPhoto(), 0, 150));
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        TextView t = Ui.label(this, title, 22, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        t.setTypeface(Ui.serif());
-        TextView s = Ui.label(this, sub, 12, Ui.BLUSH);
-        s.setGravity(Gravity.START);
-        s.setTypeface(Ui.serifItalic());
-        words.addView(t);
-        words.addView(s);
-        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        wp.setMargins(pad + Ui.dp(this, 4), 0, 0, Ui.dp(this, 12));
-        hero.addView(words, wp);
-        sheet.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, 96)));
+        MoonSky sky = skyHead(title, sub, null);
+        sheet.addView(sky, new LinearLayout.LayoutParams(-1, Ui.dp(this, 104)));
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 22));
@@ -5990,7 +5735,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sv.addView(body);
         sheet.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         int height = Math.min(getResources().getDisplayMetrics().heightPixels * percent / 100, Ui.dp(this, 720));
-        root.addView(sheet, new FrameLayout.LayoutParams(-1, height, Gravity.BOTTOM));
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, height, Gravity.BOTTOM);
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
+        root.addView(sheet, sp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
@@ -6001,6 +5748,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sheet.setTranslationY(height);
         onShow[0] = () -> {
             d.show();
+            sky.rise();
             sheet.animate().translationY(0f).setDuration(120).setInterpolator(DECEL2);
         };
         return body;
@@ -6195,34 +5943,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Tab t = cur;
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 20));
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 4));
-        View grab = new View(this);
-        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams grabp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4));
-        grabp.gravity = Gravity.CENTER_HORIZONTAL;
-        grabp.bottomMargin = Ui.dp(this, 8);
-        header.addView(grab, grabp);
-        // Header like the settings subscreens: back arrow and the title.
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.label(this, "‹", 24, Ui.TEXT);
-        back.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x1A), Ui.dp(this, 20)));
-        back.setPadding(0, 0, 0, Ui.dp(this, 3));
-        back.setOnClickListener(v -> {
+        body.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), Ui.dp(this, 20));
+        View header = skyHead("Tricks", "", () -> {
             sheetDialog.dismiss();
             showMenu();
         });
-        Ui.press(back);
-        top.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        TextView ttl = Ui.label(this, "Tricks", 22, Ui.TEXT);
-        ttl.setGravity(Gravity.START);
-        ttl.setTypeface(Ui.medium());
-        ttl.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        top.addView(ttl);
-        header.addView(top);
         sectionColor = Ui.HONEY;
         java.util.ArrayList<View> tiles = new java.util.ArrayList<>();
         tiles.add(tile("№", "word count", true, () -> t.web.evaluateJavascript(
@@ -6242,7 +5967,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
             showSource(html);
         })));
-        tiles.add(tile("⇩", "download images", true, () -> {
+        tiles.add(tile("i:download", "download images", true, () -> {
             sheetDialog.dismiss();
             ImagePicker.show(this, t, this);
         }));
@@ -6619,38 +6344,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     private void showSource(String html) {
         String shown = html.length() > 40000 ? html.substring(0, 40000) + "\n… (cut off here, the rest is too much)" : html;
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        View grab = new View(this);
-        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams grabp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4));
-        grabp.gravity = Gravity.CENTER_HORIZONTAL;
-        grabp.bottomMargin = Ui.dp(this, 8);
-        header.addView(grab, grabp);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = Ui.label(this, "‹", 24, Ui.TEXT);
-        back.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x1A), Ui.dp(this, 20)));
-        back.setPadding(0, 0, 0, Ui.dp(this, 3));
-        back.setOnClickListener(v -> sheetDialog.dismiss());
-        Ui.press(back);
-        top.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        TextView ttl = Ui.label(this, "Page source", 22, Ui.TEXT);
-        ttl.setGravity(Gravity.START);
-        ttl.setTypeface(Ui.medium());
-        ttl.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        top.addView(ttl, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView copy = Ui.label(this, "copy", 14, Ui.BG);
-        copy.setBackground(accentFill(Ui.dp(this, 20)));
-        copy.setPadding(Ui.dp(this, 16), Ui.dp(this, 9), Ui.dp(this, 16), Ui.dp(this, 9));
-        copy.setOnClickListener(v -> {
+        MoonSky header = skyHead("Page source", "", () -> sheetDialog.dismiss());
+        View copy = settingsHomeIcon(Icons.COPY, "copy", () -> {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("html", html));
             toast("copied ♡");
         });
-        Ui.press(copy);
-        top.addView(copy);
-        header.addView(top);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.TOP | Gravity.START);
+        cp.setMargins(Ui.dp(this, 54), Ui.dp(this, 8), 0, 0);
+        header.addView(copy, cp);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 20));
@@ -8953,9 +8654,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         card.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.a(mix(Ui.BAR, Ui.ACCENT, 0.12f), 0xF2), Ui.a(Ui.BG, 0xF4)});
+                new int[]{Ui.light() ? mix(Ui.BG, Ui.HONEY, 0.22f) : mix(Ui.DEEP, Ui.HONEY, 0.16f), MoonSky.ground()});
         glass.setCornerRadius(Ui.dp(this, 26));
-        glass.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x26));
         card.setBackground(glass);
         card.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         card.setElevation(Ui.dp(this, 20));
@@ -8967,12 +8667,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        android.graphics.drawable.GradientDrawable chip = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{Ui.a(Ui.ACCENT, 0x38), Ui.a(Ui.PINK, 0x14)});
-        chip.setCornerRadius(Ui.dp(this, 20));
-        chip.setStroke(Ui.dp(this, 1), Ui.a(Ui.ACCENT, 0x55));
-        head.setBackground(chip);
         if (!host.isEmpty()) {
             FrameLayout disc = new FrameLayout(this);
             disc.setBackground(Ui.round(0xFFFFFFFF, Ui.dp(this, 18)));
@@ -9008,7 +8702,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         headLp.bottomMargin = Ui.dp(this, 6);
         card.addView(head, headLp);
 
-        int[] tones = {0xFF64D2FF, 0xFFB794FF, 0xFF2DD4BF, 0xFFFFC46B, 0xFFFF7EB6};
         // a single row of round buttons, no captions: reader in front, full; holding says the name
         LinearLayout line = new LinearLayout(this);
         line.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 2));
@@ -9021,11 +8714,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             FrameLayout dot = new FrameLayout(this);
             android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    main ? new int[]{Ui.HONEY, Ui.BLUSH} : new int[]{Ui.a(Ui.TEXT, 0x1C), Ui.a(Ui.TEXT, 0x0C)});
+                    main ? new int[]{Ui.HONEY, Ui.HONEY} : new int[]{Ui.a(Ui.TEXT, 0x14), Ui.a(Ui.TEXT, 0x14)});
             face.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            if (!main) {
-                face.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x22));
-            }
             dot.setBackground(face);
             View mark;
             if (main) {
@@ -9065,14 +8755,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }
         for (int i = 0; !tiles && i < labels.length; i++) {
             final int k = i;
-            int tone = tones[i % tones.length];
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
-            row.addView(Ui.badge(this, icons[i], 34, 14, Ui.light() ? mix(tone, 0xFF000000, 0.45f) : tone, Ui.a(tone, 0x2E)),
+            row.addView(Ui.badge(this, icons[i], 34, 15, Ui.HONEY, 0),
                     new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
             Ui.press(row);
-            TextView l = Ui.label(this, labels[i], 14, Ui.TEXT);
+            TextView l = Ui.label(this, labels[i], 15, Ui.TEXT);
             l.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             l.setPadding(Ui.dp(this, 12), 0, 0, 0);
             row.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));

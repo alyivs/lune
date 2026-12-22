@@ -733,32 +733,20 @@ final class CbzReader {
     private void promptPage() {
         int total = images.size();
         MAIN.removeCallbacks(hideInfo);
-        EditText input = new EditText(context);
+        EditText input = Night.field(context, "", String.valueOf(index + 1));
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(index + 1));
-        input.selectAll();
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
-        FrameLayout box = new FrameLayout(context);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
-        box.addView(input);
-        AlertDialog ask = new AlertDialog.Builder(context)
-                .setTitle("go to page 1–" + total)
-                .setView(box)
-                .setPositiveButton("go", (d, w) -> jumpToPage(input, total))
-                .setNegativeButton("cancel", null)
-                .setOnDismissListener(d -> {
-                    MAIN.postDelayed(hideInfo, 1500L);
-                    hideBars();
-                })
-                .create();
+        Dialog ask = Night.ask(context, "Go to page", "1 to " + total, input, "Go", "Cancel", () -> jumpToPage(input, total), null);
+        ask.setOnDismissListener(d -> {
+            MAIN.postDelayed(hideInfo, 1500L);
+            hideBars();
+        });
         input.setOnEditorActionListener((v, id, e) -> {
             jumpToPage(input, total);
             ask.dismiss();
             return true;
         });
-        ask.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        ask.show();
-        input.requestFocus();
+        Night.type(ask, input);
     }
 
     private void jumpToPage(EditText input, int total) {

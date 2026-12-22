@@ -55,6 +55,7 @@ final class Icons extends View {
             case "i:lock": return LOCK;
             case "i:shield": return SHIELD;
             case "i:trash": return TRASH;
+            case "i:download": return DOWNLOAD;
             default: return -1;
         }
     }

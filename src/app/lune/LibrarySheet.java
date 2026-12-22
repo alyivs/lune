@@ -2134,48 +2134,21 @@ final class LibrarySheet {
 
     /** Small box to give the favorite another name; empty goes back to showing the address. */
     private void renameBookmark(Store.Bookmark b) {
-        android.app.Dialog d = new android.app.Dialog(context, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
-        LinearLayout box = new LinearLayout(context);
-        box.setGravity(Gravity.CENTER_VERTICAL);
-        box.setPadding(dp(8), dp(8), dp(8), dp(8));
-        GradientDrawable glass = Palette.roundRect(0xFF000000 | Ui.BAR, 0, 0, dp(30));
-        glass.setStroke(Math.max(1, dp(1)), Palette.alpha(Palette.accent, 0x66));
-        box.setBackground(glass);
-        android.widget.EditText name = new android.widget.EditText(context);
-        name.setText(b.title);
-        name.setHint(Tab.host(b.url));
-        name.setSingleLine(true);
-        name.setTextSize(15);
-        name.setTextColor(Ui.TEXT);
-        name.setHintTextColor(Ui.DIM);
-        name.setBackground(null);
-        name.setSelectAllOnFocus(true);
+        android.widget.EditText name = Night.field(context, Tab.host(b.url), b.title);
         name.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        name.setPadding(dp(14), dp(8), dp(10), dp(8));
-        box.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView ok = text("✓", 18, 0xFF1B1420, true);
-        ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Palette.roundRect(0xFF000000 | Ui.HONEY, 0, 0, dp(22)));
-        box.addView(ok, new LinearLayout.LayoutParams(dp(44), dp(44)));
         Runnable keep = () -> {
             Store.favRename(context, b.url, name.getText().toString().trim());
             renaming = false;
-            d.dismiss();
             refreshQuick();
             pages[BOOKMARKS].render(true);
         };
-        ok.setOnClickListener(v -> keep.run());
+        android.app.Dialog d = Night.ask(context, "Rename", Tab.noWww(Tab.host(b.url)), name, "Save", "Cancel", keep, null);
         name.setOnEditorActionListener((v, action, event) -> {
+            d.dismiss();
             keep.run();
             return true;
         });
-        d.setContentView(box);
-        android.view.Window w = d.getWindow();
-        w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-        w.setLayout(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT);
-        w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-        d.show();
-        name.requestFocus();
+        Night.type(d, name);
     }
 
     private boolean renaming;
@@ -2403,9 +2376,8 @@ final class LibrarySheet {
         if (url == null || url.isEmpty()) {
             return;
         }
-        String[] names = {"Open in a new tab", "Open in incognito tab", "Copy link", "Share"};
-        new AlertDialog.Builder(context)
-                .setItems(names, (d, which) -> {
+        Night.menu(context, Tab.noWww(Tab.host(url)), "", new int[]{BrowserIcon.ADD, BrowserIcon.INCOGNITO, BrowserIcon.COPY, BrowserIcon.SHARE},
+                new String[]{"Open in a new tab", "Open in incognito tab", "Copy link", "Share"}, which -> {
                     if (which == 0 || which == 1) {
                         dialog.dismiss();
                         actions.newTab(which == 1, url);
@@ -2416,8 +2388,7 @@ final class LibrarySheet {
                         context.startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(Intent.EXTRA_TEXT, url), "Share"));
                     }
-                })
-                .show();
+                });
     }
 
     /** Remembers where a row is on screen so the floating menu opens next to it. */
@@ -2455,20 +2426,15 @@ final class LibrarySheet {
         }
         icons.add(BrowserIcon.TRASH);
         names.add(done ? "Delete file" : "Cancel download");
-        runs.add(() -> new AlertDialog.Builder(context)
-                .setTitle(done ? "Delete file?" : "Cancel download?")
-                .setMessage(it.name)
-                .setPositiveButton(done ? "Delete" : "Cancel download", (d, w) -> {
-                    if (it.legacyId >= 0) {
-                        context.getSystemService(DownloadManager.class).remove(it.legacyId);
-                        legacy.remove(it);
-                        pages[DOWNLOADS].render(true);
-                    } else {
-                        Dl.remove(context, it, true);
-                    }
-                })
-                .setNegativeButton("Back", null)
-                .show());
+        runs.add(() -> Night.ask(context, done ? "Delete file?" : "Cancel download?", it.name, done ? "Delete" : "Cancel download", "Back", () -> {
+            if (it.legacyId >= 0) {
+                context.getSystemService(DownloadManager.class).remove(it.legacyId);
+                legacy.remove(it);
+                pages[DOWNLOADS].render(true);
+            } else {
+                Dl.remove(context, it, true);
+            }
+        }, null));
         int[] ic = new int[icons.size()];
         for (int i = 0; i < ic.length; i++) {
             ic[i] = icons.get(i);

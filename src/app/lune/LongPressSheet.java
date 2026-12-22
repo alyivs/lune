@@ -32,15 +32,14 @@ final class LongPressSheet {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
         card.setElevation(Palette.dp(context, 18));
-        card.setBackground(Palette.roundRect(Palette.surface, Palette.alpha(Palette.text, 0x18),
-                Math.max(1, Palette.dp(context, 1) / 2), Palette.dp(context, 18)));
+        card.setBackground(Palette.roundRect(MoonSky.ground(), 0, 0, Palette.dp(context, 24)));
         card.setClipToOutline(true);
         card.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        int cardW = Math.min(Palette.dp(context, 196), screenW - Palette.dp(context, 32));
-        TextView h = BrowserSheets.label(context, headText, 11, Palette.dim, false);
+        int cardW = Math.min(Palette.dp(context, 236), screenW - Palette.dp(context, 32));
+        TextView h = BrowserSheets.label(context, headText, 13, Palette.dim, false);
         h.setSingleLine();
         h.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        h.setPadding(Palette.dp(context, 14), Palette.dp(context, 10), Palette.dp(context, 14), Palette.dp(context, 6));
+        h.setPadding(Palette.dp(context, 18), Palette.dp(context, 14), Palette.dp(context, 18), Palette.dp(context, 8));
         card.addView(h, wrap());
         for (int i = 0; i < names.length; i++) {
             row(card, icons[i], names[i], dialog, actions[i]);
@@ -103,15 +102,15 @@ final class LongPressSheet {
 
         LinearLayout r = new LinearLayout(context);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(Palette.dp(context, 14), Palette.dp(context, 10), Palette.dp(context, 12), Palette.dp(context, 10));
+        r.setPadding(Palette.dp(context, 18), Palette.dp(context, 11), Palette.dp(context, 16), Palette.dp(context, 11));
         r.setBackground(Palette.ripple(new ColorDrawable(0x00000000), Palette.alpha(Palette.text, 0x18)));
-        TextView t = BrowserSheets.label(context, name, 14, Palette.text, false);
+        TextView t = BrowserSheets.label(context, name, 16, Palette.text, false);
         t.setSingleLine();
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        BrowserIcon icon = new BrowserIcon(context, iconKind, Palette.dim);
+        BrowserIcon icon = new BrowserIcon(context, iconKind, Palette.accent);
         icon.setThin();
-        r.addView(icon, new LinearLayout.LayoutParams(Palette.dp(context, 18), Palette.dp(context, 18)));
+        r.addView(icon, new LinearLayout.LayoutParams(Palette.dp(context, 22), Palette.dp(context, 22)));
         r.setOnClickListener(v -> {
             dialog.dismiss();
             action.run();
