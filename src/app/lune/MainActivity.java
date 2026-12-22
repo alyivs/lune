@@ -280,22 +280,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             newTab(HOME, true);
         }
         if (!Store.flag(this, "welcomed2", false)) {
-            // new install: the news is already marked as seen
-            Store.setFlag(this, "news_clip1", true);
+            // new install: nothing is "new" yet
+            WhatsNew.skip(this);
             ui.postDelayed(() -> Welcome.show(this), 400);
-        } else if (!Store.flag(this, "news_clip1", false)) {
-            ui.postDelayed(this::showNews, 900);
+        } else if (WhatsNew.pending(this)) {
+            ui.postDelayed(() -> WhatsNew.show(this), 700);
         }
-    }
-
-    /** After updating: announces the news once and takes you straight to it. */
-    private void showNews() {
-        Store.setFlag(this, "news_clip1", true);
-        if (isFinishing() || custom != null) {
-            return;
-        }
-        sassyConfirm("✦", "what's new: copied link", "now you choose what to do with a copied link: open it right away, just notify, or stay quiet, and whether the pill shows up on top or at the bottom.",
-                "see now", "later", this::showClipSettings);
     }
 
     /** In settings, via the star: favorites as small chips, two per row, just to remove. */

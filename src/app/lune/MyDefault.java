@@ -22,13 +22,13 @@ final class MyDefault {
     /** Favorites and "already did this once" marks: the default neither stores nor touches them. */
     private static final Set<String> SKIP = new HashSet<>(Arrays.asList(
             "f_starquick", "f_favs_reset1", "f_favs_seed20", "f_welcomed2",
-            "f_news_clip1", "f_wipe_off1", "f_layout_reset1", "f_home_folder1", "f_tabmode_photo1", "f_tabmode_fix1", "f_tabmode_thin1", "f_favs_seed5_v1", "f_favs_unseed1"));
+            "f_wipe_off1", "f_layout_reset1", "f_home_folder1", "f_tabmode_photo1", "f_tabmode_fix1", "f_tabmode_thin1", "f_favs_seed5_v1", "f_favs_unseed1"));
 
     private MyDefault() {
     }
 
     private static boolean setting(String k) {
-        return !SKIP.contains(k) && (k.startsWith("f_") || k.startsWith("talk_") || KEYS.contains(k));
+        return !SKIP.contains(k) && !k.startsWith("f_news_") && (k.startsWith("f_") || k.startsWith("talk_") || KEYS.contains(k));
     }
 
     private static SharedPreferences file(Context c, String name) {
