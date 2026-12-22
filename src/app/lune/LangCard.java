@@ -35,25 +35,25 @@ final class LangCard extends View {
         float cx = w / 2f;
         // one honey dot
         p.setColor(Ui.HONEY);
-        c.drawCircle(cx, 30 * u, 1.6f * u, p);
+        c.drawCircle(cx, 26 * u, 1.4f * u, p);
         // greeting, the only word on the card
         p.setTypeface(Ui.serifBold());
-        p.setTextSize(10 * u);
+        p.setTextSize(15 * u);
         String s = greeting;
         float gw = p.measureText(s);
-        float fit = gw > 46 * u ? (46 * u) / gw : 1f;
+        float fit = gw > 42 * u ? (42 * u) / gw : 1f;
         if (fit < 1f) {
-            p.setTextSize(10 * u * fit);
+            p.setTextSize(15 * u * fit);
         }
         p.setTextAlign(Paint.Align.CENTER);
         p.setColor(Ui.TEXT);
-        c.drawText(s, cx, 52 * u, p);
-        // code, small mono letter-spaced under it
+        c.drawText(s, cx, 51 * u, p);
+        // code, small mono letter-spaced under it (nudged by half the trailing space so it sits centred)
         p.setTypeface(Ui.mono());
         p.setTextSize(4.4f * u);
         p.setLetterSpacing(0.35f);
         p.setColor(Ui.a(Ui.HONEY, 0xD9));
-        c.drawText(code.toUpperCase(java.util.Locale.ROOT), cx, 62 * u, p);
+        c.drawText(code.toUpperCase(java.util.Locale.ROOT), cx + 0.77f * u, 70 * u, p);
         p.setLetterSpacing(0f);
     }
 }

@@ -4985,7 +4985,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             return true;
         });
         if (web) {
-            tintIfTranslated(cur, ((LinearLayout) translate).getChildAt(0), false);
+            tintIfTranslated(cur, ((LinearLayout) translate).getChildAt(0), 17);
         }
         tiles.add(translate);
         if (!simple) {
@@ -5214,7 +5214,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 });
             }
             if ("translate".equals(it[1]) && ok) {
-                tintIfTranslated(cur, btn, false);
+                tintIfTranslated(cur, btn, 18);
             }
             if ("translate".equals(it[1])) {
                 btn.setOnLongClickListener(v -> {
@@ -6293,7 +6293,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
         }));
         View trTile = tile("文", "translate", true, () -> translatePage(t));
-        tintIfTranslated(t, ((LinearLayout) trTile).getChildAt(0), true);
+        tintIfTranslated(t, ((LinearLayout) trTile).getChildAt(0), 15);
         tiles.add(trTile);
         tiles.add(tile("A+", "larger text", true, () -> zoom(t, 10)));
         tiles.add(tile("A−", "smaller text", true, () -> zoom(t, -10)));
@@ -6328,21 +6328,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         floatingSheet(header, body, 66);
     }
 
-    /** Paints honey whatever shows "translating" when the open page is already translated. */
-    private void tintIfTranslated(Tab t, View v, boolean badge) {
+    /** Rings in honey whatever stands for "translate" when the open page is already translated; radius (dp) is the shape's own. */
+    private void tintIfTranslated(Tab t, View v, int radius) {
         if (t == null || t.web == null) {
             return;
         }
         t.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
             if ("true".equals(r)) {
-                v.setBackground(badge ? Ui.round(Ui.a(Ui.HONEY, 0x33), Ui.dp(this, 15)) : honeyRing(20));
+                v.setBackground(honeyRing(radius));
             }
         });
     }
 
     private android.graphics.drawable.GradientDrawable honeyRing(int radius) {
-        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(Ui.HONEY, 0x30), Ui.dp(this, radius));
-        g.setStroke(Ui.dp(this, 2), Ui.HONEY);
+        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(Ui.HONEY, 0x1F), Ui.dp(this, radius));
+        g.setStroke(Math.max(1, Ui.dp(this, 1)), Ui.HONEY);
         return g;
     }
 
@@ -6370,7 +6370,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         body.setPadding(Ui.dp(this, 20), Ui.dp(this, 2), Ui.dp(this, 20), Ui.dp(this, 20));
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
+        header.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
         View grab = new View(this);
         grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
         LinearLayout.LayoutParams grabp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4));
@@ -6385,14 +6385,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         FrameLayout wipe = new FrameLayout(this);
         Icons wipeIcon = new Icons(this, Icons.TRASH, Ui.DIM);
         wipeIcon.setAlpha(0.45f);
-        wipe.addView(wipeIcon, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
+        wipe.addView(wipeIcon, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.END | Gravity.CENTER_VERTICAL));
         wipe.setContentDescription("Clear cache");
         wipe.setOnClickListener(v -> {
             PageTranslator.clear();
             toast("Cache cleared");
         });
         Ui.press(wipe);
-        top.addView(wipe, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        top.addView(wipe, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         header.addView(top);
         String here = cur != null && cur.url != null && cur.url.startsWith("http") ? Tab.host(cur.url) : "";
         java.util.TreeSet<String> sites = new java.util.TreeSet<>();
@@ -6403,18 +6403,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Runnable[] rebind = {null};
         LinearLayout langRow = new LinearLayout(this);
         langRow.setGravity(Gravity.CENTER_VERTICAL);
-        langRow.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
-        TextView langName = Ui.label(this, TR_NATIVE[at], 23, Ui.TEXT);
-        langName.setGravity(Gravity.START);
+        langRow.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView langName = Ui.label(this, TR_NATIVE[at], 30, Ui.TEXT);
+        // LEFT, not START: Arabic would otherwise jump to the other side of the row
+        langName.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         langName.setTypeface(Ui.serif());
-        langName.setSingleLine(true);
-        langName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        langRow.addView(langName, new LinearLayout.LayoutParams(0, -2, 1f));
+        // Long names shrink, never cut. Needs maxLines (singleLine measures without a width limit) and a fixed height.
+        langName.setMaxLines(1);
+        langName.setAutoSizeTextTypeUniformWithConfiguration(12, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        langRow.addView(langName, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
         langRow.addView(Ui.label(this, "›", 20, Ui.DIM));
         java.util.function.IntConsumer langPick = i -> {
             PageTranslator.lang = TR_CODES[i];
             Store.trLang(this, TR_CODES[i]);
             langName.setText(TR_NATIVE[i]);
+            langName.setTextColor(Ui.TEXT);
             if (rebind[0] != null) {
                 rebind[0].run();
             }
@@ -6424,13 +6427,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         for (int i = 0; i < TR_CODES.length; i++) {
             screens[i] = new LangCard(this, TR_GREETING[i], TR_CODES[i]);
         }
-        langRow.setOnClickListener(v -> glassCards("translate into", TR_NATIVE, TR_ENGLISH, screens, trIndex(), i -> langPick.accept(i)));
+        langRow.setOnClickListener(v -> glassCards("language", TR_NATIVE, TR_ENGLISH, screens, trIndex(), i -> langPick.accept(i)));
         rebind[0] = () -> slideRow(langRow, langName, TR_NATIVE, trIndex(), langPick);
         rebind[0].run();
         body.addView(langRow, new LinearLayout.LayoutParams(-1, -2));
-        View rule1 = new View(this);
-        rule1.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
-        body.addView(rule1, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
+        if (!here.isEmpty() || !sites.isEmpty()) {
+            View rule1 = new View(this);
+            rule1.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
+            body.addView(rule1, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
+        }
+        // The button's word always comes from the page itself, never from what was just tapped.
+        TextView go = Ui.label(this, "Translate", 15, 0xFFFFFFFF);
+        Runnable sync = () -> {
+            if (cur != null && cur.web != null) {
+                cur.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)",
+                        r -> go.setText("true".equals(r) ? "Original" : "Translate"));
+            }
+        };
         if (!here.isEmpty()) {
             boolean[] on = {Store.autoTranslateHas(this, here)};
             LinearLayout row = new LinearLayout(this);
@@ -6449,6 +6462,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 if (on[0] && cur != null) {
                     translateOn(cur);
                 }
+                sync.run();
             });
             Ui.press(row);
             body.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -6456,47 +6470,38 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             rule2.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
             body.addView(rule2, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
         }
-        // One button: translates, or goes back to the original when already translated.
-        boolean[] shown = {false};
-        TextView go = Ui.label(this, "Translate", 15, 0xFFFFFFFF);
-        go.setTypeface(Ui.medium());
-        android.graphics.drawable.GradientDrawable gg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.BLUSH});
-        gg.setCornerRadius(Ui.dp(this, 26));
-        go.setBackground(gg);
-        if (cur != null && cur.web != null) {
-            cur.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
-                if ("true".equals(r)) {
-                    shown[0] = true;
-                    go.setText("Original");
+        // One button: translates, or goes back to the original when already translated. Without a page there is nothing to do.
+        if (!here.isEmpty()) {
+            go.setTypeface(Ui.medium());
+            android.graphics.drawable.GradientDrawable gg = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.BLUSH});
+            gg.setCornerRadius(Ui.dp(this, 26));
+            go.setBackground(gg);
+            go.setOnClickListener(v -> {
+                if (cur == null || cur.web == null) {
+                    return;
                 }
+                cur.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
+                    if ("true".equals(r)) {
+                        translateOff(cur);
+                    } else {
+                        translateOn(cur);
+                    }
+                    sync.run();
+                });
             });
+            Ui.press(go);
+            LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
+            gop.topMargin = Ui.dp(this, 20);
+            gop.bottomMargin = sites.isEmpty() ? 0 : Ui.dp(this, 10);
+            body.addView(go, gop);
+            sync.run();
         }
-        go.setOnClickListener(v -> {
-            if (cur == null) {
-                return;
-            }
-            if (shown[0]) {
-                translateOff(cur);
-                shown[0] = false;
-                go.setText("Translate");
-            } else {
-                translateOn(cur);
-                shown[0] = true;
-                go.setText("Original");
-            }
-        });
-        Ui.press(go);
-        LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
-        gop.topMargin = Ui.dp(this, 20);
-        body.addView(go, gop);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        body.addView(list, new LinearLayout.LayoutParams(-1, -2));
         for (String h : sites) {
             FrameLayout cell = new FrameLayout(this);
-            TextView under = Ui.label(this, "⌫", 20, Ui.PINK);
-            under.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-            under.setPadding(0, 0, Ui.dp(this, 22), 0);
-            under.setBackground(Ui.round(Ui.a(Ui.PINK, 0x26), Ui.dp(this, 20)));
-            cell.addView(under, new FrameLayout.LayoutParams(-1, -1));
             LinearLayout r = new LinearLayout(this);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
@@ -6507,8 +6512,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             cell.addView(r, new FrameLayout.LayoutParams(-1, -2));
             View rule = new View(this);
             rule.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
-            LinearLayout.LayoutParams rulep = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)));
-            cell.addView(rule, new FrameLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)), Gravity.BOTTOM));
+            rule.setVisibility(list.getChildCount() == 0 ? View.INVISIBLE : View.VISIBLE);
+            cell.addView(rule, new FrameLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)), Gravity.TOP));
             float[] down = new float[2];
             boolean[] drag = {false};
             final int dragPx = Ui.dp(this, 10);
@@ -6541,6 +6546,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                                 android.view.ViewGroup p = (android.view.ViewGroup) cell.getParent();
                                 if (p != null) {
                                     p.removeView(cell);
+                                    if (p.getChildCount() > 0) {
+                                        // hairlines only go between rows: the new first one loses its own
+                                        ((FrameLayout) p.getChildAt(0)).getChildAt(1).setVisibility(View.INVISIBLE);
+                                    }
                                 }
                             });
                         } else if (drag[0]) {
@@ -6556,9 +6565,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                         return true;
                 }
             });
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.topMargin = Ui.dp(this, 6);
-            body.addView(cell, rp);
+            list.addView(cell, new LinearLayout.LayoutParams(-1, -2));
         }
         floatingSheet(header, body, 64);
     }
