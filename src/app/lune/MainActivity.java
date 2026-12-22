@@ -597,6 +597,16 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Ui.press(lockBtn);
         bar.addView(lockBtn, bar.indexOfChild(address), new LinearLayout.LayoutParams(Ui.dp(this, 26), -1));
         bar.addView(address, new LinearLayout.LayoutParams(0, -1, 1f));
+        // Holding the address copies the page link right away; while typing, the hold stays the normal text selection.
+        address.setOnLongClickListener(v -> {
+            if (address.hasFocus() || cur == null || !cur.url.startsWith("http")) {
+                return false;
+            }
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("url", tidy(cur.url)));
+            toast("link copied ♡");
+            return true;
+        });
         // Swiping the address switches tabs: the bar and the page follow the finger and, if you go past the middle, the neighbor comes in.
         final float[] sw = new float[3];
         final boolean[] dragging = {false};
