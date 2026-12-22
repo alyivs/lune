@@ -4,6 +4,8 @@
 
 <br><br>
 
+<img src="docs/icon.webp" width="88" alt="The lune icon: the moon rising behind an address bar">
+
 An Android browser written in pure Java over WebView.<br>
 No Gradle, no Kotlin, and an APK of about 1 MB.
 
@@ -51,13 +53,13 @@ When a new version comes out, an update button shows up beside the tabs.
 
 ## ◐ Make it yours
 
-Every choice is shown with the real thing, and the browser changes as you tap.
+Every choice is shown with the real thing, and the browser changes as you tap or drag across it.
 
 | | |
 |:--|:--|
 | **☾ &nbsp;Themes** | aurora ‧ eclipse ‧ dawn ‧ nebula ‧ midnight ‧ blossom |
 | **▭ &nbsp;Address bar** | quiet ‧ aurora ‧ midnight ‧ frost ‧ dusk ‧ orbit |
-| **◌ &nbsp;Tabs** | moon ‧ orbit ‧ halo ‧ eclipse ‧ beads ‧ dots ‧ line ‧ glass ‧ sight ‧ photos |
+| **◌ &nbsp;Tabs** | hologram ‧ reactor ‧ hex ‧ glitch ‧ chip ‧ sight ‧ orbit ‧ moon ‧ eclipse ‧ photos |
 | **✧ &nbsp;Favorites strip** | moon ‧ phases ‧ mini ‧ capsule ‧ planets ‧ stars ‧ glass ‧ neon ‧ names ‧ words |
 | **⤓ &nbsp;Download notice** | hologram ‧ reactor ‧ console ‧ signal ‧ warp ‧ decoder |
 
