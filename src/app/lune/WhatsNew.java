@@ -19,6 +19,7 @@ final class WhatsNew {
             {33, "Hold the address bar to copy the page link."},
             {33, "Favorites can hide after you pick one (Settings › Appearance › favorites)."},
             {36, "This card now lists only what you haven't seen yet."},
+            {37, "Pages can now be translated into French and German (hold Translate in the menu)."},
     };
     private static final int SHOWN_MS = 8000;
 

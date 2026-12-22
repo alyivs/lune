@@ -5691,7 +5691,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     /**
-     * Translation: the four languages are the sheet, each one saying hello. A tap puts the page in that language, a tap on
+     * Translation: the languages are the sheet, each one saying hello. A tap puts the page in that language, a tap on
      * the lit one brings the original back. Below, whether this site always opens translated, and the other sites that do.
      */
     private void showAutoTranslate() {
