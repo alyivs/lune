@@ -3,6 +3,7 @@ package app.lune;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
+import android.view.View;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -42,7 +43,6 @@ final class SitePrompts {
     /** Hosts opened despite an invalid certificate; valid until the app closes, like in WebView. */
 
     /** Answers that last until the app closes, by origin and kind. */
-    private static final Map<String, Boolean> SESSION = new HashMap<>();
 
     private final Activity activity;
     private final Consumer<String> notice;
@@ -175,11 +175,7 @@ final class SitePrompts {
             if (justRefused(key)) {
                 continue;
             }
-            if (!incognito && SESSION.containsKey(key)) {
-                if (SESSION.get(key)) {
-                    allowed.add(kind);
-                }
-            } else if (incognito || !saved.contains(key)) {
+            if (incognito || !saved.contains(key)) {
                 pending.add(kind);
             } else if (saved.getBoolean(key, false)) {
                 allowed.add(kind);
@@ -193,42 +189,30 @@ final class SitePrompts {
         for (String kind : pending) {
             what.append(what.length() == 0 ? "" : " and ").append(kindName(kind));
         }
-        if (!incognito && true) {
-            String[] choices = {"Just this once", "Until the app closes", "Always", "Block this time", "Always block"};
-            int[] icons = {BrowserIcon.CHECK, BrowserIcon.HISTORY, BrowserIcon.SHIELD_CHECK, BrowserIcon.CLOSE, BrowserIcon.LOCK};
-            Dialog ask = Night.menu(activity, "Allow " + what + "?", origin + " wants to use it", icons, choices, which -> {
-                boolean allow = which < 3;
-                if (which == 1) {
-                    for (String kind : pending) {
-                        SESSION.put(origin + "|" + kind, true);
-                    }
-                } else if (which == 2 || which == 4) {
-                    remember(origin, pending, allow);
-                }
-                if (allow) {
-                    allowed.addAll(pending);
-                } else {
-                    refuse(origin, pending);
-                }
-                done.accept(allowed);
-            });
-            ask.setOnCancelListener(d -> {
-                refuse(origin, pending);
-                done.accept(allowed);
-            });
-            return ask;
+        View[] wants = new View[pending.size()];
+        int ink = Ui.light() ? 0xFFFFFFFF : Ui.BG;
+        for (int i = 0; i < wants.length; i++) {
+            String kind = pending.get(i);
+            if (CAMERA.equals(kind)) {
+                BrowserIcon camera = new BrowserIcon(activity, BrowserIcon.CAMERA, ink);
+                camera.setThin();
+                wants[i] = camera;
+            } else {
+                wants[i] = new Icons(activity, MIC.equals(kind) ? Icons.MIC : Icons.PIN, ink);
+            }
         }
-        Dialog ask = Night.ask(activity, "Allow " + what + "?", origin + " wants to use it", "Allow", "Block", () -> {
-            if (!incognito) {
-                remember(origin, pending, true);
+        String host = Tab.host(origin);
+        // the usual https is left out; anything else shows
+        String who = origin.startsWith("https://") ? origin.substring(8) : origin;
+        Dialog ask = Night.permit(activity, Favicons.peek(host), Tab.noWww(host), "Allow " + what + "?", who + " wants to use it", wants, !incognito, (allow, keep) -> {
+            if (keep) {
+                remember(origin, pending, allow);
             }
-            allowed.addAll(pending);
-            done.accept(allowed);
-        }, () -> {
-            if (!incognito) {
-                remember(origin, pending, false);
+            if (allow) {
+                allowed.addAll(pending);
+            } else {
+                refuse(origin, pending);
             }
-            refuse(origin, pending);
             done.accept(allowed);
         });
         ask.setOnCancelListener(d -> {
@@ -294,7 +278,6 @@ final class SitePrompts {
 
     static void put(Context context, String url, String kind, int value) {
         String key = originOf(Uri.parse(url)) + "|" + kind;
-        SESSION.remove(key);
         SharedPreferences.Editor ed = sitePrefs(context).edit();
         if (value == 0) {
             ed.remove(key);
@@ -318,7 +301,6 @@ final class SitePrompts {
 
     static void clearAll(Context context) {
         sitePrefs(context).edit().clear().apply();
-        SESSION.clear();
     }
 
     // ---- HTTP login and certificate ----

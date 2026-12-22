@@ -91,6 +91,114 @@ final class Night {
         return d;
     }
 
+    /** A site asking for something of the phone: its planet tied to what it wants, two answers and whether to remember them. */
+    interface Answer {
+        void give(boolean allow, boolean remember);
+    }
+
+    static Dialog permit(Context c, android.graphics.Bitmap icon, String host, String title, String msg, View[] wants, boolean canRemember, Answer answer) {
+        Dialog d = dialog(c);
+        LinearLayout body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.CENTER_HORIZONTAL);
+        body.setPadding(Ui.dp(c, 24), Ui.dp(c, 16), Ui.dp(c, 24), Ui.dp(c, 20));
+        body.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.light() ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.34f) : MoonSky.mix(Ui.DEEP, Ui.HONEY, 0.14f), MoonSky.ground()}));
+
+        LinearLayout tie = new LinearLayout(c);
+        tie.setGravity(Gravity.CENTER);
+        Planet site = new Planet(c, 28);
+        site.set(icon, host.isEmpty() ? "?" : host.substring(0, 1).toUpperCase(java.util.Locale.ROOT), Palette.tileColor(host));
+        tie.addView(site, new LinearLayout.LayoutParams(Ui.dp(c, 84), Ui.dp(c, 84)));
+        tie.addView(new Thread(c), new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 84)));
+        for (View want : wants) {
+            FrameLayout disc = new FrameLayout(c);
+            disc.setBackground(Ui.round(Ui.HONEY, Ui.dp(c, 28)));
+            disc.addView(want, new FrameLayout.LayoutParams(Ui.dp(c, 26), Ui.dp(c, 26), Gravity.CENTER));
+            LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(Ui.dp(c, 56), Ui.dp(c, 56));
+            wp.leftMargin = Ui.dp(c, want == wants[0] ? 14 : 8);
+            tie.addView(disc, wp);
+        }
+        body.addView(tie, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView head = Ui.label(c, title, 26, Ui.TEXT);
+        head.setTypeface(Ui.serif());
+        head.setGravity(Gravity.CENTER);
+        head.setPadding(0, Ui.dp(c, 8), 0, 0);
+        body.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        TextView say = Ui.label(c, msg, 15, Ui.DIM);
+        say.setGravity(Gravity.CENTER);
+        say.setPadding(0, Ui.dp(c, 4), 0, 0);
+        body.addView(say, new LinearLayout.LayoutParams(-1, -2));
+
+        boolean[] keep = {false};
+        if (canRemember) {
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER);
+            row.setMinimumHeight(Ui.dp(c, 48));
+            TextView name = Ui.label(c, "Remember for this site", 14, Ui.TEXT);
+            row.addView(name);
+            Ui.Toggle sw = new Ui.Toggle(c, false);
+            sw.setClickable(false);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 28));
+            tp.leftMargin = Ui.dp(c, 14);
+            row.addView(sw, tp);
+            row.setOnClickListener(v -> {
+                keep[0] = !keep[0];
+                sw.set(keep[0], Motion.moving());
+                row.setContentDescription("Remember for this site, " + (keep[0] ? "on" : "off"));
+            });
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
+            rp.topMargin = Ui.dp(c, 12);
+            body.addView(row, rp);
+        }
+
+        LinearLayout line = new LinearLayout(c);
+        TextView no = answer(c, "Block", false);
+        TextView yes = answer(c, "Allow", true);
+        line.addView(no, new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(0, -1, 1f);
+        yp.leftMargin = Ui.dp(c, 10);
+        line.addView(yes, yp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(c, canRemember ? 10 : 22);
+        body.addView(line, lp);
+        long[] shown = present(d, body, false);
+        no.setOnClickListener(v -> finish(d, shown, () -> answer.give(false, keep[0])));
+        yes.setOnClickListener(v -> finish(d, shown, () -> answer.give(true, keep[0])));
+        return d;
+    }
+
+    /** The line between two stars, with a small one in the middle that travels to the other side when it appears. */
+    private static final class Thread extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float at = 0.5f;
+
+        Thread(Context c) {
+            super(c);
+            if (Motion.moving()) {
+                android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f, 0.5f);
+                a.setStartDelay(180);
+                a.setDuration(900);
+                a.addUpdateListener(v -> {
+                    at = (float) v.getAnimatedValue();
+                    invalidate();
+                });
+                a.start();
+            }
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            float u = getResources().getDisplayMetrics().density, y = getHeight() / 2f, w = getWidth();
+            paint.setStrokeWidth(1.2f * u);
+            paint.setColor(Ui.a(Ui.HONEY, 0x80));
+            canvas.drawLine(0, y, w, y, paint);
+            paint.setColor(Ui.HONEY);
+            canvas.drawCircle(3 * u + (w - 6 * u) * at, y, 3 * u, paint);
+        }
+    }
+
     /** Choices as moons that slide on an orbit. Nothing happens until the button, which says what it will do, is tapped. */
     static void dial(Context c, String title, String sub, String[] names, String[] notes, String[] does, int start, IntConsumer pick) {
         int[] at = {start};
