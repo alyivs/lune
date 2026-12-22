@@ -597,6 +597,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Ui.press(lockBtn);
         bar.addView(lockBtn, bar.indexOfChild(address), new LinearLayout.LayoutParams(Ui.dp(this, 26), -1));
         bar.addView(address, new LinearLayout.LayoutParams(0, -1, 1f));
+        final boolean[] held = {false};
         // Holding the address copies the page link right away; while typing, the hold stays the normal text selection.
         address.setOnLongClickListener(v -> {
             if (address.hasFocus() || cur == null || !cur.url.startsWith("http")) {
@@ -605,6 +606,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("url", tidy(cur.url)));
             toast("link copied ♡");
+            held[0] = true;
             return true;
         });
         // Swiping the address switches tabs: the bar and the page follow the finger and, if you go past the middle, the neighbor comes in.
@@ -613,9 +615,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         final boolean[] armed = {false};
         final int swipePx = Ui.dp(this, TabStrip.SWIPE_DP);
         address.setOnTouchListener((v, e) -> {
+            // After a hold that copied, the rest of the gesture is swallowed: lifting the finger would focus and open the bar.
+            if (held[0] && e.getActionMasked() != android.view.MotionEvent.ACTION_DOWN) {
+                if (e.getActionMasked() != android.view.MotionEvent.ACTION_MOVE) {
+                    held[0] = false;
+                    android.view.MotionEvent cancel = android.view.MotionEvent.obtain(e);
+                    cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                    v.onTouchEvent(cancel);
+                    cancel.recycle();
+                }
+                return true;
+            }
             // Same as the tab strip: move a little to the side and the tab switches right away, without dragging anything along.
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
+                    held[0] = false;
                     sw[0] = e.getRawX();
                     sw[1] = e.getRawY();
                     dragging[0] = false;
@@ -3490,7 +3504,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 }
             }
             if (live) {
-                cell.setOnClickListener(v -> open(f[0]));
+                cell.setOnClickListener(v -> {
+                    open(f[0]);
+                    // "Closes after a pick": the star brings the strip back.
+                    if (Store.flag(this, "quickonce", false)) {
+                        Store.setFlag(this, "quickbar", false);
+                        updateQuick();
+                    }
+                });
                 cell.setOnLongClickListener(v -> {
                     v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
                     newTabHere(f[0], false);
@@ -8711,6 +8732,17 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             updateQuick();
         }));
         // two answers: a tap changes to the other one
+        box.addView(favSwap(Icons.STAR, "after you pick one", new String[]{"the strip stays", "it hides until the star"},
+                Store.flag(this, "quickonce", false) ? 1 : 0, i -> {
+                    Store.setFlag(this, "quickonce", i == 1);
+                    if (i == 1) {
+                        // the star has to open the strip, or there is no way back to it
+                        Store.setFlag(this, "starquick", true);
+                    }
+                    Store.setFlag(this, "quickbar", i == 0);
+                    quickSig = null;
+                    updateQuick();
+                }));
         box.addView(favSwap(Icons.GRID, "where the strip sits", new String[]{"on top", "at the bottom"},
                 Store.flag(this, "quickbottom", false) ? 1 : 0, i -> {
                     Store.setFlag(this, "quickbottom", i == 1);
