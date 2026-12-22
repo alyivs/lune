@@ -957,26 +957,17 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             mockTop.addView(mtRow, new FrameLayout.LayoutParams(-1, -1));
             chromePrev.addView(mockTop, new LinearLayout.LayoutParams(-1, Ui.dp(this, BAR_DP)));
             paintBar(mockTop);
-            boolean tabnames = Store.flag(this, "tabnames", false);
             boolean tabphoto = Store.tabPhoto(this);
             if (Store.flag(this, "tabstrip", true)) {
                 LinearLayout tabsRow = new LinearLayout(this);
                 tabsRow.setGravity(Gravity.CENTER_VERTICAL);
-                String[] tabNames = {"Pinterest", "YouTube", "GitHub"};
-                for (int i = 0; i < tabNames.length; i++) {
+                for (int i = 0; i < 3; i++) {
                     LinearLayout chip = new LinearLayout(this);
                     chip.setGravity(Gravity.CENTER_VERTICAL);
                     chip.setBackground(Ui.round(i == 0 ? Ui.a(Ui.PANEL, 0xCC) : Ui.a(Ui.PANEL, 0x66), Ui.dp(this, 10)));
                     chip.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
                     chip.addView(favIconView(tabRes[i], tabphoto ? 26 : 20),
                             new LinearLayout.LayoutParams(Ui.dp(this, tabphoto ? 26 : 20), Ui.dp(this, tabphoto ? 26 : 20)));
-                    if (tabnames) {
-                        TextView tn = Ui.label(this, tabNames[i], 10, Ui.TEXT);
-                        tn.setGravity(Gravity.START);
-                        LinearLayout.LayoutParams tlp2 = new LinearLayout.LayoutParams(-2, -2);
-                        tlp2.leftMargin = Ui.dp(this, 5);
-                        chip.addView(tn, tlp2);
-                    }
                     LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(0, Ui.dp(this, tabphoto ? 34 : 28), 1f);
                     if (i > 0) clp2.leftMargin = Ui.dp(this, 6);
                     tabsRow.addView(chip, clp2);
@@ -1030,11 +1021,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }));
         lg.addView(toggleRow("i:tabs", "Show tabs at the top", "Display tabs side by side", Store.flag(this, "tabstrip", true), on -> {
             Store.setFlag(this, "tabstrip", on);
-            uiDirty[0] = true;
-            paintChromePrev.run();
-        }));
-        lg.addView(toggleRow("i:tabs", "Show tab names", "When off, show only tab icons so more tabs fit on screen", Store.flag(this, "tabnames", false), on -> {
-            Store.setFlag(this, "tabnames", on);
             uiDirty[0] = true;
             paintChromePrev.run();
         }));
@@ -4197,20 +4183,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         java.util.List<String[]> sites = new java.util.ArrayList<>(quickFavs());
         for (String one : SEED_FAVS) {
             String[] a = one.split("\\|", 2);
-            if (sites.size() < 3) {
+            if (sites.size() < 5) {
                 sites.add(new String[]{"https://" + a[0] + "/", a[1]});
             }
         }
-        boolean named = Store.flag(this, "tabnames", false);
-        samplePicker("tab style", TabArt.NAMES, TabArt.ORDER, () -> TabArt.look(this), i -> 32, i -> {
+        int[] order = new int[TabArt.NAMES.length];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = i;
+        }
+        samplePicker("tab style", TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-            for (int k = 0; k < 3; k++) {
+            for (int k = 0; k < (i == TabArt.PHOTO ? 3 : 5); k++) {
                 String[] f = sites.get(k);
                 String host = favHost(f[0]);
                 if (i != TabArt.PHOTO) {
-                    row.addView(TabStrip.face(this, i, k == 0, favName(f, 14), host, named, false, false));
+                    row.addView(TabStrip.face(this, i, k == 1, favName(f, 14), host, false, false));
                     continue;
                 }
                 // the photo tabs in small: a card in the site's colour with its icon
@@ -4233,7 +4222,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Store.tabPhoto(this, photo);
             Store.setFlag(this, "tabmode_thin1", true);
             if (!photo) {
-                Store.setNum(this, "tablook", i);
+                Store.setNum(this, "tablook2", i);
             }
             if (was != photo) {
                 reskin(false);
@@ -7469,12 +7458,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         tsRow.setOnClickListener(v -> tabPicker());
         Ui.press(tsRow);
         tabG.addView(tsRow);
-        tabG.addView(toggleRow("i:tabs", "names on tabs", "off: just the icon, more fit", Store.flag(this, "tabnames", false), on -> {
-            Store.setFlag(this, "tabnames", on);
-            if (strip != null) {
-                strip.refresh();
-            }
-        }));
 
         subhead(body, "favorites");
         favRows(group(body));
