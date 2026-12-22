@@ -9,13 +9,16 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** "What's new": shows once after an update, for a few seconds. NOTES changes with every release. */
+/**
+ * "What's new": shows once after an update, for a few seconds, and only what was not shown before. Each release
+ * adds its own lines to NOTES, tagged with its VERSION_CODE; old lines can stay.
+ */
 final class WhatsNew {
-    private static final String[] NOTES = {
-            "This card now stays for 8 seconds. Tap to close it sooner.",
-            "Screen time (menu › Time): the moon waxes as you get close to your daily limit.",
-            "Hold the address bar to copy the page link.",
-            "Favorites can hide after you pick one (Settings › Appearance › favorites).",
+    private static final Object[][] NOTES = {
+            {33, "Screen time (menu › Time): the moon waxes as you get close to your daily limit."},
+            {33, "Hold the address bar to copy the page link."},
+            {33, "Favorites can hide after you pick one (Settings › Appearance › favorites)."},
+            {36, "This card now lists only what you haven't seen yet."},
     };
     private static final int SHOWN_MS = 8000;
 
@@ -30,13 +33,36 @@ final class WhatsNew {
         }
     }
 
+    private static android.content.SharedPreferences prefs(MainActivity a) {
+        return a.getSharedPreferences("whatsnew", android.content.Context.MODE_PRIVATE);
+    }
+
+    /** VERSION_CODE of the newest lines already shown. */
+    private static int seen(MainActivity a) {
+        int code = prefs(a).getInt("seen", 0);
+        if (code != 0) {
+            return code;
+        }
+        // 3.12 to 3.14 only left a flag per version name, and all of them showed the same lines.
+        for (int minor = 14; minor >= 12; minor--) {
+            if (Store.flag(a, "news_3." + minor, false)) {
+                return 21 + minor;
+            }
+        }
+        return 0;
+    }
+
+    private static int newest() {
+        return (Integer) NOTES[NOTES.length - 1][0];
+    }
+
     /** A new install has nothing "new" to read. */
     static void skip(MainActivity a) {
-        Store.setFlag(a, "news_" + version(a), true);
+        prefs(a).edit().putInt("seen", newest()).apply();
     }
 
     static boolean pending(MainActivity a) {
-        return !Store.flag(a, "news_" + version(a), false);
+        return seen(a) < newest();
     }
 
     static void show(MainActivity a) {
@@ -44,7 +70,8 @@ final class WhatsNew {
             return;
         }
         String v = version(a);
-        Store.setFlag(a, "news_" + v, true);
+        int last = seen(a);
+        skip(a);
 
         Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         FrameLayout root = new FrameLayout(a);
@@ -67,7 +94,11 @@ final class WhatsNew {
 
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
-        for (String note : NOTES) {
+        for (Object[] line : NOTES) {
+            if ((Integer) line[0] <= last) {
+                continue;
+            }
+            String note = (String) line[1];
             LinearLayout row = new LinearLayout(a);
             row.setPadding(0, Ui.dp(a, 12), 0, 0);
             View dot = new View(a);
