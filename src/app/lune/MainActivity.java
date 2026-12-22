@@ -681,7 +681,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             c.setGravity(Gravity.CENTER);
             c.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
             c.setOnClickListener(v -> {
-                Store.setNum(this, "dl_tag9", idx);
+                Store.setNum(this, "dl_tag10", idx);
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 paintLook.run();
                 noticeStage.post(() -> DownloadNotice.preview(this, noticeStage));
@@ -3920,7 +3920,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         int at = DownloadNotice.look(this);
         LinearLayout look = pickRow(roundMark(Icons.DOWNLOAD, Ui.HONEY), "notice style", DownloadNotice.LOOKS[at]);
         java.util.function.IntConsumer lookPick = i -> {
-            Store.setNum(this, "dl_tag9", i);
+            Store.setNum(this, "dl_tag10", i);
             valueOf(look).setText(DownloadNotice.LOOKS[i]);
         };
         look.setOnClickListener(v -> {

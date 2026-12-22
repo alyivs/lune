@@ -86,7 +86,7 @@ final class DownloadNotice {
     static final String[] LOOKS = SceneNotice.NAMES;
 
     static int look(android.content.Context c) {
-        return Math.max(0, Math.min(LOOKS.length - 1, Store.num(c, "dl_tag9", 0)));
+        return Math.max(0, Math.min(LOOKS.length - 1, Store.num(c, "dl_tag10", 0)));
     }
 
     private static Bitmap demoBitmap;
@@ -213,7 +213,7 @@ final class DownloadNotice {
         };
         final boolean simple = Store.simple(act);
         // simple mode: always the discreet one, without a picture and without animation
-        final SceneNotice scene = SceneNotice.of(act, simple ? 4 : look(act));
+        final SceneNotice scene = SceneNotice.of(act, simple ? 5 : look(act));
         final boolean motion = SceneNotice.motion(act);
         if (!motion) {
             scene.calm();

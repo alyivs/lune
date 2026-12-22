@@ -20,10 +20,10 @@ import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
-/** The download notices, all tiny: moon, line, ring, number and name. */
+/** The download notices, each a tiny scene of the night sky that the download completes. */
 abstract class SceneNotice extends View {
-    static final String[] NAMES = {"moon", "line", "ring", "number", "name"};
-    static final String[] NOTES = {"fills up as it downloads", "a moon slides along", "no words at all", "the edge closes", "fills with color"};
+    static final String[] NAMES = {"planet", "eclipse", "moonrise", "stars", "aurora", "comet"};
+    static final String[] NOTES = {"a ring closes around it", "the sun is covered", "the moon comes up", "a constellation is drawn", "lights cross the sky", "flies under the name"};
 
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final TextPaint ink = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -69,15 +69,17 @@ abstract class SceneNotice extends View {
     static SceneNotice of(Context c, int look) {
         switch (look) {
             case 1:
-                return new Thread(c);
+                return new Eclipse(c);
             case 2:
-                return new Ring(c);
+                return new Moonrise(c);
             case 3:
-                return new Count(c);
+                return new Stars(c);
             case 4:
-                return new Name(c);
+                return new Aurora(c);
+            case 5:
+                return new Comet(c);
             default:
-                return new Moon(c);
+                return new Planet(c);
         }
     }
 
@@ -245,9 +247,66 @@ abstract class SceneNotice extends View {
         return bad ? 0xFFF38BA8 : Ui.HONEY;
     }
 
-    void ground(Canvas c, float w, float h) {
-        p.setColor(MoonSky.ground());
+    private LinearGradient air;
+    private int airOf;
+    private RadialGradient light;
+    private int lightOf;
+
+    /** The sky at the top of the notice; it gets darker down to the ground colour. */
+    int high() {
+        return Ui.light() ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.30f) : MoonSky.mix(Ui.DEEP, Ui.HONEY, 0.20f);
+    }
+
+    void sky(Canvas c, float w, float h) {
+        int top = high();
+        if (air == null || airOf != top) {
+            airOf = top;
+            air = new LinearGradient(0, 0, 0, h, top, MoonSky.ground(), Shader.TileMode.CLAMP);
+        }
+        p.setColor(0xFF000000);
+        p.setShader(air);
         c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
+    }
+
+    /** A thin edge of light, so that the notice stands out on any page. */
+    void rim(Canvas c, float w, float h) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(u);
+        p.setColor(Ui.a(accent(), 0x48));
+        r.set(u / 2f, u / 2f, w - u / 2f, h - u / 2f);
+        c.drawRoundRect(r, (round - 0.5f) * u, (round - 0.5f) * u, p);
+        p.setStyle(Paint.Style.FILL);
+    }
+
+    void glow(Canvas c, float x, float y, float radius, int alpha) {
+        if (light == null || lightOf != accent()) {
+            lightOf = accent();
+            light = new RadialGradient(0, 0, 1f, Ui.a(lightOf, 0xFF), Ui.a(lightOf, 0), Shader.TileMode.CLAMP);
+        }
+        c.save();
+        c.translate(x, y);
+        c.scale(radius, radius);
+        p.setColor(0xFF000000);
+        p.setAlpha(Math.max(0, Math.min(255, alpha)));
+        p.setShader(light);
+        c.drawCircle(0, 0, 1f, p);
+        p.setShader(null);
+        c.restore();
+    }
+
+    /** The lightest tone of the notice: what shines. */
+    int bright() {
+        return Ui.light() ? accent() : MoonSky.mix(accent(), 0xFFFFFFFF, 0.72f);
+    }
+
+    /** Fixed little stars that twinkle; places come in pairs, from 0 to 1. */
+    void twinkle(Canvas c, float w, float h, float[] places, float strength) {
+        for (int i = 0; i + 1 < places.length; i += 2) {
+            float a = 0.55f + 0.45f * (float) Math.sin(t * 2.2f + i * 1.7f);
+            p.setColor(Ui.a(Ui.TEXT, Math.round(200 * a * strength)));
+            c.drawCircle(places[i] * w, places[i + 1] * h, (i % 4 == 0 ? 0.9f : 0.6f) * u, p);
+        }
     }
 
     /** The number centered at x. */
@@ -326,226 +385,339 @@ abstract class SceneNotice extends View {
         return w;
     }
 
-    /** A small moon that fills, and the number. */
-    private static final class Moon extends SceneNotice {
-        Moon(Context c) {
-            super(c, 96, 38, 19);
+    /** The picture is a planet; its ring closes with the download, passing in front and then behind. No words. */
+    private static final class Planet extends SceneNotice {
+        private static final float[] SKY = {0.12f, 0.3f, 0.24f, 0.8f, 0.84f, 0.2f, 0.9f, 0.7f, 0.68f, 0.88f};
+        private RadialGradient shade;
+
+        Planet(Context c) {
+            super(c, 80, 48, 24);
         }
 
-        @Override
-        void paint(Canvas c, float w, float h) {
-            ground(c, w, h);
-            float x = h / 2f + u, y = h / 2f;
-            c.save();
-            c.rotate(9f * (float) Math.sin(t * 1.3f), x, y);
-            moon(c, x, y, 11.5f * u, now);
-            c.restore();
-            if (fin == 0f) {
-                // two sparks in orbit, each with its trail
-                for (int i = 0; i < 12; i++) {
-                    double a = t * 2.6f + (i % 2) * Math.PI - (i / 2) * 0.16f;
-                    p.setColor(Ui.a(accent(), 235 - (i / 2) * 40));
-                    c.drawCircle(x + 15 * u * (float) Math.cos(a), y + 15 * u * (float) Math.sin(a), (1.5f - (i / 2) * 0.18f) * u, p);
-                }
-            }
-            ripple(c, x, y, 12 * u, w);
-            middle(c, (h + 14 * u + w - 12 * u) / 2f, h, w - h - 14 * u);
-        }
-    }
-
-    /** Only a thread, with the moon sliding on it. */
-    private static final class Thread extends SceneNotice {
-        private final Matrix place = new Matrix();
-        private LinearGradient trail;
-        private int trailOf;
-
-        Thread(Context c) {
-            super(c, 172, 24, 12);
-        }
-
-        @Override
-        void paint(Canvas c, float w, float h) {
-            ground(c, w, h);
-            float l = 14 * u, y = h / 2f, x = l + (w - l * 2) * now;
-            p.setColor(Ui.a(Ui.TEXT, 0x2A));
-            c.drawRoundRect(l, y - u * 0.75f, w - l, y + u * 0.75f, u, u, p);
-            // stars twinkle on the way that is left
-            for (int i = 0; i < 9; i++) {
-                float sx = l + (w - l * 2) * (i + 0.5f) / 9f, sy = y + (i % 2 == 0 ? -5.5f : 5.5f) * u;
-                if (sx > x + 9 * u) {
-                    p.setColor(Ui.a(Ui.TEXT, Math.round(90 + 80 * (float) Math.sin(t * 3.1f + i * 2.3f))));
-                    c.drawCircle(sx, sy, 0.8f * u, p);
-                }
-            }
-            p.setColor(Ui.a(accent(), 0xA0));
-            c.drawRoundRect(l, y - u * 0.75f, x, y + u * 0.75f, u, u, p);
-            // comet tail: wide by the moon, a thread at the end
-            float tail = Math.min(x - l, 52 * u);
-            if (tail > u && fin == 0f) {
-                path.rewind();
-                path.moveTo(x - tail, y);
-                path.lineTo(x, y - 5 * u);
-                path.lineTo(x, y + 5 * u);
-                path.close();
-                if (trail == null || trailOf != accent()) {
-                    trailOf = accent();
-                    trail = new LinearGradient(0, 0, 1f, 0, Ui.a(trailOf, 0), Ui.a(trailOf, 0xB0), Shader.TileMode.CLAMP);
-                }
-                place.setScale(tail, 1f);
-                place.postTranslate(x - tail, 0);
-                trail.setLocalMatrix(place);
-                p.setColor(0xFF000000);
-                p.setShader(trail);
-                c.drawPath(path, p);
-                p.setShader(null);
-            }
-            ripple(c, x, y, 7 * u, w);
-            c.save();
-            // rolls over the thread
-            c.rotate((x - l) / (6.5f * u) * 57.3f * 0.5f, x, y);
-            moon(c, x, y, 6.5f * u, 1f);
-            c.restore();
-        }
-    }
-
-    /** The picture (or the moon) in a ring that closes; no words. */
-    private static final class Ring extends SceneNotice {
-        private final PathMeasure check = new PathMeasure();
-        private final Path part = new Path();
-
-        Ring(Context c) {
-            super(c, 44, 44, 22);
-        }
-
-        @Override
-        void paint(Canvas c, float w, float h) {
-            ground(c, w, h);
-            float x = w / 2f, y = h / 2f, in = 15 * u, ring = 19 * u;
-            if (pic != null) {
-                p.setColor(0xFFFFFFFF);
-                p.setShader(cover(x - in, y - in, in * 2, in * 2));
-                c.drawCircle(x, y, in, p);
-                p.setShader(null);
-            } else {
-                c.save();
-                c.rotate(9f * (float) Math.sin(t * 1.3f), x, y);
-                moon(c, x, y, 13 * u, now);
-                c.restore();
-            }
+        /** Half of the ring: the one in front of the planet or the one behind. */
+        private void half(Canvas c, float rx, float ry, boolean front) {
+            r.set(-rx, -ry, rx, ry);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(2 * u);
-            p.setColor(Ui.a(Ui.TEXT, 0x20));
-            c.drawCircle(x, y, ring, p);
-            p.setColor(accent());
-            r.set(x - ring, y - ring, x + ring, y + ring);
-            c.drawArc(r, -90, 360 * now, false, p);
-            if (fin == 0f && now > 0.04f) {
-                // a light runs along what is already closed
-                float lap = 360 * now, at = t * 0.55f % 1f;
-                p.setColor(Ui.a(0xFFFFFFFF, Math.round(230 * (float) Math.sin(Math.PI * at))));
-                c.drawArc(r, -90 + (lap - 14) * at, 14, false, p);
+            p.setStrokeWidth(2.2f * u);
+            p.setStrokeCap(Paint.Cap.BUTT);
+            p.setColor(Ui.a(Ui.TEXT, front ? 0x38 : 0x20));
+            c.drawArc(r, front ? 0 : 180, 180, false, p);
+            float part = Math.max(0f, Math.min(1f, front ? now * 2f : now * 2f - 1f));
+            if (part > 0f) {
+                p.setColor(front ? accent() : Ui.a(accent(), 0xA0));
+                c.drawArc(r, front ? 0 : 180, 180 * part, false, p);
             }
             p.setStyle(Paint.Style.FILL);
-            if (fin > 0f && !bad) {
-                // the check draws itself over the picture
-                p.setColor(Ui.a(0xFF000000, Math.round(120 * Math.min(1f, fin * 2.5f))));
-                c.drawCircle(x, y, in, p);
-                path.rewind();
-                path.moveTo(x - 6.5f * u, y + 0.5f * u);
-                path.lineTo(x - 1.8f * u, y + 5 * u);
-                path.lineTo(x + 7 * u, y - 4.8f * u);
-                check.setPath(path, false);
-                part.rewind();
-                check.getSegment(0, check.getLength() * Math.min(1f, fin * 2f), part, true);
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(2.4f * u);
-                p.setColor(0xFFFFFFFF);
-                c.drawPath(part, p);
-                p.setStyle(Paint.Style.FILL);
+            // the small moon that draws the ring
+            if (fin == 0f && (now < 0.5f) == front) {
+                double a = Math.PI * 2 * now;
+                float x = rx * (float) Math.cos(a), y = ry * (float) Math.sin(a);
+                glow(c, x, y, 7 * u, 0xC0);
+                p.setColor(bright());
+                c.drawCircle(x, y, 2.3f * u, p);
             }
-            ripple(c, x, y, 6 * u, 22 * u);
+        }
+
+        @Override
+        void paint(Canvas c, float w, float h) {
+            sky(c, w, h);
+            twinkle(c, w, h, SKY, 0.8f);
+            float body = 13.5f * u, rx = 28 * u, ry = 7.5f * u;
+            c.save();
+            c.translate(w / 2f, h / 2f);
+            glow(c, 0, 0, 25 * u, Math.round((0x48 + 0x48 * now) * (1f + 0.15f * (float) Math.sin(t * 2f))));
+            float tilt = -17f + 3f * (float) Math.sin(t * 0.9f);
+            c.rotate(tilt);
+            half(c, rx, ry, false);
+            c.rotate(-tilt);
+            if (pic != null) {
+                p.setColor(0xFFFFFFFF);
+                p.setShader(cover(-body, -body, body * 2, body * 2));
+                c.drawCircle(0, 0, body, p);
+                if (shade == null) {
+                    shade = new RadialGradient(-body * 0.4f, -body * 0.45f, body * 1.75f,
+                            new int[]{0x38FFFFFF, 0x00000000, 0xB8000000}, new float[]{0f, 0.38f, 1f}, Shader.TileMode.CLAMP);
+                }
+                p.setShader(shade);
+                c.drawCircle(0, 0, body, p);
+                p.setShader(null);
+            } else {
+                moon(c, 0, 0, body, 1f);
+            }
+            c.rotate(tilt);
+            half(c, rx, ry, true);
+            c.restore();
+            ripple(c, w / 2f, h / 2f, body, w * 0.6f);
+            rim(c, w, h);
         }
     }
 
-    /** Only the number; the edge closes around it. */
-    private static final class Count extends SceneNotice {
+    /** The moon covers the sun; when it is done only the crown is left, with the diamond flash. */
+    private static final class Eclipse extends SceneNotice {
+        Eclipse(Context c) {
+            super(c, 108, 44, 22);
+        }
+
+        @Override
+        void paint(Canvas c, float w, float h) {
+            sky(c, w, h);
+            float x = h / 2f + 2 * u, y = h / 2f, sun = 10.5f * u;
+            glow(c, x, y, (21 + 5 * now) * u, Math.round(0x70 + 0x70 * now));
+            // the crown grows as the light goes away
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(1.1f * u);
+            for (int i = 0; i < 28; i++) {
+                double a = i * Math.PI * 2 / 28 + t * 0.18f;
+                float wave = 0.5f + 0.5f * (float) Math.sin(i * 2.4f + t * 2f);
+                float from = sun + 1.6f * u, to = from + (1f + (1.5f + 4.5f * now) * wave) * u;
+                p.setColor(Ui.a(accent(), Math.round(70 + 150 * now * (0.4f + 0.6f * wave))));
+                float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+                c.drawLine(x + dx * from, y + dy * from, x + dx * to, y + dy * to, p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(bright());
+            c.drawCircle(x, y, sun, p);
+            path.rewind();
+            path.addCircle(x, y, sun, Path.Direction.CW);
+            c.save();
+            c.clipPath(path);
+            p.setColor(Ui.light() ? MoonSky.mix(Ui.TEXT, Ui.HONEY, 0.25f) : MoonSky.mix(Ui.DEEP, 0xFF000000, 0.35f));
+            c.drawCircle(x - sun * 2.05f * (1f - now), y, sun * 1.01f, p);
+            c.restore();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.2f * u);
+            p.setColor(bright());
+            c.drawCircle(x, y, sun, p);
+            p.setStyle(Paint.Style.FILL);
+            if (fin > 0f && !bad) {
+                float flash = fin < 1f ? (float) Math.sin(Math.PI * Math.min(1f, fin * 1.3f)) : 0f;
+                float size = 0.35f + 0.65f * Math.max(0f, flash), dx = x + sun * 0.7f, dy = y - sun * 0.7f;
+                glow(c, dx, dy, 13 * u * size, 0xFF);
+                p.setColor(Ui.light() ? accent() : 0xFFFFFFFF);
+                c.drawCircle(dx, dy, 2.6f * u * size, p);
+            }
+            ripple(c, x, y, sun, w);
+            middle(c, (h + 6 * u + w - 14 * u) / 2f, h, w - h - 18 * u);
+            rim(c, w, h);
+        }
+    }
+
+    /** The moon comes up from behind the hills, and the stars with it. */
+    private static final class Moonrise extends SceneNotice {
+        private static final float[] SKY = {0.1f, 0.3f, 0.2f, 0.16f, 0.46f, 0.18f, 0.55f, 0.42f, 0.7f, 0.14f, 0.82f, 0.2f, 0.92f, 0.38f};
+
+        Moonrise(Context c) {
+            super(c, 124, 46, 23);
+        }
+
+        private void hills(Canvas c, float w, float h, float top, float tall, float wide, float from, int color) {
+            path.rewind();
+            path.moveTo(0, h);
+            for (int i = 0; i <= 24; i++) {
+                float x = w * i / 24f;
+                path.lineTo(x, top - tall * (float) Math.sin(from + i / 24f * wide));
+            }
+            path.lineTo(w, h);
+            path.close();
+            p.setColor(color);
+            c.drawPath(path, p);
+        }
+
+        @Override
+        void paint(Canvas c, float w, float h) {
+            sky(c, w, h);
+            twinkle(c, w, h, SKY, 0.25f + 0.75f * now);
+            float x = w * (0.18f + 0.12f * now), y = h * (0.98f - 0.54f * now);
+            glow(c, x, y, 30 * u, Math.round(0x50 + 0x60 * now));
+            moon(c, x, y, 10.5f * u, 1f);
+            ripple(c, x, y, 10 * u, w);
+            int low = MoonSky.ground();
+            hills(c, w, h, h * 0.86f, 3.2f * u, 7.5f, 0.6f, MoonSky.mix(low, accent(), Ui.light() ? 0.42f : 0.34f));
+            hills(c, w, h, h * 0.95f, 3f * u, 5.2f, 3.4f, MoonSky.mix(low, accent(), Ui.light() ? 0.62f : 0.16f));
+            float n = fit(17, w * 0.42f);
+            digits(c, w * 0.70f - n / 2f, h * 0.44f + 5.5f * u);
+            rim(c, w, h);
+        }
+    }
+
+    /** The Big Dipper, joined star by star. */
+    private static final class Stars extends SceneNotice {
+        private static final float[] AT = {0f, 0.22f, 0.2f, 0.06f, 0.37f, 0.27f, 0.55f, 0.42f, 0.62f, 0.86f, 0.93f, 0.94f, 1f, 0.45f};
         private final Path way = new Path(), piece = new Path();
         private final PathMeasure measure = new PathMeasure();
+        private final float[] reach = new float[7], spot = new float[2];
 
-        Count(Context c) {
-            super(c, 78, 38, 19);
+        Stars(Context c) {
+            super(c, 142, 44, 22);
+        }
+
+        private float x(int i) {
+            return 18 * u + AT[i * 2] * 54 * u;
+        }
+
+        private float y(int i) {
+            return 9 * u + AT[i * 2 + 1] * 26 * u;
         }
 
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
-            // clockwise from the top middle, so that both sides meet there
-            float e = 1.5f * u, d = h - e * 2;
             way.rewind();
-            way.moveTo(w / 2f, e);
-            way.lineTo(w - e - d / 2, e);
-            way.arcTo(w - e - d, e, w - e, h - e, -90, 180, false);
-            way.lineTo(e + d / 2, h - e);
-            way.arcTo(e, e, e + d, h - e, 90, 180, false);
-            way.close();
+            way.moveTo(x(0), y(0));
+            float gone = 0f;
+            for (int i = 1; i < 7; i++) {
+                way.lineTo(x(i), y(i));
+                gone += (float) Math.hypot(x(i) - x(i - 1), y(i) - y(i - 1));
+                reach[i] = gone;
+            }
+            // the bowl closes
+            way.lineTo(x(3), y(3));
             measure.setPath(way, false);
+            for (int i = 1; i < 7; i++) {
+                reach[i] /= measure.getLength();
+            }
         }
 
         @Override
         void paint(Canvas c, float w, float h) {
-            ground(c, w, h);
+            sky(c, w, h);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeWidth(1.75f * u);
-            p.setColor(Ui.a(Ui.TEXT, 0x1C));
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setStrokeWidth(u);
+            p.setColor(Ui.a(Ui.TEXT, 0x1E));
             c.drawPath(way, p);
+            float gone = measure.getLength() * now;
             piece.rewind();
-            measure.getSegment(0, measure.getLength() * now, piece, true);
+            measure.getSegment(0, gone, piece, true);
+            p.setStrokeWidth(1.5f * u);
             p.setColor(accent());
             c.drawPath(piece, p);
-            float gone = measure.getLength() * now, spark = 12 * u;
-            if (fin == 0f && gone > spark * 1.5f) {
-                // a light runs along the edge that is already closed
-                float at = t * 0.6f % 1f, from = (gone - spark) * at;
-                piece.rewind();
-                measure.getSegment(from, from + spark, piece, true);
-                p.setColor(Ui.a(0xFFFFFFFF, Math.round(235 * (float) Math.sin(Math.PI * at))));
-                c.drawPath(piece, p);
-            }
             p.setStyle(Paint.Style.FILL);
-            ripple(c, w / 2f, h / 2f, 4 * u, w * 0.7f);
-            middle(c, w / 2f, h, w - 24 * u);
+            for (int i = 0; i < 7; i++) {
+                // each star lights up with a small jump
+                float k = Math.max(0f, Math.min(1f, (now - reach[i]) * 14f + (i == 0 ? 0.3f : 0f)));
+                if (k > 0f) {
+                    float beat = 1f + 0.18f * (float) Math.sin(t * 2.6f + i * 1.9f);
+                    glow(c, x(i), y(i), 7.5f * u * k * beat * (1f + 0.7f * (float) Math.sin(Math.PI * fin)), 0xB0);
+                    p.setColor(bright());
+                    c.drawCircle(x(i), y(i), (1.2f + 1.2f * k + 0.9f * (float) Math.sin(Math.PI * k)) * u, p);
+                } else {
+                    p.setColor(Ui.a(Ui.TEXT, 0x70));
+                    c.drawCircle(x(i), y(i), 1.2f * u, p);
+                }
+            }
+            if (fin == 0f && now > 0f && measure.getPosTan(gone, spot, null)) {
+                glow(c, spot[0], spot[1], 6 * u, 0xE0);
+                p.setColor(Ui.light() ? accent() : 0xFFFFFFFF);
+                c.drawCircle(spot[0], spot[1], 1.6f * u, p);
+            }
+            ripple(c, x(3), y(3), 4 * u, w);
+            middle(c, (86 * u + w - 14 * u) / 2f, h, w - 100 * u);
+            rim(c, w, h);
         }
     }
 
-    /** The file name in a capsule that fills with color. */
-    private static final class Name extends SceneNotice {
-        Name(Context c) {
-            super(c, 208, 36, 18);
+    /** Curtains of light that cross the sky from one side to the other. */
+    private static final class Aurora extends SceneNotice {
+        private static final float[] SKY = {0.1f, 0.24f, 0.26f, 0.14f, 0.42f, 0.26f, 0.63f, 0.13f, 0.78f, 0.28f, 0.9f, 0.16f, 0.7f, 0.74f, 0.88f, 0.66f};
+        private final LinearGradient[] veil = new LinearGradient[2];
+        private final Matrix place = new Matrix();
+        private int veilOf;
+
+        Aurora(Context c) {
+            super(c, 132, 44, 22);
         }
 
         @Override
         void paint(Canvas c, float w, float h) {
-            ground(c, w, h);
-            p.setColor(Ui.a(accent(), Ui.light() ? 0x2C : 0x34));
-            // two waves, one behind the other, that calm down when it fills
-            for (int k = 0; k < 2; k++) {
-                float high = 4 * u * Math.min(1f, (1f - now) * 6f) * Math.min(1f, now * 12f);
-                float edge = w * now + (now < 1f ? k * 5 * u : 0);
-                path.rewind();
-                path.moveTo(0, 0);
-                for (int i = 0; i <= 12; i++) {
-                    float y = h * i / 12f;
-                    path.lineTo(edge + high * (float) Math.sin(i * 0.52f + t * (3.4f - k) + k * 2f), y);
+            sky(c, w, h);
+            twinkle(c, w, h, SKY, 0.8f);
+            if (veil[0] == null || veilOf != accent()) {
+                veilOf = accent();
+                int[] tones = {accent(), bad ? accent() : MoonSky.mix(Ui.PINK, Ui.BLUSH, 0.5f)};
+                for (int k = 0; k < 2; k++) {
+                    veil[k] = new LinearGradient(0, 0, 0, 1f, new int[]{Ui.a(tones[k], 0), Ui.a(tones[k], 0x90), Ui.a(tones[k], 0xFF), Ui.a(tones[k], 0)},
+                            new float[]{0f, 0.45f, 0.86f, 1f}, Shader.TileMode.CLAMP);
                 }
-                path.lineTo(0, h);
-                path.close();
-                c.drawPath(path, p);
             }
-            ripple(c, w - 30 * u, h / 2f, 4 * u, w);
-            float n = fit(14, 52 * u);
-            digits(c, w - 14 * u - n, h / 2f + 5 * u);
-            text(c, name, 16 * u, h / 2f + 4.5f * u, 13, Ui.medium(), Ui.TEXT, w - n - 42 * u, false);
+            int strips = 66;
+            float wide = w / strips, front = now * 1.12f;
+            for (int k = 1; k >= 0; k--) {
+                for (int i = 0; i < strips; i++) {
+                    float at = (i + 0.5f) / strips;
+                    // the front of the light fades out instead of being cut
+                    float near = Math.max(0f, Math.min(1f, (front - at) * 8f));
+                    if (near <= 0f) {
+                        break;
+                    }
+                    float fold = (float) Math.sin(at * 9f + t * (0.9f + k * 0.4f) + k * 2f);
+                    float ray = 0.5f + 0.5f * (float) Math.sin(at * 41f - t * 1.7f + k * 3f + fold * 2f);
+                    float low = h * (0.80f - k * 0.10f + 0.10f * fold), tall = h * (0.42f + 0.26f * ray);
+                    place.setScale(1f, tall);
+                    place.postTranslate(0, low - tall);
+                    veil[k].setLocalMatrix(place);
+                    p.setColor(0xFF000000);
+                    p.setAlpha(Math.round((Ui.light() ? 165 : 180) * near * (0.35f + 0.65f * ray) + 70 * near * (float) Math.sin(Math.PI * fin)));
+                    p.setShader(veil[k]);
+                    c.drawRect(i * wide, low - tall, (i + 1) * wide, low, p);
+                }
+            }
+            p.setShader(null);
+            ripple(c, w / 2f, h / 2f, 6 * u, w * 0.7f);
+            middle(c, w / 2f, h, w - 30 * u);
+            rim(c, w, h);
+        }
+    }
+
+    /** The file name, with a comet flying under it. */
+    private static final class Comet extends SceneNotice {
+        private final Matrix place = new Matrix();
+        private LinearGradient trail;
+        private int trailOf;
+
+        Comet(Context c) {
+            super(c, 208, 44, 22);
+        }
+
+        @Override
+        void paint(Canvas c, float w, float h) {
+            sky(c, w, h);
+            float l = 20 * u, y = h - 11 * u, x = l + (w - l * 2) * now;
+            p.setColor(Ui.a(Ui.TEXT, 0x1E));
+            c.drawRoundRect(l, y - u * 0.5f, w - l, y + u * 0.5f, u, u, p);
+            if (x - l > u) {
+                if (trail == null || trailOf != accent()) {
+                    trailOf = accent();
+                    trail = new LinearGradient(0, 0, 1f, 0, Ui.a(trailOf, 0x30), trailOf, Shader.TileMode.CLAMP);
+                }
+                place.setScale(x - l, 1f);
+                place.postTranslate(l, 0);
+                trail.setLocalMatrix(place);
+                path.rewind();
+                path.moveTo(l, y);
+                path.lineTo(x, y - 2 * u);
+                path.lineTo(x, y + 2 * u);
+                path.close();
+                p.setColor(0xFF000000);
+                p.setShader(trail);
+                c.drawPath(path, p);
+                p.setShader(null);
+                // dust left behind
+                for (int i = 0; fin == 0f && i < 7; i++) {
+                    float age = (t * 0.8f + i / 7f) % 1f, dx = x - age * Math.min(x - l, 46 * u);
+                    p.setColor(Ui.a(bright(), Math.round(220 * (1f - age))));
+                    c.drawCircle(dx, y + (i % 2 == 0 ? -1 : 1) * (1.5f + 3.5f * age) * u, (1.1f - 0.6f * age) * u, p);
+                }
+            }
+            glow(c, x, y, (9 + 1.2f * (float) Math.sin(t * 6f)) * u, 0xD0);
+            p.setColor(bright());
+            c.drawCircle(x, y, 2.6f * u, p);
+            ripple(c, x, y, 3 * u, w);
+            float n = fit(15, 54 * u);
+            digits(c, w - l - n, 22 * u);
+            text(c, name, l, 21.5f * u, 13, Ui.medium(), Ui.TEXT, w - n - l * 2 - 10 * u, false);
+            rim(c, w, h);
         }
     }
 }
