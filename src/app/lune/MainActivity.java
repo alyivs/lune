@@ -5659,9 +5659,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     /** "pt" is Brazilian Portuguese for Google Translate (the European one is "pt-PT"). */
-    private static final String[] TR_CODES = {"pt", "en", "es", "it"};
-    private static final String[] TR_NATIVE = {"Português (Brasil)", "English", "Español", "Italiano"};
-    private static final String[] TR_GREETING = {"Olá!", "Hello!", "¡Hola!", "Ciao!"};
+    private static final String[] TR_CODES = {"pt", "en", "es", "it", "fr", "de"};
+    private static final String[] TR_NATIVE = {"Português (Brasil)", "English", "Español", "Italiano", "Français", "Deutsch"};
+    private static final String[] TR_GREETING = {"Olá!", "Hello!", "¡Hola!", "Ciao!", "Salut!", "Hallo!"};
 
     private int trIndex() {
         for (int i = 0; i < TR_CODES.length; i++) {
