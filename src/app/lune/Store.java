@@ -837,6 +837,9 @@ final class Store {
     // Stats: they stay in memory and go to the preferences from time to time.
     private static volatile java.util.HashMap<String, Long> sites;
     private static long useMs;
+    /** Screen time per day (key yyyymmdd): host to ms, with "" for time outside any site. */
+    private static final java.util.TreeMap<Integer, java.util.HashMap<String, Long>> days = new java.util.TreeMap<>();
+    private static final int DAYS_KEPT = 30;
     /** Block counter: grows on every blocked resource (network thread); AtomicLong avoids synchronized on that path. */
     private static final java.util.concurrent.atomic.AtomicLong blockedN = new java.util.concurrent.atomic.AtomicLong();
     private static long first;
@@ -863,12 +866,59 @@ final class Store {
                 }
             }
         }
+        for (String line : sp.getString("days", "").split("\n")) {
+            String[] a = line.split("\t", -1);
+            if (a.length == 3) {
+                try {
+                    days.computeIfAbsent(Integer.parseInt(a[0]), k -> new java.util.HashMap<>()).put(a[1], Long.parseLong(a[2]));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+    }
+
+    /** Day key (yyyymmdd) for today, or for {@code ago} days before it. */
+    static int dayKey(int ago) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.add(java.util.Calendar.DAY_OF_MONTH, -ago);
+        return c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100 + c.get(java.util.Calendar.DAY_OF_MONTH);
+    }
+
+    static synchronized java.util.HashMap<String, Long> day(Context c, int key) {
+        loadStats(c);
+        java.util.HashMap<String, Long> m = days.get(key);
+        return m == null ? new java.util.HashMap<>() : new java.util.HashMap<>(m);
+    }
+
+    static synchronized long dayTotal(Context c, int key) {
+        loadStats(c);
+        long sum = 0;
+        java.util.HashMap<String, Long> m = days.get(key);
+        if (m != null) {
+            for (long v : m.values()) {
+                sum += v;
+            }
+        }
+        return sum;
+    }
+
+    /** Daily goal in minutes. */
+    static int screenGoal(Context c) {
+        return p(c).getInt("goal_min", 180);
+    }
+
+    static void setScreenGoal(Context c, int minutes) {
+        p(c).edit().putInt("goal_min", minutes).apply();
     }
 
     /** Adds usage time; an empty host counts only toward the total. */
     static synchronized void addUse(Context c, String host, long ms) {
         loadStats(c);
         useMs += ms;
+        days.computeIfAbsent(dayKey(0), k -> new java.util.HashMap<>()).merge(host == null ? "" : host, ms, Long::sum);
+        while (days.size() > DAYS_KEPT) {
+            days.pollFirstEntry();
+        }
         if (host != null && !host.isEmpty()) {
             Long old = sites.get(host);
             sites.put(host, (old == null ? 0 : old) + ms);
@@ -914,6 +964,7 @@ final class Store {
     static synchronized void clearSites(Context c) {
         loadStats(c);
         sites.clear();
+        days.clear();
         flushStats(c);
     }
 
@@ -944,6 +995,7 @@ final class Store {
             long u;
             long b;
             java.util.HashMap<String, Long> snap;
+            StringBuilder dayLines = new StringBuilder();
             synchronized (Store.class) {
                 synchronized (STATS_LOCK) {
                     if (!statsDirty) {
@@ -956,12 +1008,18 @@ final class Store {
                 u = useMs;
                 b = blockedN.get();
                 snap = new java.util.HashMap<>(sites);
+                for (java.util.Map.Entry<Integer, java.util.HashMap<String, Long>> d : days.entrySet()) {
+                    for (java.util.Map.Entry<String, Long> e : d.getValue().entrySet()) {
+                        dayLines.append(d.getKey()).append('\t').append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+                    }
+                }
             }
             StringBuilder sb = new StringBuilder();
             for (java.util.Map.Entry<String, Long> e : snap.entrySet()) {
                 sb.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
             }
-            p(app).edit().putLong("use_ms", u).putLong("blocked", b).putString("sites", sb.toString()).apply();
+            p(app).edit().putLong("use_ms", u).putLong("blocked", b).putString("sites", sb.toString())
+                    .putString("days", dayLines.toString()).apply();
         }
     }
 
