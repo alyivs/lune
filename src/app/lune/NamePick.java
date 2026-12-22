@@ -23,6 +23,9 @@ final class NamePick extends View {
     /** Where the light is, from 0 to 2. */
     private float at;
     private ValueAnimator slide;
+    private float downX;
+    private float downAt;
+    private boolean dragging;
 
     NamePick(Context c, int mode, IntConsumer pick) {
         super(c);
@@ -42,12 +45,21 @@ final class NamePick extends View {
     }
 
     private void choose(int to) {
-        if (to == mode) {
-            return;
+        turn(to);
+        settle(to);
+    }
+
+    private void turn(int to) {
+        if (to != mode) {
+            mode = to;
+            describe();
+            performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            pick.accept(to);
         }
-        mode = to;
-        describe();
-        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** The light goes to a place, from wherever it is. */
+    private void settle(float to) {
         if (slide != null) {
             slide.cancel();
         }
@@ -59,14 +71,45 @@ final class NamePick extends View {
             invalidate();
         });
         slide.start();
-        pick.accept(to);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-            performClick();
-            choose(Math.max(0, Math.min(2, (int) (e.getX() / (getWidth() / 3f)))));
+        float cell = getWidth() / 3f;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downAt = at;
+                dragging = false;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (!dragging && Math.abs(e.getX() - downX) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                    dragging = true;
+                    // a finger that starts away from the light pulls it under itself
+                    downAt = Math.abs(downX / cell - 0.5f - at) > 0.5f ? downX / cell - 0.5f : at;
+                    if (slide != null) {
+                        slide.cancel();
+                    }
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if (dragging) {
+                    at = Math.max(0f, Math.min(2f, downAt + (e.getX() - downX) / cell));
+                    turn(Math.round(at));
+                    invalidate();
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                if (dragging) {
+                    settle(mode);
+                } else {
+                    performClick();
+                    choose(Math.max(0, Math.min(2, (int) (e.getX() / cell))));
+                }
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                settle(mode);
+                break;
+            default:
         }
         return true;
     }

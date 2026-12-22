@@ -29,6 +29,11 @@ final class MoonSky extends FrameLayout {
     private RadialGradient glow;
     /** How far the moon is from its place: rises when opening and drifts with the scroll. */
     private float shift;
+    /** Where the finger holds the moon, or -1. */
+    private float hold = -1f;
+    private int near;
+    private float downX;
+    private float downY;
 
     MoonSky(Context c, boolean home) {
         super(c);
@@ -72,7 +77,7 @@ final class MoonSky extends FrameLayout {
     }
 
     private float moonX() {
-        return home ? themeX(Ui.theme, Ui.THEME_NAMES.length) : getWidth() - 64 * dp;
+        return home ? hold >= 0 ? hold : themeX(Ui.theme, Ui.THEME_NAMES.length) : getWidth() - 64 * dp;
     }
 
     private float moonY() {
@@ -91,6 +96,98 @@ final class MoonSky extends FrameLayout {
     private float orbitY(float x) {
         float k = (x - getWidth() / 2f) / (getWidth() / 2f);
         return (112 - 24 * k * k) * dp;
+    }
+
+    /** On the settings home the moon runs along the orbit with the finger and takes the light of each theme it passes. */
+    @Override
+    public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+        return home && track(e);
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (!home) {
+            return super.onTouchEvent(e);
+        }
+        track(e);
+        return true;
+    }
+
+    private boolean track(android.view.MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                downY = e.getY();
+                near = Ui.theme;
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                float dx = Math.abs(e.getX() - downX);
+                if (hold < 0 && dx > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() && dx > Math.abs(e.getY() - downY)) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    hold = e.getX();
+                }
+                if (hold >= 0) {
+                    int count = Ui.THEME_NAMES.length;
+                    hold = Math.max(themeX(0, count), Math.min(themeX(count - 1, count), e.getX()));
+                    int now = Math.round((hold - themeX(0, count)) / (themeX(1, count) - themeX(0, count)));
+                    if (now != near) {
+                        near = now;
+                        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    }
+                    uncover();
+                }
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (hold < 0) {
+                    break;
+                }
+                boolean change = e.getActionMasked() == android.view.MotionEvent.ACTION_UP && near != Ui.theme;
+                if (!change) {
+                    near = Ui.theme;
+                }
+                int to = near;
+                android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(hold, themeX(to, Ui.THEME_NAMES.length));
+                a.setDuration(140);
+                a.addUpdateListener(v -> {
+                    hold = (float) v.getAnimatedValue();
+                    uncover();
+                });
+                a.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(android.animation.Animator x) {
+                        if (change) {
+                            dot(to).performClick();
+                        } else {
+                            hold = -1f;
+                            invalidate();
+                        }
+                    }
+                });
+                a.start();
+                return true;
+            default:
+        }
+        return hold >= 0;
+    }
+
+    private View dot(int which) {
+        int at = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) instanceof MoonDot && at++ == which) {
+                return getChildAt(i);
+            }
+        }
+        return this;
+    }
+
+    /** The small moons hide while the big one is over them. */
+    private void uncover() {
+        for (int i = 0; i < Ui.THEME_NAMES.length; i++) {
+            float far = Math.abs(themeX(i, Ui.THEME_NAMES.length) - hold);
+            dot(i).setAlpha(Math.max(0f, Math.min(1f, (far - 26 * dp) / (18 * dp))));
+        }
+        invalidate();
     }
 
     @Override
@@ -166,6 +263,12 @@ final class MoonSky extends FrameLayout {
         c.drawRect(0, h * 0.62f, w, h, paint);
         paint.setShader(null);
         int night = Ui.light() ? mix(Ui.BG, Ui.HONEY, 0.42f) : mix(Ui.DEEP, Ui.HONEY, 0.13f);
-        MoonDot.draw(c, paint, box, moon, x, y, r, night, mix(Ui.HONEY, 0xFFFFFFFF, Ui.light() ? 0.9f : 0.62f));
+        Bitmap face = moon;
+        int light = Ui.HONEY;
+        if (hold >= 0) {
+            face = MoonDot.phase(getContext(), MoonDot.phaseOf(near), true);
+            light = Ui.palette(near)[4];
+        }
+        MoonDot.draw(c, paint, box, face, x, y, r, night, mix(light, 0xFFFFFFFF, Ui.light() ? 0.9f : 0.62f));
     }
 }

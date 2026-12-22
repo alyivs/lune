@@ -592,7 +592,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         pages[0] = hello;
 
         // 1 · theme
-        LinearLayout th = new LinearLayout(this);
+        SlideRow th = new SlideRow(this, true);
         th.setOrientation(LinearLayout.VERTICAL);
         th.addView(stepHead("❀", "Choose a theme", "Tap a theme to preview it"));
         ThemePreview stagePrev = new ThemePreview(this, Ui.theme, false);
@@ -634,6 +634,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 });
                 Ui.press(cell);
                 cells[0][idx] = cell;
+                th.stop(cell);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
                 lp.leftMargin = k == 0 ? 0 : Ui.dp(this, 8);
                 row.addView(cell, lp);
@@ -3615,11 +3616,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         // notices lie down; the screens stand
         boolean flat = screens[0] instanceof NoticeCard;
         int tw = flat ? 176 : 81, th = flat ? 52 : 134;
-        LinearLayout line = new LinearLayout(this);
+        SlideRow line = new SlideRow(this, true);
         line.setPadding(side - Ui.dp(this, 4), 0, side - Ui.dp(this, 4), 0);
         FrameLayout[] frames = new FrameLayout[n];
         TextView[] names = new TextView[n];
         int[] at = {current};
+        // in the rows that scroll, the card under way is chosen as the finger drags
+        boolean[] dragged = {false};
+        java.util.function.IntConsumer[] show = {i -> { }};
         Runnable paint = () -> {
             for (int i = 0; i < n; i++) {
                 boolean on = i == at[0];
@@ -3657,6 +3661,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             note.setGravity(wide ? Gravity.START : Gravity.CENTER);
             cell.addView(words, wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
             cell.setOnClickListener(v -> {
+                dragged[0] = false;
+                show[0].accept(idx);
                 if (at[0] == idx) {
                     return;
                 }
@@ -3667,6 +3673,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             });
             Ui.press(cell);
             line.addView(cell, slides ? new LinearLayout.LayoutParams(Ui.dp(this, tw + 50 - (flat ? 22 : 0)), -2) : new LinearLayout.LayoutParams(0, -2, 1f));
+            if (!slides) {
+                line.stop(cell);
+            }
         }
         View content;
         if (slides) {
@@ -3676,7 +3685,26 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             strip.setFadingEdgeLength(Ui.dp(this, 32));
             strip.addView(line);
             content = strip;
-            strip.post(() -> strip.scrollTo(Math.max(0, line.getChildAt(Math.max(0, current)).getLeft() - (strip.getWidth() - line.getChildAt(0).getWidth()) / 2), 0));
+            java.util.function.IntUnaryOperator place = i -> Math.max(0, line.getWidth() - strip.getWidth()) * Math.max(0, i) / (n - 1);
+            strip.post(() -> strip.scrollTo(place.applyAsInt(current), 0));
+            show[0] = i -> strip.smoothScrollTo(place.applyAsInt(i), 0);
+            strip.setOnTouchListener((v, e) -> {
+                dragged[0] |= e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE;
+                return false;
+            });
+            Runnable choose = () -> pick.accept(at[0]);
+            strip.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
+                int far = line.getWidth() - strip.getWidth();
+                int now = far <= 0 ? at[0] : Math.max(0, Math.min(n - 1, Math.round(x * (n - 1f) / far)));
+                if (dragged[0] && now != at[0]) {
+                    at[0] = now;
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    paint.run();
+                    // the browser follows when the finger rests on one, not at each card that passes
+                    v.removeCallbacks(choose);
+                    v.postDelayed(choose, 110);
+                }
+            });
         } else {
             content = line;
         }
@@ -4170,11 +4198,44 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             row.setGravity(Gravity.CENTER_VERTICAL);
             fillQuick(row, shown, i, false);
             return row;
-        }, i -> {
-            Store.setNum(this, "favlook", i);
-            quickSig = null;
-            updateQuick();
-            updateQuickHeight();
+        }, this::pickFavLook);
+    }
+
+    private void pickFavLook(int i) {
+        Store.setNum(this, "favlook", i);
+        quickSig = null;
+        updateQuick();
+        updateQuickHeight();
+    }
+
+    private void pickTabLook(int i) {
+        boolean was = Store.tabPhoto(this), photo = i == TabArt.PHOTO;
+        Store.tabPhoto(this, photo);
+        Store.setFlag(this, "tabmode_thin1", true);
+        if (!photo) {
+            Store.setNum(this, "tablook3", i);
+        }
+        if (was != photo) {
+            reskin(false);
+        } else if (strip != null) {
+            strip.relook();
+        }
+    }
+
+    /** Dragging the row goes through the looks in the same order as their picker. */
+    private void slideLooks(LinearLayout row, String[] names, int[] order, int now, java.util.function.IntConsumer pick) {
+        String[] shown = new String[order.length];
+        int at = 0;
+        for (int i = 0; i < order.length; i++) {
+            shown[i] = names[order[i]];
+            at = order[i] == now ? i : at;
+        }
+        TextView label = valueOf(row);
+        int rest = label.getCurrentTextColor();
+        slideRow(row, label, shown, at, i -> {
+            label.setText(shown[i]);
+            label.setTextColor(rest);
+            pick.accept(order[i]);
         });
     }
 
@@ -4231,25 +4292,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             rows[i] = row;
             fill.accept(i);
             return row;
-        }, i -> {
-            boolean was = Store.tabPhoto(this), photo = i == TabArt.PHOTO;
-            Store.tabPhoto(this, photo);
-            Store.setFlag(this, "tabmode_thin1", true);
-            if (!photo) {
-                Store.setNum(this, "tablook3", i);
-            }
-            if (was != photo) {
-                reskin(false);
-            } else if (strip != null) {
-                strip.relook();
-            }
-        });
+        }, this::pickTabLook);
     }
 
     /** Low sheet with a card per option, each with the real thing inside; the browser above changes on tap. */
     private void samplePicker(String title, View extra, String[] names, int[] order, java.util.function.IntSupplier now, java.util.function.IntUnaryOperator tall,
             java.util.function.IntFunction<View> made, java.util.function.IntConsumer pick) {
-        LinearLayout all = new LinearLayout(this);
+        SlideRow all = new SlideRow(this, true);
         all.setOrientation(LinearLayout.VERTICAL);
         all.setPadding(Ui.dp(this, 17), 0, Ui.dp(this, 17), 0);
         FrameLayout[] cards = new FrameLayout[names.length];
@@ -4312,6 +4361,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             });
             Ui.press(cell);
             line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
+            all.stop(cell);
         }
         paint.run();
         liveSheet(title, null, all, false, null);
@@ -5978,7 +6028,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         int at = Shield.level(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout line = new LinearLayout(this);
+        SlideRow line = new SlideRow(this, false);
         for (int i = 0; i < Shield.LEVELS.length; i++) {
             final int level = i;
             boolean on = i == at;
@@ -6004,6 +6054,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 refresh.run();
             });
             line.addView(stop, new LinearLayout.LayoutParams(0, -2, 1f));
+            line.stop(stop);
         }
         box.addView(line, new LinearLayout.LayoutParams(-1, -2));
         String[] say = {"Loose protection", "Light protection", "Strong protection", "Maximum protection"};
@@ -7142,7 +7193,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     /** Footer button: icon on top, name below. The highlighted one has a very light copper background. */
 
     private View themeRow() {
-        LinearLayout moons = new LinearLayout(this);
+        SlideRow moons = new SlideRow(this, false);
         moons.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
         for (int i = 0; i < Ui.THEME_NAMES.length; i++) {
             boolean chosen = i == Store.theme(this);
@@ -7156,6 +7207,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             cell.addView(name);
             cell.setOnClickListener(v -> moon.performClick());
             moons.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
+            moons.stop(cell);
         }
         return moons;
     }
@@ -7475,7 +7527,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }));
         LinearLayout tsRow = pickRow(roundMark(Icons.TABS, Ui.HONEY), "Tab style", TabArt.NAMES[TabArt.look(this)]);
         tsRow.setOnClickListener(v -> tabPicker());
-        Ui.press(tsRow);
+        slideLooks(tsRow, TabArt.NAMES, TabArt.ORDER, TabArt.look(this), this::pickTabLook);
         tabG.addView(tsRow);
 
         subhead(body, "favorites");
@@ -7790,10 +7842,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
      * Dragging the row to one side or the other switches the option right away (in a wheel), without opening the picker; tapping
      * still opens it. label is the text showing the current option and follows the finger.
      */
-    private void slideRow(View row, TextView label, String[] names, int at, java.util.function.IntConsumer pick) {
+    private void slideRow(View row, TextView label, String[] names, int first, java.util.function.IntConsumer pick) {
+        int[] at = {first};
         float[] from = new float[2];
         boolean[] sliding = {false};
-        int[] next = {at};
+        int[] next = {first};
         CharSequence[] was = {null};
         int[] rest = {Ui.DIM};
         int slop = android.view.ViewConfiguration.get(this).getScaledTouchSlop();
@@ -7806,7 +7859,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     from[0] = e.getRawX();
                     from[1] = e.getRawY();
                     sliding[0] = false;
-                    next[0] = at;
+                    next[0] = at[0];
                     was[0] = label.getText();
                     rest[0] = label.getCurrentTextColor();
                     v.animate().cancel();
@@ -7820,12 +7873,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     if (sliding[0]) {
                         v.setTranslationX(Math.max(-snapPx, Math.min(snapPx, dx * 0.5f)));
                         // went past the point: already shows the name of the one coming in
-                        int want = Math.abs(dx) < tickPx ? at
-                                : at < 0 ? 0 : (at + (dx < 0 ? 1 : names.length - 1)) % names.length;
+                        int want = Math.abs(dx) < tickPx ? at[0]
+                                : at[0] < 0 ? 0 : (at[0] + (dx < 0 ? 1 : names.length - 1)) % names.length;
                         if (want != next[0]) {
                             next[0] = want;
-                            label.setText(want == at ? was[0] : names[want]);
-                            label.setTextColor(want == at ? rest[0] : Ui.HONEY);
+                            label.setText(want == at[0] ? was[0] : names[want]);
+                            label.setTextColor(want == at[0] ? rest[0] : Ui.HONEY);
                             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                         }
                     }
@@ -7836,8 +7889,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     v.animate().translationX(0f).scaleX(1f).scaleY(1f).setDuration(110).start();
                     if (up && !sliding[0]) {
                         v.performClick();
-                    } else if (up && next[0] != at) {
+                    } else if (up && next[0] != at[0]) {
                         int chosen = next[0];
+                        at[0] = chosen;
                         v.post(() -> pick.accept(chosen));
                     } else {
                         label.setText(was[0]);
@@ -9513,7 +9567,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 Store.flag(this, "starquick", true) ? 0 : 1, i -> Store.setFlag(this, "starquick", i == 0)));
         LinearLayout look = pickRow(roundMark(Icons.SPARK, Ui.HONEY), "strip style", STRIPS[favLook()]);
         look.setOnClickListener(v -> stripPicker());
-        Ui.press(look);
+        slideLooks(look, STRIPS, STRIP_ORDER, favLook(), this::pickFavLook);
         box.addView(look);
     }
 
@@ -9534,14 +9588,24 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         row.removeViewAt(row.getChildCount() - 1);
         TextView label = valueOf(row);
         int[] now = {at};
+        int rest = label.getCurrentTextColor();
+        Runnable[] slide = new Runnable[1];
         row.setOnClickListener(v -> {
             now[0] = 1 - now[0];
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             label.setText(names[now[0]]);
             pick.accept(now[0]);
             quickSig = null;
+            slide[0].run();
         });
-        Ui.press(row);
+        slide[0] = () -> slideRow(row, label, names, now[0], i -> {
+            now[0] = i;
+            label.setText(names[i]);
+            label.setTextColor(rest);
+            pick.accept(i);
+            quickSig = null;
+        });
+        slide[0].run();
         return row;
     }
 

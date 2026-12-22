@@ -497,6 +497,59 @@ final class Ui {
         private boolean on;
         private float t;
         private android.animation.ValueAnimator anim;
+        private android.view.View row;
+        private float downX;
+        private float downT;
+        private boolean dragging;
+
+        /** The moon can also be dragged; what it changes is still the row's tap. */
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    row = this;
+                    while (row != null && !row.hasOnClickListeners()) {
+                        row = row.getParent() instanceof android.view.View ? (android.view.View) row.getParent() : null;
+                    }
+                    if (row == null || row == this || !row.isEnabled()) {
+                        return super.onTouchEvent(e);
+                    }
+                    downX = e.getX();
+                    dragging = false;
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (!dragging && Math.abs(e.getX() - downX) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                        dragging = true;
+                        downX = e.getX();
+                        downT = t;
+                        if (anim != null) {
+                            anim.cancel();
+                        }
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    if (dragging) {
+                        t = Math.max(0f, Math.min(1f, downT + (e.getX() - downX) / (getWidth() - getHeight())));
+                        invalidate();
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    boolean was = on;
+                    if (!dragging || t > 0.5f != on) {
+                        row.performClick();
+                    }
+                    if (dragging && was == on) {
+                        set(on, true);
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    if (dragging) {
+                        set(on, true);
+                    }
+                    return true;
+                default:
+                    return super.onTouchEvent(e);
+            }
+        }
 
         Toggle(Context c, boolean on) {
             super(c);

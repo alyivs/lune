@@ -18,9 +18,15 @@ final class WordTabs extends LinearLayout {
     private final int[] full;
     private float at;
     private boolean placed;
+    private final java.util.function.IntConsumer open;
+    private float downX;
+    private float downY;
+    private boolean sliding;
+    private int want;
 
     WordTabs(Context context, int[] icons, String[] words, java.util.function.IntConsumer open) {
         super(context);
+        this.open = open;
         int count = icons.length;
         symbols = new BrowserIcon[count];
         names = new TextView[count];
@@ -53,6 +59,42 @@ final class WordTabs extends LinearLayout {
             lp.leftMargin = i == 0 ? 0 : Ui.dp(getContext(), 4);
             addView(cell, lp);
         }
+    }
+
+    /** A finger dragged over the words carries the light to the next one. */
+    @Override
+    public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+            want = Math.round(at);
+            sliding = false;
+        } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && !sliding) {
+            float dx = Math.abs(e.getX() - downX);
+            if (dx > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() && dx > Math.abs(e.getY() - downY)) {
+                sliding = true;
+                getParent().requestDisallowInterceptTouchEvent(true);
+            }
+        }
+        return sliding;
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (!sliding) {
+            return super.onTouchEvent(e);
+        }
+        float dx = e.getX() - downX;
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && Math.abs(dx) > Ui.dp(getContext(), 30)) {
+            int next = Math.max(0, Math.min(symbols.length - 1, want + (dx > 0 ? 1 : -1)));
+            downX = e.getX();
+            if (next != want) {
+                want = next;
+                performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                open.accept(next);
+            }
+        }
+        return true;
     }
 
     void select(int index) {
