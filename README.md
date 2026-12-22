@@ -38,7 +38,7 @@ No Gradle, no Kotlin, and an APK of only about 1 MB.
 1. Download `lune.apk` from the [latest release](https://github.com/alyivs/lune-browser/releases/latest).
 2. Open it on a phone with Android 11 or newer and allow the installation.
 
-When a new version comes out, an update button shows up beside the tabs
+When a new version comes out, an update button shows up beside the tabs.
 
 <br>
 
@@ -71,7 +71,7 @@ Every choice is shown with the real thing, and the browser changes as you tap or
 | **✧ &nbsp;Favorites strip** | moon ‧ phases ‧ mini ‧ capsule ‧ planets ‧ stars ‧ glass ‧ neon ‧ names ‧ words |
 | **⤓ &nbsp;Download notice** | hologram ‧ reactor ‧ console ‧ signal ‧ warp ‧ decoder |
 
-Prefer stillness? One switch turns every animation off
+Prefer stillness? One switch turns every animation off.
 
 <br>
 
@@ -79,7 +79,7 @@ Prefer stillness? One switch turns every animation off
 
 ## ⌘ Build
 
-You need JDK 17 and the Android SDK with platform 35 and build-tools 35.0.0. Point `JAVA_HOME` and `ANDROID_HOME` at them
+You need JDK 17 and the Android SDK with platform 35 and build-tools 35.0.0. Point `JAVA_HOME` and `ANDROID_HOME` at them.
 
 ```bash
 git clone https://github.com/alyivs/lune-browser.git
