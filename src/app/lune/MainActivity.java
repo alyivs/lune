@@ -5438,11 +5438,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Menu switch: a round button that fills with the theme's color, with the name underneath. */
     private View menuChip(int icon, String label, boolean enabled, boolean on, java.util.function.Consumer<Boolean> change) {
-        return menuChip((lit, color) -> new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, color), label, enabled, on, change);
+        return menuChip((lit, color) -> new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, color), 54, label, enabled, on, change);
     }
 
-    /** drawing: the icon for a state (lit or not) in a color. */
-    private View menuChip(java.util.function.BiFunction<Boolean, Integer, View> drawing, String label, boolean enabled, boolean on,
+    /** drawing: the icon for a state (lit or not) in a color; size: the button, in dp. */
+    private View menuChip(java.util.function.BiFunction<Boolean, Integer, View> drawing, int size, String label, boolean enabled, boolean on,
             java.util.function.Consumer<Boolean> change) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -5450,7 +5450,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         c.setAlpha(enabled ? 1f : 0.4f);
         c.setContentDescription(label);
         FrameLayout dot = new FrameLayout(this);
-        c.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
+        c.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, size), Ui.dp(this, size)));
+        int inner = Ui.dp(this, size < 50 ? 19 : 24);
         TextView name = Ui.label(this, label, 12, Ui.DIM);
         name.setSingleLine();
         name.setPadding(0, Ui.dp(this, 7), 0, 0);
@@ -5459,9 +5460,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Runnable paint = () -> {
             boolean lit = state[0];
             dot.removeAllViews();
-            dot.setBackground(Ui.round(lit ? Ui.HONEY : Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 27)));
+            dot.setBackground(Ui.round(lit ? Ui.HONEY : Ui.a(Ui.TEXT, 0x12), Ui.dp(this, size) / 2));
             dot.addView(drawing.apply(lit, lit ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT),
-                    new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+                    new FrameLayout.LayoutParams(inner, inner, Gravity.CENTER));
             name.setTextColor(lit ? Ui.TEXT : Ui.DIM);
             c.setSelected(lit);
         };
@@ -6718,28 +6719,29 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sv.addView(body);
         sheet.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // how this site is shown: everything in sight, three per line
+        // how this site is shown: small, all in one line when the screen has room for the names
+        int perLine = getResources().getConfiguration().screenWidthDp >= 480 ? 6 : 3;
         String[] ruleIcons = {"ads", "dark", "desktop", "js", "noimg"};
         String[] ruleNames = {"No ads", "Dark", "Desktop", "JavaScript", "No images"};
         LinearLayout line = null;
         for (int i = 0; i <= SiteRules.GENERAL.length; i++) {
-            if (i % 3 == 0) {
+            if (i % perLine == 0) {
                 line = new LinearLayout(this);
                 LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
-                llp.topMargin = Ui.dp(this, i == 0 ? 4 : 16);
+                llp.topMargin = Ui.dp(this, i == 0 ? 4 : 12);
                 body.addView(line, llp);
             }
             View chip;
             if (i < SiteRules.GENERAL.length) {
                 String key = SiteRules.GENERAL[i];
                 String icon = ruleIcons[i];
-                chip = menuChip((lit, color) -> gicon(icon, color), ruleNames[i], true, t.rule(key), on -> {
+                chip = menuChip((lit, color) -> gicon(icon, color), 40, ruleNames[i], true, t.rule(key), on -> {
                     t.setRule(key, on);
                     updateBook();
                     updateLock();
                 });
             } else {
-                chip = menuChip((lit, color) -> gicon("login", color), "Keep login", true, Logins.has(this, Tab.host(t.url)), on -> {
+                chip = menuChip((lit, color) -> gicon("login", color), 40, "Keep login", true, Logins.has(this, Tab.host(t.url)), on -> {
                     Logins.set(this, Tab.host(t.url), on);
                     toast(on ? "the login here stays, even when clearing ♡" : "clearing takes the login from here ✧");
                 });
@@ -6747,6 +6749,15 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             line.addView(chip, new LinearLayout.LayoutParams(0, -2, 1f));
         }
 
+        subhead(body, "permissions");
+        LinearLayout perms = new LinearLayout(this);
+        perms.setPadding(0, Ui.dp(this, 6), 0, 0);
+        for (String kind : SitePrompts.KINDS_ALL) {
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, -2, 1f);
+            plp.leftMargin = perms.getChildCount() == 0 ? 0 : Ui.dp(this, 8);
+            perms.addView(permCard(t.url, kind), plp);
+        }
+        body.addView(perms);
         if (DanbooruSite.matches(Tab.host(t.url))) {
             subhead(body, "danbooru");
             LinearLayout dan = new LinearLayout(this);
@@ -6792,6 +6803,51 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     on -> Store.setFlag(this, "danbooru_folder", on)));
         }
         if (Pinterest.isSite(Tab.host(t.url))) {
+            // what already came from here: the number, the way to see it and the way to forget it
+            int got = Store.pinsCount(this);
+            LinearLayout saved = new LinearLayout(this);
+            saved.setGravity(Gravity.CENTER_VERTICAL);
+            saved.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 4), 0);
+            saved.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x1E), Ui.dp(this, 18)));
+            LinearLayout count = new LinearLayout(this);
+            count.setGravity(Gravity.CENTER_VERTICAL);
+            TextView num = Ui.label(this, String.valueOf(got), 24, Ui.HONEY);
+            num.setGravity(Gravity.START);
+            num.setTypeface(Ui.serif());
+            num.setIncludeFontPadding(false);
+            count.addView(num);
+            TextView what = Ui.label(this, got == 1 ? "pin downloaded" : "pins downloaded", 14, Ui.TEXT);
+            what.setGravity(Gravity.START);
+            what.setPadding(Ui.dp(this, 10), 0, 0, 0);
+            count.addView(what);
+            saved.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView see = Ui.label(this, "See them", 14, Ui.HONEY);
+            see.setTypeface(Ui.medium());
+            see.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+            see.setOnClickListener(v -> {
+                d.dismiss();
+                Library.show(this, 2);
+            });
+            Ui.press(see);
+            saved.addView(see, new LinearLayout.LayoutParams(-2, -1));
+            FrameLayout forget = new FrameLayout(this);
+            forget.addView(new Icons(this, Icons.TRASH, danger), new FrameLayout.LayoutParams(Ui.dp(this, 19), Ui.dp(this, 19), Gravity.CENTER));
+            forget.setContentDescription("forget them all");
+            forget.setOnClickListener(v -> sassyConfirm("⌫", "forget everything?",
+                    "the Pinterest images you already downloaded show up as new again. the files stay on the phone.",
+                    "forget", "keep", () -> {
+                        Store.pinsClear(this);
+                        num.setText("0");
+                        if (t.web != null) {
+                            t.web.evaluateJavascript("window.__lunereset&&window.__lunereset()", null);
+                        }
+                        toast("forgot everything, they are new again ✧");
+                    }));
+            Ui.press(forget);
+            saved.addView(forget, new LinearLayout.LayoutParams(Ui.dp(this, 44), -1));
+            LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 50));
+            svp.topMargin = Ui.dp(this, 8);
+            body.addView(saved, svp);
             subhead(body, "pinterest");
             LinearLayout pin = group(body);
             String[] pinIcons = {"images", "download", "scroll", "search", "home", "ban", "ahead"};
@@ -6805,53 +6861,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
             pin.addView(pinSizeRow());
             pin.addView(pinFolderRow());
-
-            // what already came from here: the number, the way to see it and the way to forget it
-            int got = Store.pinsCount(this);
-            LinearLayout saved = new LinearLayout(this);
-            saved.setGravity(Gravity.CENTER_VERTICAL);
-            saved.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14));
-            saved.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x1E), Ui.dp(this, 24)));
-            LinearLayout count = new LinearLayout(this);
-            count.setOrientation(LinearLayout.VERTICAL);
-            TextView num = Ui.label(this, String.valueOf(got), 38, Ui.HONEY);
-            num.setGravity(Gravity.START);
-            num.setTypeface(Ui.serif());
-            num.setIncludeFontPadding(false);
-            count.addView(num);
-            TextView what = Ui.label(this, got == 1 ? "Pin downloaded" : "Pins downloaded", 13, Ui.TEXT);
-            what.setGravity(Gravity.START);
-            what.setPadding(0, Ui.dp(this, 2), 0, 0);
-            count.addView(what);
-            saved.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
-            TextView see = Ui.label(this, "See them", 15, Ui.light() ? 0xFFFFFFFF : Ui.BG);
-            see.setTypeface(Ui.medium());
-            see.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 22)));
-            see.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
-            see.setOnClickListener(v -> {
-                d.dismiss();
-                Library.show(this, 2);
-            });
-            Ui.press(see);
-            saved.addView(see, new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
-            FrameLayout forget = new FrameLayout(this);
-            forget.addView(new Icons(this, Icons.TRASH, danger), new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
-            forget.setContentDescription("forget them all");
-            forget.setOnClickListener(v -> sassyConfirm("⌫", "forget everything?",
-                    "the Pinterest images you already downloaded show up as new again. the files stay on the phone.",
-                    "forget", "keep", () -> {
-                        Store.pinsClear(this);
-                        num.setText("0");
-                        if (t.web != null) {
-                            t.web.evaluateJavascript("window.__lunereset&&window.__lunereset()", null);
-                        }
-                        toast("forgot everything, they are new again ✧");
-                    }));
-            Ui.press(forget);
-            saved.addView(forget, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-            LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(-1, -2);
-            svp.topMargin = Ui.dp(this, 14);
-            body.addView(saved, svp);
         }
         if (NhentaiSite.isSite(Tab.host(t.url))) {
             subhead(body, "file name");
@@ -6860,11 +6869,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             body.addView(choiceRow(NhentaiSite.NAMES, Store.nhName(this), i -> Store.nhName(this, i)), nl);
         }
         // clear: one row at the end of the list, which scrolls along; the wheel serves as confirmation
-        subhead(body, "permissions");
-        LinearLayout perms = group(body);
-        for (String kind : SitePrompts.KINDS_ALL) {
-            perms.addView(permRow(t.url, kind));
-        }
         subhead(body, "start over");
         LinearLayout clean = group(body);
         clean.addView(pinLine("trash", "clear this site", "cookies, permissions or back to general",
@@ -7142,43 +7146,75 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return r;
     }
 
-    /** Camera, microphone or location: three positions (block, ask, allow) in a single selector. */
-    private View permRow(String url, String kind) {
+    /**
+     * Camera, microphone or location, as a card that shows its state: crossed out when blocked, plain when it asks, lit when allowed.
+     * Each tap goes to the next state.
+     */
+    private View permCard(String url, String kind) {
         String icon = SitePrompts.CAMERA_KIND.equals(kind) ? "camera" : SitePrompts.MIC_KIND.equals(kind) ? "mic" : "location";
-        LinearLayout r = settingRow(sized(gicon(icon, Ui.HONEY), 22), SitePrompts.name(kind), null);
-        LinearLayout seg = new LinearLayout(this);
-        seg.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x10), Ui.dp(this, 19)));
-        seg.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
-        // on screen from the strictest to the most open; the stored values are 2, 0 and 1
+        // from the strictest to the most open; the stored values are 2, 0 and 1
         int[] order = {2, 0, 1};
-        String[] words = {"Block", "Ask", "Allow"};
-        TextView[] cells = new TextView[order.length];
-        int[] state = {SitePrompts.get(this, url, kind)};
-        Runnable paint = () -> {
-            for (int i = 0; i < cells.length; i++) {
-                boolean sel = state[0] == order[i];
-                cells[i].setTextColor(sel ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.DIM);
-                cells[i].setBackground(sel ? Ui.round(Ui.HONEY, Ui.dp(this, 16)) : null);
-                cells[i].setSelected(sel);
-            }
-        };
+        String[] words = {"Blocked", "Asks first", "Allowed"};
+        LinearLayout c = new LinearLayout(this);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 6), 0);
+        c.setMinimumHeight(Ui.dp(this, 50));
+        FrameLayout art = new FrameLayout(this);
+        c.addView(art, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        TextView name = Ui.label(this, cap(SitePrompts.name(kind)), 13, Ui.TEXT);
+        name.setGravity(Gravity.START);
+        name.setSingleLine();
+        texts.addView(name);
+        TextView word = Ui.label(this, "", 11, Ui.DIM);
+        word.setGravity(Gravity.START);
+        word.setSingleLine();
+        texts.addView(word);
+        c.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+        int[] at = {0};
+        int now = SitePrompts.get(this, url, kind);
         for (int i = 0; i < order.length; i++) {
-            final int value = order[i];
-            TextView c = Ui.label(this, words[i], 13, Ui.DIM);
-            c.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
-            c.setContentDescription(SitePrompts.name(kind) + ": " + words[i]);
-            c.setOnClickListener(v -> {
-                state[0] = value;
-                SitePrompts.put(this, url, kind, value);
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                paint.run();
-            });
-            cells[i] = c;
-            seg.addView(c, new LinearLayout.LayoutParams(-2, Ui.dp(this, 32)));
+            if (order[i] == now) {
+                at[0] = i;
+            }
         }
+        Runnable paint = () -> {
+            boolean blocked = at[0] == 0, allowed = at[0] == 2;
+            android.graphics.drawable.GradientDrawable bg = Ui.round(allowed ? Ui.a(Ui.HONEY, 0x2C) : Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 18));
+            if (allowed) {
+                bg.setStroke(Math.round(Ui.dp(this, 3) / 2f), Ui.HONEY);
+            }
+            c.setBackground(bg);
+            int ink = blocked ? Ui.DIM : Ui.HONEY;
+            art.removeAllViews();
+            art.addView(gicon(icon, ink), new FrameLayout.LayoutParams(Ui.dp(this, 21), Ui.dp(this, 21), Gravity.CENTER));
+            if (blocked) {
+                // the line, with a gap in the card's color so it reads as a cut
+                for (int k = 0; k < 2; k++) {
+                    View cut = new View(this);
+                    cut.setRotation(-45f);
+                    cut.setBackground(Ui.round(k == 0 ? MoonSky.mix(MoonSky.ground(), Ui.TEXT, 0.04f) : ink, Ui.dp(this, 3)));
+                    art.addView(cut, new FrameLayout.LayoutParams(Ui.dp(this, k == 0 ? 5 : 2), Ui.dp(this, 25), Gravity.CENTER));
+                }
+            }
+            word.setText(words[at[0]]);
+            word.setTextColor(allowed ? Ui.HONEY : Ui.DIM);
+            c.setContentDescription(SitePrompts.name(kind) + ": " + words[at[0]]);
+        };
         paint.run();
-        r.addView(seg);
-        return r;
+        c.setOnClickListener(v -> {
+            at[0] = (at[0] + 1) % order.length;
+            SitePrompts.put(this, url, kind, order[at[0]]);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            paint.run();
+            art.setScaleX(0.8f);
+            art.setScaleY(0.8f);
+            art.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+        });
+        Ui.press(c);
+        return c;
     }
 
     /** Footer button: icon on top, name below. The highlighted one has a very light copper background. */
