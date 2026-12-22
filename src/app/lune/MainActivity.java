@@ -4199,7 +4199,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 String[] f = sites.get(k);
                 String host = favHost(f[0]);
                 if (i != TabArt.PHOTO) {
-                    row.addView(TabStrip.face(this, i, k == 1, favName(f, 14), host, false, false, k == 1 && TabStrip.names(this)));
+                    row.addView(TabStrip.face(this, i, k == 1, favName(f, 14), host, false, false, TabStrip.names(this) == 2 || k == 1 && TabStrip.names(this) == 1));
                     continue;
                 }
                 // the photo tabs in small: a card in the site's colour with its icon
@@ -4217,33 +4217,60 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 row.addView(card, cp);
             }
         };
-        // the switch: the open tab with or without its name
-        LinearLayout naming = new LinearLayout(this);
-        naming.setGravity(Gravity.CENTER_VERTICAL);
-        naming.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-        naming.addView(Ui.label(this, "Names", 14, Ui.TEXT));
-        Ui.Toggle sw = new Ui.Toggle(this, TabStrip.names(this));
-        sw.setClickable(false);
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 28));
-        wp.leftMargin = Ui.dp(this, 12);
-        naming.addView(sw, wp);
-        naming.setContentDescription("Name on the open tab");
-        naming.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
-        naming.setOnClickListener(v -> {
-            boolean on = !TabStrip.names(this);
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            TabStrip.names(this, on);
-            sw.set(on, Motion.moving());
-            for (int i = 0; i < rows.length; i++) {
-                if (i != TabArt.PHOTO) {
-                    fill.accept(i);
+        // names on no tab, on the open one or on all: a light slides to the chosen word
+        String[] modes = {"Off", "Open", "All"};
+        int cell = Ui.dp(this, 50), high = Ui.dp(this, 30), in = Ui.dp(this, 3);
+        FrameLayout naming = new FrameLayout(this);
+        naming.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), high / 2 + in));
+        naming.setPadding(in, in, in, in);
+        View light = new View(this);
+        light.setBackground(Ui.round(Ui.HONEY, high / 2));
+        light.setTranslationX(cell * TabStrip.names(this));
+        naming.addView(light, new FrameLayout.LayoutParams(cell, high));
+        TextView[] words = new TextView[modes.length];
+        Runnable ink = () -> {
+            for (int i = 0; i < words.length; i++) {
+                boolean on = i == TabStrip.names(this);
+                words[i].setTextColor(on ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.DIM);
+                words[i].setSelected(on);
+            }
+        };
+        for (int i = 0; i < modes.length; i++) {
+            final int mode = i;
+            words[i] = Ui.label(this, modes[i], 13, Ui.DIM);
+            words[i].setTypeface(Ui.medium());
+            words[i].setGravity(Gravity.CENTER);
+            words[i].setContentDescription(new String[]{"No names", "Name on the open tab", "Names on all tabs"}[i]);
+            FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(cell, high);
+            wp.leftMargin = cell * i;
+            naming.addView(words[i], wp);
+            words[i].setOnClickListener(v -> {
+                if (mode == TabStrip.names(this)) {
+                    return;
                 }
-            }
-            if (strip != null) {
-                strip.refresh();
-            }
-        });
-        samplePicker("tab style", naming, TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                TabStrip.names(this, mode);
+                light.animate().translationX(cell * mode).setDuration(200).setInterpolator(DECEL2).start();
+                ink.run();
+                for (int k = 0; k < rows.length; k++) {
+                    if (k != TabArt.PHOTO) {
+                        fill.accept(k);
+                    }
+                }
+                if (strip != null) {
+                    strip.refresh();
+                }
+            });
+        }
+        ink.run();
+        LinearLayout label = new LinearLayout(this);
+        label.setGravity(Gravity.CENTER_VERTICAL);
+        TextView of = Ui.label(this, "Names", 13, Ui.DIM);
+        of.setPadding(0, 0, Ui.dp(this, 10), 0);
+        label.addView(of);
+        label.addView(naming);
+        label.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
+        samplePicker("tab style", label, TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);

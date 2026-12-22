@@ -17,7 +17,7 @@ final class MyDefault {
             "ads", "dark", "dark_light", "danger", "simple", "theme5", "dl_stay", "dl_tag10", "dl_motion", "motion", "pin_motion", "nh_name", "homepic",
             "tr_lang", "auto_translate", "site_rules", "engine", "textzoom", "topbar", "hidemode",
             "clipmode", "clippos", "clipstay", "fake_zone", "reader_font", "reader_theme",
-            "danbooru_columns", "danbooru_ratings", "pop_mix", "pop_dice", "pin_size", "fav_look", "favlook", "tablook2"));
+            "danbooru_columns", "danbooru_ratings", "pop_mix", "pop_dice", "pin_size", "fav_look", "favlook", "tablook2", "tabname_mode"));
 
     /** Favorites and "already did this once" marks: the default neither stores nor touches them. */
     private static final Set<String> SKIP = new HashSet<>(Arrays.asList(

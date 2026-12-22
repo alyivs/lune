@@ -105,7 +105,7 @@ final class TabArt extends Drawable {
             float e = 11.5f * u;
             p.setStyle(Paint.Style.FILL);
             p.setColor(Ui.a(Ui.TEXT, 0x10));
-            k.drawRoundRect(x - e, y - e, x + e, y + e, 7.5f * u, 7.5f * u, p);
+            k.drawRoundRect(x - e, y - e, named ? w - 3 * u : x + e, y + e, 7.5f * u, 7.5f * u, p);
         }
         if (current) {
             now(k, x, y, w, h);
