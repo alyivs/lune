@@ -12,12 +12,12 @@ import android.widget.TextView;
 /** "What's new": shows once after an update, for a few seconds. NOTES changes with every release. */
 final class WhatsNew {
     private static final String[] NOTES = {
-            "This card now stays for 20 seconds. Tap to close it sooner.",
+            "This card now stays for 8 seconds. Tap to close it sooner.",
             "Screen time (menu › Time): the moon waxes as you get close to your daily limit.",
             "Hold the address bar to copy the page link.",
             "Favorites can hide after you pick one (Settings › Appearance › favorites).",
     };
-    private static final int SHOWN_MS = 20000;
+    private static final int SHOWN_MS = 8000;
 
     private WhatsNew() {
     }
