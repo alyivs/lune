@@ -82,8 +82,37 @@ final class FilterLists {
         return sp;
     }
 
+    /** Enabled lists as a bitmask, read from the preferences once per process instead of a getBoolean (and a fresh
+     *  "on_"+i key) on every settings rebuild and every load. setEnabled updates it; Store.forget() drops it when
+     *  MyDefault.restore() rewrites the preferences directly, so a restored default is never masked by the cache. */
+    private static volatile int enabledCache = -1;
+    private static final Object ENABLED_LOCK = new Object();
+
     static boolean enabled(Context context, int i) {
-        return prefs(context).getBoolean("on_" + i, DEFAULT_ON[i]);
+        int m = enabledCache;
+        if (m >= 0) {
+            return (m & (1 << i)) != 0;
+        }
+        synchronized (ENABLED_LOCK) {
+            m = enabledCache;
+            if (m < 0) {
+                m = 0;
+                SharedPreferences sp = prefs(context);
+                for (int j = 0; j < URLS.length; j++) {
+                    if (sp.getBoolean("on_" + j, DEFAULT_ON[j])) {
+                        m |= 1 << j;
+                    }
+                }
+                enabledCache = m;
+            }
+            return (m & (1 << i)) != 0;
+        }
+    }
+
+    static void forgetEnabledCache() {
+        synchronized (ENABLED_LOCK) {
+            enabledCache = -1;
+        }
     }
 
     static long lastUpdate(Context context) {
@@ -97,6 +126,12 @@ final class FilterLists {
     static void setEnabled(Context context, int i, boolean on, Done done) {
         Context app = context.getApplicationContext();
         prefs(app).edit().putBoolean("on_" + i, on).apply();
+        synchronized (ENABLED_LOCK) {
+            int m = enabledCache;
+            if (m >= 0) {
+                enabledCache = on ? (m | (1 << i)) : (m & ~(1 << i));
+            }
+        }
         if (on && missing(app, i)) {
             update(app, done);
         } else {
@@ -164,10 +199,17 @@ final class FilterLists {
         }
     }
 
+    /** The lists directory, resolved once: every blockFile/hideFile call used to rebuild the File and stat it. */
+    private static volatile File dirCache;
+
     private static File dir(Context context) {
-        File d = new File(context.getFilesDir(), "adblock");
-        if (!d.isDirectory()) {
-            d.mkdirs();
+        File d = dirCache;
+        if (d == null) {
+            d = new File(context.getFilesDir(), "adblock");
+            if (!d.isDirectory()) {
+                d.mkdirs();
+            }
+            dirCache = d;
         }
         return d;
     }
@@ -264,7 +306,9 @@ final class FilterLists {
         long bytes = 0;
         for (int i = 0; i < URLS.length; i++) {
             if (COSMETIC[i] && on[i]) {
-                bytes += hideFile(context, i).length();
+                // The cached lines already say how much there is to read: no stat per list just to size the table.
+                String[] arr = HIDE_CACHE[i];
+                bytes += arr != null ? (long) arr.length * 24 : hideFile(context, i).length();
             }
         }
         // Size already estimated: avoids rebuilding the table several times when reading large lists.

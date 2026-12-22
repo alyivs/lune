@@ -38,6 +38,16 @@ final class TabArt extends Drawable {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF box = new RectF();
     private final Path path = new Path();
+    /** Reused HEX enter segment (was a new Path per draw); the PathMeasure still wraps the path per enter frame. */
+    private final Path segment = new Path();
+    // Cached shaders: draw() runs on every strip scroll frame and during the enter animation,
+    // and a fresh gradient (plus its color arrays) per call was pure churn. Keyed by every input.
+    private RadialGradient glowShade;
+    private float glowX, glowY, glowR, glowSolid;
+    private int glowAlpha, glowHoney;
+    private LinearGradient holoShade;
+    private float holoFoot, holoEnd;
+    private int holoHoney;
     private final long born = android.os.SystemClock.uptimeMillis();
 
     /** named: the name comes after the icon. */
@@ -81,7 +91,17 @@ final class TabArt extends Drawable {
     private void glow(Canvas k, float x, float y, float r, float solid, int alpha) {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFF000000);
-        p.setShader(new RadialGradient(x, y, r, new int[]{Ui.a(Ui.HONEY, alpha), Ui.a(Ui.HONEY, alpha), Ui.a(Ui.HONEY, 0)}, new float[]{0f, solid, 1f}, Shader.TileMode.CLAMP));
+        int honey = Ui.HONEY;
+        if (glowShade == null || glowX != x || glowY != y || glowR != r || glowSolid != solid || glowAlpha != alpha || glowHoney != honey) {
+            glowShade = new RadialGradient(x, y, r, new int[]{Ui.a(honey, alpha), Ui.a(honey, alpha), Ui.a(honey, 0)}, new float[]{0f, solid, 1f}, Shader.TileMode.CLAMP);
+            glowX = x;
+            glowY = y;
+            glowR = r;
+            glowSolid = solid;
+            glowAlpha = alpha;
+            glowHoney = honey;
+        }
+        p.setShader(glowShade);
         k.drawCircle(x, y, r, p);
         p.setShader(null);
     }
@@ -189,7 +209,15 @@ final class TabArt extends Drawable {
                 path.close();
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(0xFF000000);
-                p.setShader(new LinearGradient(0, foot, 0, foot - h + 4 * u, Ui.a(Ui.HONEY, 0xB8), Ui.a(Ui.HONEY, 0x08), Shader.TileMode.CLAMP));
+                float holoEndY = foot - h + 4 * u;
+                int honey = Ui.HONEY;
+                if (holoShade == null || holoFoot != foot || holoEnd != holoEndY || holoHoney != honey) {
+                    holoShade = new LinearGradient(0, foot, 0, holoEndY, Ui.a(honey, 0xB8), Ui.a(honey, 0x08), Shader.TileMode.CLAMP);
+                    holoFoot = foot;
+                    holoEnd = holoEndY;
+                    holoHoney = honey;
+                }
+                p.setShader(holoShade);
                 k.drawPath(path, p);
                 p.setShader(null);
                 line(4.5f, Ui.a(Ui.HONEY, 0x40));
@@ -203,11 +231,13 @@ final class TabArt extends Drawable {
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(Ui.a(Ui.HONEY, Math.round(0x34 * in)));
                 k.drawPath(path, p);
-                android.graphics.PathMeasure way = new android.graphics.PathMeasure(path, true);
-                Path part = new Path();
-                way.getSegment(0, way.getLength() * in, part, true);
-                if (in >= 1f) {
-                    part = path;
+                // Settled, the whole outline draws as-is: no PathMeasure/segment work on later redraws.
+                Path part = path;
+                if (in < 1f) {
+                    part = segment;
+                    part.rewind();
+                    android.graphics.PathMeasure way = new android.graphics.PathMeasure(path, true);
+                    way.getSegment(0, way.getLength() * in, part, true);
                 }
                 line(4f, Ui.a(Ui.HONEY, 0x38));
                 k.drawPath(part, p);

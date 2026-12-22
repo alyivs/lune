@@ -99,6 +99,14 @@ final class CbzReader {
     /** Pages already queued for decode on the UI thread's view, so fast page turns don't decode the same neighbor twice. */
     private final java.util.Set<File> pendingPrefetch = new java.util.HashSet<>();
     private final java.util.Set<File> ensureQueued = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Reused by clamp(): it ran on every pan motion event, allocating a RectF per event. */
+    private final RectF panRect = new RectF();
+    /** Reused by showPlaceholder() instead of a fresh Matrix per page turn. */
+    private final Matrix placeholderMatrix = new Matrix();
+    /** Extraction buffer: ensure() holds zipLock for the whole copy, so one shared buffer is safe (was 64 KB per page). */
+    private final byte[] zipBuf = new byte[1 << 16];
+    /** Slot last painted by highlightThumb(); -1 forces a repaint (after buildStrip recreates the views). */
+    private int stripHi = -1;
     private final ExecutorService thumbPool = Executors.newFixedThreadPool(2);
     private final ExecutorService pagePool = Executors.newFixedThreadPool(2);
     private final ExecutorService currentPool = Executors.newSingleThreadExecutor();
@@ -119,6 +127,17 @@ final class CbzReader {
     private int loadToken;
     private boolean swiped;
     private boolean closed;
+    // Declared after thumbScroll/index/stripStart/closed: reading them here is an illegal forward reference.
+    /** Coalesces the strip scroll-to-current posts queueing up on fast page turns; reads the slot when it runs. */
+    private final Runnable scrollStrip = () -> {
+        if (closed || thumbScroll == null) {
+            return;
+        }
+        int slot = index - stripStart;
+        if (slot >= 0 && slot < thumbViews.size()) {
+            thumbScroll.smoothScrollTo(Math.max(0, slot * dp(58) - dp(120)), 0);
+        }
+    };
     private final Runnable hideInfo = () -> {
         if (bottomPanel != null && bottomPanel.getVisibility() == View.VISIBLE) {
             return;
@@ -459,9 +478,8 @@ final class CbzReader {
                     return;
                 }
                 try (InputStream in = zip.getInputStream(entry); OutputStream out = new FileOutputStream(part)) {
-                    byte[] buffer = new byte[1 << 16];
-                    for (int n; (n = in.read(buffer)) > 0; ) {
-                        out.write(buffer, 0, n);
+                    for (int n; (n = in.read(zipBuf)) > 0; ) {
+                        out.write(zipBuf, 0, n);
                     }
                 }
                 part.renameTo(page);
@@ -552,10 +570,10 @@ final class CbzReader {
         float vw = image.getWidth();
         float vh = image.getHeight();
         float scale = Math.min(vw / preview.getWidth(), vh / preview.getHeight());
-        Matrix temp = new Matrix();
-        temp.postScale(scale, scale);
-        temp.postTranslate((vw - preview.getWidth() * scale) / 2f, (vh - preview.getHeight() * scale) / 2f);
-        image.setImageMatrix(temp);
+        placeholderMatrix.reset();
+        placeholderMatrix.postScale(scale, scale);
+        placeholderMatrix.postTranslate((vw - preview.getWidth() * scale) / 2f, (vh - preview.getHeight() * scale) / 2f);
+        image.setImageMatrix(placeholderMatrix);
         highlightThumb();
     }
 
@@ -652,6 +670,7 @@ final class CbzReader {
         }
         thumbStrip.removeAllViews();
         thumbViews.clear();
+        stripHi = -1;
         stripStart = Math.max(0, index - STRIP_WINDOW);
         int end = Math.min(images.size(), index + STRIP_WINDOW + 1);
         for (int i = stripStart; i < end; i++) {
@@ -676,15 +695,22 @@ final class CbzReader {
                 || stripStart + thumbViews.size() - index < 7 && stripStart + thumbViews.size() < images.size())) {
             buildStrip();
         }
+        int slot = index - stripStart;
+        // Same page re-highlighted (placeholder + applyPage on one turn): repainting all ~51 thumbs only
+        // re-allocated ColorDrawables and re-queued the same scroll. buildStrip resets stripHi to force it.
+        if (slot == stripHi) {
+            return;
+        }
+        stripHi = slot;
         int pad = dp(2);
         for (int i = 0; i < thumbViews.size(); i++) {
             ImageView t = thumbViews.get(i);
             t.setPadding(pad, pad, pad, pad);
             t.setBackgroundColor(stripStart + i == index ? Palette.accent : 0xFF1A1A22);
         }
-        int slot = index - stripStart;
         if (slot >= 0 && slot < thumbViews.size()) {
-            thumbScroll.post(() -> thumbScroll.smoothScrollTo(Math.max(0, slot * dp(58) - dp(120)), 0));
+            thumbScroll.removeCallbacks(scrollStrip);
+            thumbScroll.post(scrollStrip);
         }
     }
 
@@ -792,7 +818,8 @@ final class CbzReader {
     }
 
     private void clamp() {
-        RectF rect = new RectF(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        RectF rect = panRect;
+        rect.set(0, 0, bitmap.getWidth(), bitmap.getHeight());
         matrix.mapRect(rect);
         matrix.postTranslate(axisShift(rect.left, rect.right, image.getWidth()), axisShift(rect.top, rect.bottom, image.getHeight()));
     }

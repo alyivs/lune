@@ -27,7 +27,6 @@ import java.util.concurrent.TimeUnit;
 
 /** Scam and virus sites: daily downloaded lists and addresses that imitate others with similar-looking letters. */
 final class Threats {
-    private static final java.util.regex.Pattern HOST_RE = java.util.regex.Pattern.compile("[a-z0-9_-]+(\\.[a-z0-9_-]+)+");
     static final int LISTED = 1;
     static final int LOOKALIKE = 2;
 
@@ -176,9 +175,12 @@ final class Threats {
         }
         String lower = upper ? host.toLowerCase(Locale.ROOT) : host;
         // One lookup for the whole decision: a host allowed by the person is also kept in the cache, as false.
-        Boolean hit = BLOCK_CACHE.get(lower);
-        if (hit != null) {
-            return hit;
+        // Without uppercase the direct lookup above already asked for this very key, so there is no second one.
+        if (upper) {
+            Boolean hit = BLOCK_CACHE.get(lower);
+            if (hit != null) {
+                return hit;
+            }
         }
         boolean res = !ALLOWED.contains(lower) && listed(lower);
         if (BLOCK_CACHE.size() > 4096) {
@@ -312,6 +314,29 @@ final class Threats {
         return h;
     }
 
+    /** Same test as the old [a-z0-9_-]+(\\.[a-z0-9_-]+)+ full match, by position: no Matcher allocated per downloaded line. */
+    private static boolean validListedHost(String h) {
+        int n = h.length();
+        if (n < 3) {
+            return false;
+        }
+        boolean dot = false;
+        int label = 0;
+        for (int i = 0; i < n; i++) {
+            char c = h.charAt(i);
+            if (c == '.') {
+                if (i == label) {
+                    return false;
+                }
+                dot = true;
+                label = i + 1;
+            } else if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) {
+                return false;
+            }
+        }
+        return dot && label < n;
+    }
+
     private static long[] download(String url) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(20000);
@@ -331,8 +356,15 @@ final class Threats {
                     if (line.isEmpty() || line.charAt(0) == '#') {
                         continue;
                     }
-                    String host = line.substring(line.lastIndexOf(' ') + 1).toLowerCase(Locale.ROOT);
-                    if (!HOST_RE.matcher(host).matches() || host.equals("0.0.0.0")) {
+                    String token = line.substring(line.lastIndexOf(' ') + 1);
+                    String host = token;
+                    for (int ci = 0; ci < token.length(); ci++) {
+                        if (token.charAt(ci) >= 'A' && token.charAt(ci) <= 'Z') {
+                            host = token.toLowerCase(Locale.ROOT);
+                            break;
+                        }
+                    }
+                    if (!validListedHost(host) || host.equals("0.0.0.0")) {
                         continue;
                     }
                     if (n == out.length) {

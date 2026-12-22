@@ -121,15 +121,7 @@ final class Downloader {
         java.util.List<String> urls = Pinterest.candidates(item.src);
         String ref = urls.size() > 1 || Pinterest.isImage(item.src) ? Pinterest.REFERER : item.ref;
         changed();
-        POOL.execute(() -> {
-            try {
-                while (run(c, item.id, urls, item.name, item.hdr, item.ua, ref, item)) {
-                    // continues from where it stopped
-                }
-            } finally {
-                endOne(c);
-            }
-        });
+        submit(c, item, urls, item.name, item.hdr, item.ua, ref);
     }
 
     static synchronized void cancel(int id) {
@@ -395,6 +387,34 @@ final class Downloader {
         return PLAIN.contains(h) || h.equals("donmai.us") || h.endsWith(".donmai.us");
     }
 
+    /** Backoff waits run on this timer, not on a download-pool thread: with six threads, a few sleeping retries
+     *  (or insisting downloads waiting forever) would leave nothing to download the rest with. */
+    private static final java.util.concurrent.ScheduledExecutorService RETRY =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "b2-dl-retry");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** Runs one download; while run() says the network dropped, waits out the backoff here and runs it again
+     *  from where it stopped, instead of holding a pool thread through the wait. */
+    private static void submit(Context c, Item item, java.util.List<String> urls, String wanted,
+                               Map<String, String> headers, String ua, String ref) {
+        POOL.execute(() -> {
+            boolean again = false;
+            try {
+                again = run(c, item.id, urls, wanted, headers, ua, ref, item);
+            } finally {
+                if (again) {
+                    long wait = Math.min(30000L, 800L * Math.max(1, item.tries));
+                    RETRY.schedule(() -> submit(c, item, urls, wanted, headers, ua, ref), wait, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } else {
+                    endOne(c);
+                }
+            }
+        });
+    }
+
     static void start(Context context, String url, String name, Map<String, String> headers, String ua, String referer) {
         start(context, url, name, headers, ua, referer, "", "");
     }
@@ -444,15 +464,7 @@ final class Downloader {
             ITEMS.add(0, item);
         }
         changed();
-        POOL.execute(() -> {
-            try {
-                while (run(c, id, urls, file, headers, ua, ref, item)) {
-                    // the network dropped in the middle: tries again, continuing from where it stopped
-                }
-            } finally {
-                endOne(c);
-            }
-        });
+        submit(c, item, urls, file, headers, ua, ref);
     }
 
     private static final java.util.concurrent.ConcurrentHashMap<String, int[]> GALLERIES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -1076,18 +1088,12 @@ final class Downloader {
             return false;
         } catch (Exception e) {
             if (!item.cancel && !hopeless(e) && (item.insist || insisting || ++item.tries <= 4)) {
-                // The network failed: waits a bit and continues from where it stopped.
+                // The network failed: submit() waits out the backoff off the pool and runs this again,
+                // continuing from where it stopped; a cancel/pause during the wait is picked up at run()'s top.
                 item.note = "trying again…";
                 item.speed = 0;
                 changed();
-                try {
-                    Thread.sleep(Math.min(30000L, 800L * Math.max(1, item.tries)));
-                } catch (InterruptedException ie) {
-                    item.cancel = true;
-                }
-                if (!item.cancel) {
-                    return true;
-                }
+                return true;
             }
             if (uri != null) {
                 DownloadFolder.delete(c, uri);

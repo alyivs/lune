@@ -494,6 +494,7 @@ final class Ui {
         private final android.graphics.Path moon = new android.graphics.Path();
         private final android.graphics.Path shade = new android.graphics.Path();
         private final float density;
+        private final int slop;
         private boolean on;
         private float t;
         private android.animation.ValueAnimator anim;
@@ -518,7 +519,7 @@ final class Ui {
                     dragging = false;
                     return true;
                 case android.view.MotionEvent.ACTION_MOVE:
-                    if (!dragging && Math.abs(e.getX() - downX) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                    if (!dragging && Math.abs(e.getX() - downX) > slop) {
                         dragging = true;
                         downX = e.getX();
                         downT = t;
@@ -554,6 +555,7 @@ final class Ui {
         Toggle(Context c, boolean on) {
             super(c);
             density = c.getResources().getDisplayMetrics().density;
+            slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
             this.on = on;
             t = on ? 1f : 0f;
         }

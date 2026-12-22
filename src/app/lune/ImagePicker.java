@@ -2348,7 +2348,11 @@ final class ImagePicker {
                 // If it leaves memory, it can be loaded again.
                 loading.remove(pic.thumb);
                 if (came) {
-                    grid.repaintSoon();
+                    // Ahead-prefetches land off screen: rebinding every live cell for those is wasted work;
+                    // fill() binds the cell (cache hit) when it scrolls in.
+                    if (grid.cellOf(pic) != null) {
+                        grid.repaintSoon();
+                    }
                     return;
                 }
                 int times = failures.merge(pic.thumb, 1, Integer::sum);

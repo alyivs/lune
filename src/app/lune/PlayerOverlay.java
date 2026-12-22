@@ -347,6 +347,18 @@ enter:function(){
         eval("window.__neonPlayer?__neonPlayer.state():null", stateCb);
     }
 
+    /** Detached without release() (activity teardown): drop every queued callback instead of leaving them in the handler. */
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(poll);
+        removeCallbacks(hideControls);
+        removeCallbacks(hideHud);
+        removeCallbacks(hideBadge);
+        removeCallbacks(hideUnlock);
+        removeCallbacks(endTapSeek);
+    }
+
     /** Player off screen (app in background): no state polling until the window is visible again. */
     @Override
     protected void onWindowVisibilityChanged(int visibility) {

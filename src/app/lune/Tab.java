@@ -195,6 +195,8 @@ final class Tab {
     private Runnable pinRetryTask;
     private Runnable readSoonTask;
     private Runnable readLateTask;
+    private Runnable visitTask;
+    private Runnable[] pinFocusTasks;
     private static final int[] PIN_FOCUS_MS = {150, 600, 1300, 2400};
 
     /** Drops the pending checks of the page on this WebView (new page, sleep, close): avoids late callbacks on a dead view. */
@@ -213,6 +215,16 @@ final class Tab {
         if (readLateTask != null) {
             v.removeCallbacks(readLateTask);
             readLateTask = null;
+        }
+        if (visitTask != null) {
+            v.removeCallbacks(visitTask);
+            visitTask = null;
+        }
+        if (pinFocusTasks != null) {
+            for (Runnable task : pinFocusTasks) {
+                v.removeCallbacks(task);
+            }
+            pinFocusTasks = null;
         }
     }
     /** Since when the tab is empty (home or blank); 0 if it has a page. Used to close forgotten tabs. */
@@ -904,7 +916,14 @@ final class Tab {
             int dot = d.indexOf('.');
             d = d.substring(dot + 1);
         }
-        cm.flush();
+        // The in-memory cookies are already gone; persisting the removal writes to disk, so it goes
+        // through the same background flush as page end instead of blocking the sheet/reload on main.
+        // The incognito manager is not the instance flushCookiesAsync() writes (and never persists anyway).
+        if (!isolated) {
+            flushCookiesAsync();
+        } else {
+            cm.flush();
+        }
     }
 
     void destroy() {
@@ -1339,19 +1358,33 @@ queue.push(document.documentElement);flush();
             pageHost = host(u);
             if (!isReload && !incognito && !quiet && u.startsWith("http")) {
                 // a page that loads for real is stored when it finishes; here, the ones that only swap the address
-                v.postDelayed(() -> {
+                // Only the latest visit check stays queued: rapid SPA navigations used to stack one per address.
+                if (visitTask != null) {
+                    v.removeCallbacks(visitTask);
+                }
+                Runnable visit = () -> {
                     if (v == web && u.equals(url) && v.getProgress() == 100) {
                         Store.historyVisit(act, u, v.getTitle());
                     }
-                }, 1200);
+                };
+                visitTask = visit;
+                v.postDelayed(visit, 1200);
             }
             act.spaNav();
             pinInject();
             if (System.currentTimeMillis() < pinBlurUntil && Pinterest.isSite(pageHost) && web != null) {
                 pinQuiet();
                 // After a search made by the app's button, Pinterest sometimes focuses its box and opens the suggestions.
-                for (int ms : PIN_FOCUS_MS) {
-                    web.postDelayed(() -> {
+                // A new SPA address replaces the previous batch instead of stacking another set of delayed checks.
+                if (pinFocusTasks != null) {
+                    for (Runnable task : pinFocusTasks) {
+                        web.removeCallbacks(task);
+                    }
+                }
+                pinFocusTasks = new Runnable[PIN_FOCUS_MS.length];
+                for (int i = 0; i < PIN_FOCUS_MS.length; i++) {
+                    int ms = PIN_FOCUS_MS[i];
+                    Runnable focusTask = () -> {
                         if (web == null || v != web) {
                             return;
                         }
@@ -1365,7 +1398,9 @@ queue.push(document.documentElement);flush();
                                 web.loadUrl(pinSearchUrl);
                             }
                         });
-                    }, ms);
+                    };
+                    pinFocusTasks[i] = focusTask;
+                    web.postDelayed(focusTask, ms);
                 }
             }
             act.changed(Tab.this);

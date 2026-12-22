@@ -210,11 +210,12 @@ final class Cosmetic {
     Cosmetic finish() {
         List<String> everywhere = unhide.remove("");
         if (everywhere != null) {
-            for (String s : everywhere) {
-                simple.remove(s);
-                always.remove(s);
-                byToken.values().forEach(l -> l.remove(s));
-            }
+            // One pass over the token rules for all of them: rescanning every list per exception selector
+            // was exceptions x rules work at load time.
+            Set<String> gone = new HashSet<>(everywhere);
+            simple.removeAll(gone);
+            always.removeAll(gone);
+            byToken.values().forEach(l -> l.removeAll(gone));
         }
         StringBuilder css = new StringBuilder();
         for (String s : always) {
@@ -298,8 +299,14 @@ final class Cosmetic {
         return out;
     }
 
+    /** Walks the site keys (a handful) instead of the set: disjoint() over a rules-sized set was the expensive order. */
     private static boolean matches(Set<String> set, List<String> keys) {
-        return !Collections.disjoint(set, keys);
+        for (String k : keys) {
+            if (set.contains(k)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Set<String> exceptions(List<String> keys) {
@@ -381,7 +388,17 @@ final class Cosmetic {
         // On X the classes are generated and change all the time: watching every page change just made the app slow.
         boolean generic = !matches(noGeneric, keys) && !matches(noGeneric, topKeys) && !(host.equals("x.com") || host.endsWith(".x.com") || host.equals("twitter.com") || host.endsWith(".twitter.com"));
         Set<String> except = exceptionsFor(host);
-        boolean specific = !matches(noSpecific, keys) && !matches(noSpecific, topKeys) && !Collections.disjoint(hide.keySet(), keys);
+        boolean specific = !matches(noSpecific, keys) && !matches(noSpecific, topKeys);
+        if (specific) {
+            // Any rule for this site or a domain above it? Walking the keys avoids scanning every rule's domain.
+            specific = false;
+            for (String k : keys) {
+                if (hide.containsKey(k)) {
+                    specific = true;
+                    break;
+                }
+            }
+        }
         if (generic && !specific && except.isEmpty()) {
             return plainCss;
         }

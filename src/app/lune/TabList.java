@@ -41,6 +41,12 @@ final class TabList extends LinearLayout {
     private boolean sessionsBuilt;
     private boolean sessionsAnon;
     private View updateBtn;
+    /** Kept so the listener can be dropped on detach instead of accumulating on every buildUi(). */
+    private final Runnable updateListener = () -> {
+        if (updateBtn != null) {
+            updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
+        }
+    };
     /** Last row that received the focus scroll: avoids animating again on every title change. */
     private View focusedRow;
     private static final android.view.animation.Interpolator BACK_SPRING = new android.view.animation.OvershootInterpolator(1.6f);
@@ -73,11 +79,7 @@ final class TabList extends LinearLayout {
         pl.rightMargin = dp(18);
         head.addView(plus, pl);
         addView(head, new LayoutParams(-1, dp(34)));
-        UpdateCheck.addListener(() -> {
-            if (updateBtn != null) {
-                updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
-            }
-        });
+        UpdateCheck.addListener(updateListener);
         scroll = new ScrollView(act);
         scroll.setOverScrollMode(OVER_SCROLL_NEVER);
         scroll.setVerticalScrollBarEnabled(false);
@@ -91,6 +93,12 @@ final class TabList extends LinearLayout {
         rows.setOnClickListener(v -> act.tabPopDone());
         scroll.addView(rows);
         addView(scroll, new LayoutParams(-1, -2));
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        UpdateCheck.removeListener(updateListener);
     }
 
     private int dp(int v) {
@@ -352,6 +360,9 @@ final class TabList extends LinearLayout {
     /** Tap switches tab; dragging sideways closes: the row follows the finger and disappears if it passes halfway. */
     private void swipeToClose(View wrap, View row, View del, TextView delText, Tab tab) {
         final int slop = ViewConfiguration.get(act).getScaledTouchSlop();
+        // Density conversions once per row instead of on every touch move while dragging.
+        final int delMargin = dp(22);
+        final int delFade = dp(80);
         final float[] st = new float[2];
         final boolean[] drag = {false};
         final int[] side = {0};
@@ -390,11 +401,11 @@ final class TabList extends LinearLayout {
                             side[0] = dir;
                             FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) delText.getLayoutParams();
                             dl.gravity = Gravity.CENTER_VERTICAL | (dx > 0 ? Gravity.START : Gravity.END);
-                            dl.leftMargin = dx > 0 ? dp(22) : 0;
-                            dl.rightMargin = dx > 0 ? 0 : dp(22);
+                            dl.leftMargin = dx > 0 ? delMargin : 0;
+                            dl.rightMargin = dx > 0 ? 0 : delMargin;
                             delText.setLayoutParams(dl);
                         }
-                        delText.setAlpha(Math.min(1f, Math.abs(dx) / dp(80)));
+                        delText.setAlpha(Math.min(1f, Math.abs(dx) / delFade));
                     }
                     return true;
                 }

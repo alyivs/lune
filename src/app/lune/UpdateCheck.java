@@ -29,17 +29,33 @@ final class UpdateCheck {
             MAIN.post(r);
         }
     }
+
+    static void removeListener(Runnable r) {
+        if (r != null) {
+            listeners.remove(r);
+        }
+    }
     private static volatile long lastCheck;
+    /** One worker for every check instead of a fresh thread per call (the check runs on menu open and on resume). */
+    private static final java.util.concurrent.ExecutorService IO =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "update-check");
+                t.setDaemon(true);
+                return t;
+            });
 
     /** At most one network check per 10 minutes; safe to call on every menu open. */
     static void check(Context c) {
         long now = System.currentTimeMillis();
-        if (now - lastCheck < 600_000) {
-            return;
+        // The window test and the stamp are one step: two callers close together used to both pass and both spawn.
+        synchronized (UpdateCheck.class) {
+            if (now - lastCheck < 600_000) {
+                return;
+            }
+            lastCheck = now;
         }
-        lastCheck = now;
         final Context app = c.getApplicationContext();
-        new Thread(() -> {
+        IO.execute(() -> {
             try {
                 byte[] data = PageFetch.fetch(API, "lune-android", null, null, 65_536, false);
                 JSONObject o = new JSONObject(new String(data, java.nio.charset.StandardCharsets.UTF_8));
@@ -68,7 +84,7 @@ final class UpdateCheck {
             for (Runnable r : listeners) {
                 MAIN.post(r);
             }
-        }).start();
+        });
     }
 
     static void download(MainActivity act) {
@@ -114,13 +130,25 @@ final class UpdateCheck {
         }).start();
     }
 
+    /** The installed version never changes while the process lives: asked from the package manager once. */
+    private static volatile String localVer;
+
     private static String localVersion(Context c) {
+        String v = localVer;
+        if (v != null) {
+            return v;
+        }
         try {
             PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return pi.versionName == null ? "" : pi.versionName;
+            v = pi.versionName == null ? "" : pi.versionName;
         } catch (Exception e) {
-            return "";
+            v = "";
         }
+        // Only a real answer is kept: a transient failure must not stick for the whole process.
+        if (!v.isEmpty()) {
+            localVer = v;
+        }
+        return v;
     }
 
     private static int compare(String a, String b) {

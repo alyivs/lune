@@ -128,6 +128,9 @@ final class Store {
             ruleVer++;
             autoTrCache = null;
             keepLoginsCache = null;
+            histEntriesCache = null;
+            dlCache = null;
+            FilterLists.forgetEnabledCache();
             BOOLS.clear();
             NUMS.clear();
             STRS.clear();
@@ -334,6 +337,17 @@ final class Store {
     static synchronized void keptLogins(Context c, java.util.Set<String> v) {
         keepLoginsCache = new java.util.HashSet<>(v);
         p(c).edit().putStringSet("keep_logins", new java.util.HashSet<>(v)).apply();
+    }
+
+    /** Turns one kept login on/off right in the cache (same pattern as autoTranslateSet): no copies of the set to change one item. */
+    static synchronized void keptLoginsSet(Context c, String host, boolean on) {
+        if (keepLoginsCache == null) {
+            keepLoginsCache = new java.util.HashSet<>(p(c).getStringSet("keep_logins", new java.util.HashSet<>()));
+        }
+        boolean changed = on ? keepLoginsCache.add(host) : keepLoginsCache.remove(host);
+        if (changed) {
+            p(c).edit().putStringSet("keep_logins", new java.util.HashSet<>(keepLoginsCache)).apply();
+        }
     }
 
     /** Photo tabs (card with the tab's image). Default: thin strip (false); the old tabmode key is only migrated. */
@@ -778,12 +792,26 @@ final class Store {
         saveFavs(c, new java.util.ArrayList<>());
     }
 
-    /** Download list (one line per item, fields separated by tab). */
+    /** Download list (one line per item, fields separated by tab), kept in memory like the other settings. */
+    private static volatile String dlCache;
+
     static String dl(Context c) {
-        return p(c).getString("dl", "");
+        String v = dlCache;
+        if (v != null) {
+            return v;
+        }
+        v = p(c).getString("dl", "");
+        dlCache = v;
+        return v;
     }
 
     static void dl(Context c, String lines) {
+        // The Downloader already coalesces saves to one every ~2s; this only drops the writes where the
+        // serialized list is byte-identical to the last one, which still paid a full prefs rewrite each.
+        if (lines != null && lines.equals(dlCache)) {
+            return;
+        }
+        dlCache = lines;
         p(c).edit().putString("dl", lines).apply();
     }
 
@@ -1053,17 +1081,26 @@ final class Store {
         favRemove(c, url);
     }
 
+    /** Entries built once per history version (same pattern as bookmarksCache): the library reopened/re-rendered
+     *  re-parsed every timestamp to rebuild identical objects. Entries are read-only for callers; the list is copied. */
+    private static java.util.List<HistoryEntry> histEntriesCache;
+    private static int histEntriesVer = -1;
+
     static synchronized java.util.List<HistoryEntry> historyEntries(Context c) {
-        java.util.List<HistoryEntry> out = new java.util.ArrayList<>();
-        for (String[] h : history(c)) {
-            long t = 0;
-            try {
-                t = Long.parseLong(h.length > 2 ? h[2] : "0");
-            } catch (NumberFormatException ignored) {
+        if (histEntriesCache == null || histEntriesVer != histVer) {
+            java.util.List<HistoryEntry> out = new java.util.ArrayList<>();
+            for (String[] h : history(c)) {
+                long t = 0;
+                try {
+                    t = Long.parseLong(h.length > 2 ? h[2] : "0");
+                } catch (NumberFormatException ignored) {
+                }
+                out.add(new HistoryEntry(h[1], h[0], t));
             }
-            out.add(new HistoryEntry(h[1], h[0], t));
+            histEntriesCache = out;
+            histEntriesVer = histVer;
         }
-        return out;
+        return new java.util.ArrayList<>(histEntriesCache);
     }
 
     private static void saveHistory(Context c) {

@@ -149,12 +149,19 @@ final class DownloadFolder {
     /** Folders already checked/created in this session: in bulk (Danbooru, Pinterest) doesn't repeat the lookup and creation per file. */
     private static final java.util.concurrent.ConcurrentHashMap<String, Uri> DIRS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Synchronized so simultaneous downloads don't create the same subfolder twice. */
-    private static synchronized Uri createInTree(ContentResolver cr, Uri tree, String name, String mime, String folder) throws IOException {
+    /** Only the slow path (looking up/creating the subfolder) is synchronized, so simultaneous downloads don't
+     *  create the same subfolder twice; once the folder is known, creating the file itself runs in parallel. */
+    private static Uri createInTree(ContentResolver cr, Uri tree, String name, String mime, String folder) throws IOException {
         String sub = tree.getFragment();
         if (sub != null) {
-            // no repeat: "Danbooru/mp4/" inside "danbooru" becomes "danbooru/mp4/"
-            folder = sub + "/" + folder.replaceFirst("(?i)^" + java.util.regex.Pattern.quote(sub) + "(/|$)", "");
+            // no repeat: "Danbooru/mp4/" inside "danbooru" becomes "danbooru/mp4/" (plain string ops, no regex per file)
+            String rest = folder;
+            if (rest.equalsIgnoreCase(sub)) {
+                rest = "";
+            } else if (rest.length() > sub.length() && rest.regionMatches(true, 0, sub, 0, sub.length()) && rest.charAt(sub.length()) == '/') {
+                rest = rest.substring(sub.length() + 1);
+            }
+            folder = rest.isEmpty() ? sub : sub + "/" + rest;
         }
         String key = tree.toString() + "|" + folder;
         Uri known = DIRS.get(key);
@@ -163,24 +170,34 @@ final class DownloadFolder {
                 return made(DocumentsContract.createDocument(cr, known, mime, name));
             } catch (IOException | RuntimeException e) {
                 // Folder deleted/duplicated: forgets it and redoes the path below.
-                DIRS.remove(key);
+                DIRS.remove(key, known);
             }
         }
-        Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        for (String part : folder.split("/")) {
-            if (part.isEmpty()) {
-                continue;
+        synchronized (DownloadFolder.class) {
+            Uri raced = DIRS.get(key);
+            if (raced != null) {
+                try {
+                    return made(DocumentsContract.createDocument(cr, raced, mime, name));
+                } catch (IOException | RuntimeException e) {
+                    DIRS.remove(key, raced);
+                }
             }
-            String parent = DocumentsContract.getDocumentId(dir);
-            Uri child = DocumentsContract.buildDocumentUriUsingTree(tree, parent + (parent.endsWith(":") ? "" : "/") + part);
-            dir = isFolder(cr, child) ? child : made(DocumentsContract.createDocument(cr, dir, Document.MIME_TYPE_DIR, part));
+            Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            for (String part : folder.split("/")) {
+                if (part.isEmpty()) {
+                    continue;
+                }
+                String parent = DocumentsContract.getDocumentId(dir);
+                Uri child = DocumentsContract.buildDocumentUriUsingTree(tree, parent + (parent.endsWith(":") ? "" : "/") + part);
+                dir = isFolder(cr, child) ? child : made(DocumentsContract.createDocument(cr, dir, Document.MIME_TYPE_DIR, part));
+            }
+            Uri out = made(DocumentsContract.createDocument(cr, dir, mime, name));
+            if (DIRS.size() > 200) {
+                DIRS.clear();
+            }
+            DIRS.put(key, dir);
+            return out;
         }
-        Uri out = made(DocumentsContract.createDocument(cr, dir, mime, name));
-        if (DIRS.size() > 200) {
-            DIRS.clear();
-        }
-        DIRS.put(key, dir);
-        return out;
     }
 
     private static Uri made(Uri uri) throws IOException {

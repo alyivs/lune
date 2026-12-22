@@ -128,15 +128,28 @@ final class Palette {
     }
 
     static void springy(View view) {
-        touchScale(view, 0.93f, true);
+        view.setOnTouchListener(SPRINGY_TOUCH);
     }
 
     static void touchSoft(View view) {
-        touchScale(view, 0.975f, false);
+        view.setOnTouchListener(SOFT_TOUCH);
     }
 
-    private static void touchScale(View view, float downScale, boolean haptic) {
-        view.setOnTouchListener((v, event) -> {
+    /** One stateless listener per variant, shared by every view: springy() runs per bound row/item. */
+    private static final TouchScale SPRINGY_TOUCH = new TouchScale(0.93f, true);
+    private static final TouchScale SOFT_TOUCH = new TouchScale(0.975f, false);
+
+    private static final class TouchScale implements android.view.View.OnTouchListener {
+        private final float downScale;
+        private final boolean haptic;
+
+        TouchScale(float downScale, boolean haptic) {
+            this.downScale = downScale;
+            this.haptic = haptic;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 v.animate().cancel();
@@ -155,7 +168,7 @@ final class Palette {
                         .setDuration(100L).setInterpolator(EASE_OUT).start();
             }
             return false;
-        });
+        }
     }
 
     static void popIn(View view, long delayMs) {

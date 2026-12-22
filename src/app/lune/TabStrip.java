@@ -33,6 +33,8 @@ final class TabStrip extends FrameLayout {
     private final View plus;
     private final View closeOthers;
     private final View updateBtn;
+    /** Kept so the listener can be dropped on detach instead of accumulating on every buildUi(). */
+    private Runnable updateListener;
     private boolean sessionAnon;
     private boolean sessionSet;
     private Tab drawnActive;
@@ -44,6 +46,10 @@ final class TabStrip extends FrameLayout {
     private final java.util.List<String> lbls = new java.util.ArrayList<>();
     private final java.util.List<String> hosts = new java.util.ArrayList<>();
     private final StringBuilder sigBuf = new StringBuilder();
+    /** Curves reused per chip animation (were allocated on every rebuild/switch). */
+    private static final android.view.animation.Interpolator POP2 = new android.view.animation.OvershootInterpolator(2f);
+    private static final android.view.animation.Interpolator POP14 = new android.view.animation.OvershootInterpolator(1.4f);
+    private static final android.view.animation.Interpolator UNROLL_EASE = new android.view.animation.DecelerateInterpolator(1.8f);
     private float downX;
     private float downY;
     private boolean steal;
@@ -126,7 +132,14 @@ final class TabStrip extends FrameLayout {
         ulp.leftMargin = dp(6);
         ulp.gravity = Gravity.CENTER_VERTICAL;
         updateBtn.setLayoutParams(ulp);
-        UpdateCheck.addListener(() -> updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE));
+        updateListener = () -> updateBtn.setVisibility(UpdateCheck.available ? View.VISIBLE : View.GONE);
+        UpdateCheck.addListener(updateListener);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        UpdateCheck.removeListener(updateListener);
     }
 
     /** One switch per gesture, as soon as the finger passes the threshold. */
@@ -183,6 +196,9 @@ final class TabStrip extends FrameLayout {
         want.clear();
         want.add(session);
         want.add(updateBtn);
+        // The look is read once per rebuild instead of once per chip (Settings-backed reads per chip).
+        int rawLook = TabArt.look(act);
+        int chipLook = Math.min(TabArt.SIGHT, rawLook);
         int at = 0;
         for (Tab t : tabs) {
             String lbl = lbls.get(at);
@@ -197,16 +213,16 @@ final class TabStrip extends FrameLayout {
             if (old != null && old[0].equals(face)) {
                 chip = (View) old[1];
             } else {
-                chip = chip(t, cur, lbl, host, named);
+                chip = chip(t, cur, lbl, host, named, chipLook);
                 if (old != null) {
                     if (named && !Boolean.TRUE.equals(old[2])) {
-                        unroll(chip, dp(TabArt.wide(TabArt.look(act))));
+                        unroll(chip, dp(TabArt.wide(rawLook)));
                     } else if (cur && active != drawnActive) {
                         // the chosen one lights up with a small jump
                         chip.setScaleX(0.75f);
                         chip.setScaleY(0.75f);
                         chip.animate().scaleX(1f).scaleY(1f).setDuration(220)
-                                .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
+                                .setInterpolator(POP2).start();
                     }
                     old[0] = face;
                     old[1] = chip;
@@ -219,7 +235,7 @@ final class TabStrip extends FrameLayout {
                         chip.setScaleX(0.7f);
                         chip.setScaleY(0.7f);
                         chip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
-                                .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+                                .setInterpolator(POP14).start();
                     }
                 }
             }
@@ -379,8 +395,7 @@ final class TabStrip extends FrameLayout {
         });
     }
 
-    private View chip(Tab tab, boolean current, String lbl, String hostRaw, boolean named) {
-        int look = Math.min(TabArt.SIGHT, TabArt.look(act));
+    private View chip(Tab tab, boolean current, String lbl, String hostRaw, boolean named, int look) {
         View chip = face(act, look, current, lbl, Tab.noWww(hostRaw), tab.incognito, tab.loading, named);
         chip.setOnClickListener(v -> {
             if (tab != act.current()) {
@@ -424,14 +439,15 @@ final class TabStrip extends FrameLayout {
         ViewGroup.LayoutParams lp = chip.getLayoutParams();
         View name = ((FrameLayout) chip).getChildAt(((FrameLayout) chip).getChildCount() - 1);
         lp.width = from;
+        final int slide = dp(10);
         android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(0f, 1f);
         a.setDuration(260);
-        a.setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f));
+        a.setInterpolator(UNROLL_EASE);
         a.addUpdateListener(v -> {
             float k = (float) v.getAnimatedValue();
             lp.width = k >= 1f ? ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(from + (full - from) * k);
             name.setAlpha(k * k);
-            name.setTranslationX(-dp(10) * (1f - k));
+            name.setTranslationX(-slide * (1f - k));
             chip.requestLayout();
         });
         a.start();

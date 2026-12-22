@@ -151,7 +151,7 @@ final class AdBlock {
                         break;
                     }
                 }
-                String host = line.substring(start, end).toLowerCase(Locale.ROOT);
+                String host = lower(line.substring(start, end));
                 if (host.indexOf('.') >= 0 && !host.equals("localhost")) {
                     out.add(host);
                 }

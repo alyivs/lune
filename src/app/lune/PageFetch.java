@@ -56,7 +56,11 @@ final class PageFetch {
                 return new Conn(c, code);
             }
             String location = c.getHeaderField("Location");
-            c.disconnect();
+            // Drain a redirect's (usually empty) body, capped, so the connection returns to the pool
+            // for the next hop/request to this host instead of a fresh handshake; disconnect past the cap.
+            if (!drain(c)) {
+                c.disconnect();
+            }
             if (location == null) {
                 throw new IOException("HTTP " + code);
             }
@@ -66,6 +70,24 @@ final class PageFetch {
             }
         }
         throw new IOException("too many redirects");
+    }
+
+    /** Reads a body nobody wants (a redirect's) up to 16 KB, so its connection can be reused. False when there was more. */
+    private static boolean drain(HttpURLConnection c) {
+        try (InputStream in = c.getInputStream()) {
+            byte[] buf = BUF.get();
+            int left = 1 << 14;
+            while (left > 0) {
+                int r = in.read(buf, 0, Math.min(buf.length, left));
+                if (r < 0) {
+                    return true;
+                }
+                left -= r;
+            }
+            return false;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     static byte[] fetch(String url, String ua, String referer, CookieManager jar, int max) throws IOException {
@@ -80,7 +102,9 @@ final class PageFetch {
             if (resp.code / 100 != 2) {
                 throw new IOException("HTTP " + resp.code);
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(256, Math.min(max, 1 << 16)));
+            // Exact size upfront when the server says it: avoids the doubling copies while growing to a large cap.
+            int len = c.getContentLength();
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(256, len > 0 ? Math.min(max, len) : Math.min(max, 1 << 16)));
             byte[] buf = BUF.get();
             int r;
             while ((r = in.read(buf)) > 0) {

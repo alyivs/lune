@@ -30,14 +30,23 @@ final class Motion {
         return Store.flag(c, KEY, system(c) > 0f);
     }
 
+    /** Reflective entry point looked up once: apply() runs on every return to the app. */
+    private static volatile java.lang.reflect.Method scaleMethod;
+
     /** Applies the choice to this process. The system puts its own scale back at times, so it is called again on every return to the app. */
     static void apply(Context c) {
-        on = chosen(c);
+        // One system read serves both the stored choice's default and the scale itself (before, Settings was queried twice).
         float own = system(c);
+        on = Store.flag(c, KEY, own > 0f);
         // turned on here while the system has them off: the choice made here counts
         float scale = !on ? 0f : own > 0f ? own : 1f;
         try {
-            ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, scale);
+            java.lang.reflect.Method m = scaleMethod;
+            if (m == null) {
+                m = ValueAnimator.class.getMethod("setDurationScale", float.class);
+                scaleMethod = m;
+            }
+            m.invoke(null, scale);
         } catch (ReflectiveOperationException | RuntimeException e) {
             android.util.Log.w("lune", "animation scale not available", e);
         }

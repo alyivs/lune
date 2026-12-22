@@ -71,13 +71,7 @@ final class Logins {
     }
 
     static void set(Context c, String host, boolean on) {
-        Set<String> s = kept(c);
-        if (on) {
-            s.add(base(host));
-        } else {
-            s.remove(base(host));
-        }
-        Store.keptLogins(c, s);
+        Store.keptLoginsSet(c, base(host), on);
     }
 
     /** Deletes cookies and storage from all sites, except those with a kept login. */

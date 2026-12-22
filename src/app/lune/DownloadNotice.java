@@ -49,7 +49,10 @@ final class DownloadNotice {
         if (!saved && (web == null || !web.startsWith("http"))) {
             return;
         }
-        // one attempt at a time; if the network fails, tries again when the file is saved
+        // one attempt at a time; if the network fails, tries again when the file is saved (set capped: ids grow forever)
+        if (ASKED.size() > 512) {
+            ASKED.clear();
+        }
         if (!ASKED.add(key + (saved ? "+" : "-"))) {
             return;
         }

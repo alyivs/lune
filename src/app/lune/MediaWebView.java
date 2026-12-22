@@ -55,15 +55,28 @@ final class MediaWebView extends WebView {
         });
     }
 
+    private long lastReadAt;
+
     /** Keeps the saved text up to date while the handles change the selection. */
     private void remember() {
-        if (!reading) {
-            reading = true;
-            readSelection(text -> {
-                reading = false;
-                picked = text;
-            });
+        if (reading) {
+            return;
         }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastReadAt < 200) {
+            // The framework asks for the content rect on nearly every frame of a handle drag:
+            // re-reading the selection that often is wasteful JS, so at most once per 200 ms.
+            // The selection may have moved meanwhile, so the saved text is dropped: a tap
+            // right after a drag re-reads it fresh (searchFor fallback) instead of using a stale term.
+            picked = "";
+            return;
+        }
+        lastReadAt = now;
+        reading = true;
+        readSelection(text -> {
+            reading = false;
+            picked = text;
+        });
     }
 
     private void searchFor(String text) {

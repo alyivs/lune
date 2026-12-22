@@ -22,7 +22,7 @@ function rated(el){
   return !r||RT.indexOf(r)>=0;
 }
 function junk(u){try{var x=new URL(u,location.href);return /\\.(svg|ico)$/i.test(x.pathname)||JUNK.test(x.pathname);}catch(e){return true;}}
-function abs(u){try{return new URL(u,location.href).href;}catch(e){return '';}}
+var absCache=Object.create(null);function abs(u){var r=absCache[u];if(r!==undefined)return r;try{r=new URL(u,location.href).href;}catch(e){r='';}absCache[u]=r;return r;}
 function big(u){
   try{var x=new URL(u,location.href),m;
     if(x.hostname==='pbs.twimg.com'&&x.searchParams.has('name'))x.searchParams.set('name','orig');

@@ -122,6 +122,7 @@ public final class PlaybackService extends Service {
     };
 
     private void finish() {
+        h.removeCallbacks(watch);
         Tab t = tab;
         tab = null;
         if (t != null && t.web instanceof MediaWebView) {
@@ -191,6 +192,9 @@ public final class PlaybackService extends Service {
     @Override
     public void onDestroy() {
         h.removeCallbacks(watch);
+        // The static tab (and through it the WebView/activity) must not outlive the service when the
+        // system tears it down without going through finish()/stop().
+        tab = null;
         super.onDestroy();
     }
 }

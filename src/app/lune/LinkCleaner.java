@@ -41,20 +41,24 @@ final class LinkCleaner {
         StringBuilder kept = new StringBuilder(query.length());
         boolean removed = false;
         // Splits on '&' without compiling a regular expression on every link (same result as split("&", -1)).
+        // Works by range: only the (short) parameter name is materialized; a kept segment goes into the
+        // builder by position instead of copying the whole "name=value" (values can be long redirect targets).
         int start = 0;
         int qn = query.length();
         for (int i = 0; i <= qn; i++) {
             if (i < qn && query.charAt(i) != '&') {
                 continue;
             }
-            String part = query.substring(start, i);
-            start = i + 1;
-            int eq = part.indexOf('=');
-            if (tracks(lowerAscii(eq < 0 ? part : part.substring(0, eq)), target, xHost, videoHost)) {
-                removed = true;
-                continue;
+            int eq = start;
+            while (eq < i && query.charAt(eq) != '=') {
+                eq++;
             }
-            kept.append(kept.length() == 0 ? "" : "&").append(part);
+            if (tracks(lowerAscii(query.substring(start, eq)), target, xHost, videoHost)) {
+                removed = true;
+            } else {
+                kept.append(kept.length() == 0 ? "" : "&").append(query, start, i - start);
+            }
+            start = i + 1;
         }
         if (!removed) {
             return target;

@@ -56,6 +56,44 @@ final class Favicons {
     private Favicons() {
     }
 
+    /** Largest side kept when decoding an icon: views show at most ~40dp, so 96px already oversamples; a site favicon
+     *  can be 512px+ and decoding it whole only evicts the memory cache sooner. Disk keeps the original bytes. */
+    private static final int ICON_MAX = 96;
+
+    private static Bitmap decodeIconFile(File f) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getPath(), o);
+        int largest = Math.max(o.outWidth, o.outHeight);
+        if (largest <= 0) {
+            return null;
+        }
+        o.inJustDecodeBounds = false;
+        int sample = 1;
+        while (largest / (sample * 2) > ICON_MAX) {
+            sample *= 2;
+        }
+        o.inSampleSize = sample;
+        return BitmapFactory.decodeFile(f.getPath(), o);
+    }
+
+    private static Bitmap decodeIconBytes(byte[] raw) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+        int largest = Math.max(o.outWidth, o.outHeight);
+        if (largest <= 0) {
+            return null;
+        }
+        o.inJustDecodeBounds = false;
+        int sample = 1;
+        while (largest / (sample * 2) > ICON_MAX) {
+            sample *= 2;
+        }
+        o.inSampleSize = sample;
+        return BitmapFactory.decodeByteArray(raw, 0, raw.length, o);
+    }
+
     /** Puts the site icon into the image; when it appears, calls shown. No icon, nothing changes. */
     /** The icon, if it's already in memory (without fetching anything). */
     static Bitmap peek(String host) {
@@ -155,7 +193,7 @@ final class Favicons {
                 bm = MEM.get(host);
             }
             if (bm == null) {
-                bm = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+                bm = f.exists() ? decodeIconFile(f) : null;
                 if (bm == null) {
                     bm = fetch(host, f);
                 }
@@ -238,7 +276,7 @@ final class Favicons {
             try (InputStream in = conn.getInputStream()) {
                 raw = readAll(in);
             }
-            Bitmap bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+            Bitmap bm = decodeIconBytes(raw);
             if (bm == null) {
                 return null;
             }
@@ -329,7 +367,7 @@ final class Favicons {
             return b;
         }
         File f = new File(favDir(c), host + ".png");
-        b = f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
+        b = f.exists() ? decodeIconFile(f) : null;
         if (b != null) {
             synchronized (PENDING_LOCK) {
                 Bitmap cur = MEM.get(host);

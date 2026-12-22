@@ -28,6 +28,11 @@ final class ReaderFetch {
     private static final Pattern SRCSET = Pattern.compile("(?i)\\bsrcset\\s*=\\s*\"([^\"]*)\"|\\bsrcset\\s*=\\s*'([^']*)'");
     private static final Pattern WIDTH_ATTR = Pattern.compile("(?i)\\bwidth\\s*=\\s*\"?(\\d+)");
     private static final Pattern ANY_TAG = Pattern.compile("<[^>]+>");
+    private static final Pattern IMG_TAG = Pattern.compile("(?is)<img\\b[^>]*>");
+    private static final Pattern WS = Pattern.compile("\\s+");
+    private static final Pattern H1_TAG = Pattern.compile("(?is)<h1\\b[^>]*>(.*?)</h1>");
+    private static final Pattern TITLE_TAG = Pattern.compile("(?is)<title\\b[^>]*>(.*?)</title>");
+    private static final Pattern FIGCAPTION_TAG = Pattern.compile("(?is)<figcaption\\b[^>]*>(.*?)</figcaption>");
     private static final Pattern JUNK = Pattern.compile(
             "(?i)^(share|compartilhar|image source|image caption|media caption|fonte da imagem|legenda da|assista|toque duplo|adicione o|siga o|siga a|siga no|veja mais|veja também|veja tamb|leia também|leia mais|leia tamb|publicidade|anúncio|continua após|compartilhe|ouça|clique aqui|inscreva|receba|baixe o app|saiba mais|mais lidas|recomendado|relacionad)");
 
@@ -133,7 +138,7 @@ final class ReaderFetch {
                 case "figure": {
                     flushList(out, listBuf);
                     String cap = firstText(inner, "figcaption");
-                    Matcher im = Pattern.compile("(?is)<img\\b[^>]*>").matcher(inner);
+                    Matcher im = IMG_TAG.matcher(inner);
                     if (im.find()) {
                         addImage(im.group(0), cap, base, out, seen, imgs);
                     }
@@ -165,8 +170,9 @@ final class ReaderFetch {
     }
 
     private static boolean containsBlock(String s) {
-        String low = s.toLowerCase(Locale.ROOT);
-        return low.contains("<p") || low.contains("<h2") || low.contains("<h3") || low.contains("<h4") || low.contains("<figure");
+        return indexOfIgnoreCase(s, "<p", 0) >= 0 || indexOfIgnoreCase(s, "<h2", 0) >= 0
+                || indexOfIgnoreCase(s, "<h3", 0) >= 0 || indexOfIgnoreCase(s, "<h4", 0) >= 0
+                || indexOfIgnoreCase(s, "<figure", 0) >= 0;
     }
 
     private static void para(String tag, String inner, String base, List<String> out, Set<String> seen) {
@@ -276,14 +282,46 @@ final class ReaderFetch {
                 sb.append(abs.startsWith("http") ? "<a href=\"" + esc(abs) + "\">" : "<a>");
             } else if (tag.startsWith("/a")) {
                 sb.append("</a>");
-            } else if (tag.matches("(b|strong|i|em)(\\s.*)?")) {
-                sb.append('<').append(tag.split("\\s+")[0]).append('>');
-            } else if (tag.matches("/(b|strong|i|em)")) {
+            } else if (inlineOpen(tag) != null) {
+                sb.append('<').append(inlineOpen(tag)).append('>');
+            } else if (tag.equals("/b") || tag.equals("/strong") || tag.equals("/i") || tag.equals("/em")) {
                 sb.append('<').append(tag).append('>');
             }
             i = gt + 1;
         }
         return sb.toString();
+    }
+
+    /** First word of an opening inline tag ("b", "strong", ...), or null: String.matches/split recompiled a regex per tag. */
+    private static String inlineOpen(String tag) {
+        int i = 0;
+        while (i < tag.length() && !Character.isWhitespace(tag.charAt(i))) {
+            i++;
+        }
+        String w = tag.substring(0, i);
+        return w.equals("b") || w.equals("strong") || w.equals("i") || w.equals("em") ? w : null;
+    }
+
+    /** ASCII case-insensitive search (needle is lowercase): avoids a whole-document toLowerCase copy per tag removed. */
+    private static int indexOfIgnoreCase(String s, String needle, int from) {
+        int max = s.length() - needle.length();
+        for (int i = Math.max(0, from); i <= max; i++) {
+            if (s.charAt(i) != needle.charAt(0)) {
+                continue;
+            }
+            boolean ok = true;
+            for (int j = 1; j < needle.length(); j++) {
+                char c = s.charAt(i + j);
+                if (c != needle.charAt(j) && Character.toLowerCase(c) != needle.charAt(j)) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private static String hrefOf(String tagHtml) {
@@ -292,13 +330,12 @@ final class ReaderFetch {
     }
 
     private static String removeTag(String s, String tag) {
-        String low = s.toLowerCase(Locale.ROOT);
         String open = "<" + tag;
         String close = "</" + tag;
         StringBuilder sb = null;
         int from = 0;
         while (true) {
-            int a = low.indexOf(open, from);
+            int a = indexOfIgnoreCase(s, open, from);
             if (a < 0) {
                 break;
             }
@@ -306,7 +343,7 @@ final class ReaderFetch {
             if (gt < 0) {
                 break;
             }
-            int b = low.indexOf(close, gt);
+            int b = indexOfIgnoreCase(s, close, gt);
             int end = b < 0 ? s.length() : (s.indexOf('>', b) < 0 ? s.length() : s.indexOf('>', b) + 1);
             if (sb == null) {
                 sb = new StringBuilder(s.length());
@@ -325,8 +362,7 @@ final class ReaderFetch {
     }
 
     private static String element(String s, String tag) {
-        String low = s.toLowerCase(Locale.ROOT);
-        int a = low.indexOf("<" + tag);
+        int a = indexOfIgnoreCase(s, "<" + tag, 0);
         if (a < 0) {
             return "";
         }
@@ -334,12 +370,27 @@ final class ReaderFetch {
         if (gt < 0) {
             return "";
         }
-        int b = low.indexOf("</" + tag, gt);
+        int b = indexOfIgnoreCase(s, "</" + tag, gt);
         return b < 0 ? s.substring(gt + 1) : s.substring(gt + 1, b);
     }
 
     private static String firstText(String html, String tag) {
-        Matcher m = Pattern.compile("(?is)<" + tag + "\\b[^>]*>(.*?)</" + tag + ">").matcher(html);
+        Pattern p;
+        switch (tag) {
+            case "h1":
+                p = H1_TAG;
+                break;
+            case "title":
+                p = TITLE_TAG;
+                break;
+            case "figcaption":
+                p = FIGCAPTION_TAG;
+                break;
+            default:
+                p = Pattern.compile("(?is)<" + tag + "\\b[^>]*>(.*?)</" + tag + ">");
+                break;
+        }
+        Matcher m = p.matcher(html);
         return m.find() ? textOf(m.group(1)) : "";
     }
 
@@ -375,7 +426,7 @@ final class ReaderFetch {
             return "";
         }
         String s = ANY_TAG.matcher(html).replaceAll(" ");
-        return decodeEntities(s).replaceAll("\\s+", " ").trim();
+        return WS.matcher(decodeEntities(s)).replaceAll(" ").trim();
     }
 
     private static String bare(String t) {

@@ -47,9 +47,11 @@ final class VideoPlayer {
     private boolean dragging;
     private boolean barsOn = true;
     private boolean closed;
+    private boolean tickPosted;
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            tickPosted = false;
             if (closed) {
                 return;
             }
@@ -72,9 +74,21 @@ final class VideoPlayer {
                     }
                 }
             }
-            MAIN.postDelayed(this, 500);
+            // Paused with the dialog open: waking the main thread twice a second to re-check isPlaying() buys nothing.
+            // The loop stops here and startTick() (play button, onPrepared) restarts it when playback resumes.
+            if (video.isPlaying() || dragging) {
+                tickPosted = true;
+                MAIN.postDelayed(this, 500);
+            }
         }
     };
+
+    private void startTick() {
+        if (!closed && !tickPosted) {
+            tickPosted = true;
+            MAIN.post(tick);
+        }
+    }
     private final Runnable hide = () -> bars(false);
     private int durShown = -1;
     private int shownSec = -1;
@@ -209,6 +223,7 @@ final class VideoPlayer {
             video.start();
             paintPlay();
             autoHide();
+            startTick();
         });
         video.setOnCompletionListener(p -> {
             Store.setNum(context, key, 0);
@@ -229,6 +244,7 @@ final class VideoPlayer {
             closed = true;
             Store.setNum(context, key, Math.max(0, video.getCurrentPosition()));
             MAIN.removeCallbacks(tick);
+            tickPosted = false;
             MAIN.removeCallbacks(hide);
             MAIN.removeCallbacks(hideHud);
             video.stopPlayback();
@@ -238,7 +254,7 @@ final class VideoPlayer {
         });
         dialog.show();
         video.setVideoURI(Uri.parse(uri));
-        MAIN.post(tick);
+        startTick();
     }
 
     private void toggle() {
@@ -249,6 +265,7 @@ final class VideoPlayer {
         }
         paintPlay();
         autoHide();
+        startTick();
     }
 
     private void paintPlay() {

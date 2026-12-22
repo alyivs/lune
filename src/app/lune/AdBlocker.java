@@ -125,6 +125,12 @@ final class AdBlocker {
     }
 
     static void setLists(Set<String> block, Set<String> allow) {
+        // Same set objects as already active (FilterLists re-publishing its merged lists on a repeat load):
+        // bumping the generation and clearing the host cache would only force every host to be re-decided.
+        Lists cur = lists;
+        if (cur.block == block && cur.allow == allow) {
+            return;
+        }
         lists = new Lists(block, allow, LIST_GEN.incrementAndGet());
         HOST_CACHE.clear();
     }
