@@ -91,9 +91,9 @@ final class Night {
         return d;
     }
 
-    /** A site asking for something of the phone: its planet tied to what it wants, two answers and whether to remember them. */
+    /** A site asking for something of the phone: its planet tied to what it wants, two answers and whether an "allow" is for good. A "block" never is: the site asks again next time. */
     interface Answer {
-        void give(boolean allow, boolean remember);
+        void give(boolean allow, boolean always);
     }
 
     static Dialog permit(Context c, android.graphics.Bitmap icon, String host, String title, String msg, View[] wants, boolean canRemember, Answer answer) {
@@ -136,7 +136,7 @@ final class Night {
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER);
             row.setMinimumHeight(Ui.dp(c, 48));
-            TextView name = Ui.label(c, "Remember for this site", 14, Ui.TEXT);
+            TextView name = Ui.label(c, "Always allow this site", 14, Ui.TEXT);
             row.addView(name);
             Ui.Toggle sw = new Ui.Toggle(c, false);
             sw.setClickable(false);
@@ -146,7 +146,7 @@ final class Night {
             row.setOnClickListener(v -> {
                 keep[0] = !keep[0];
                 sw.set(keep[0], Motion.moving());
-                row.setContentDescription("Remember for this site, " + (keep[0] ? "on" : "off"));
+                row.setContentDescription("Always allow this site, " + (keep[0] ? "on" : "off"));
             });
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, -2);
             rp.topMargin = Ui.dp(c, 12);
@@ -164,7 +164,7 @@ final class Night {
         lp.topMargin = Ui.dp(c, canRemember ? 10 : 22);
         body.addView(line, lp);
         long[] shown = present(d, body, false);
-        no.setOnClickListener(v -> finish(d, shown, () -> answer.give(false, keep[0])));
+        no.setOnClickListener(v -> finish(d, shown, () -> answer.give(false, false)));
         yes.setOnClickListener(v -> finish(d, shown, () -> answer.give(true, keep[0])));
         return d;
     }

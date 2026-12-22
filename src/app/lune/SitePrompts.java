@@ -152,7 +152,7 @@ final class SitePrompts {
 
     /** When each "not this time" was given. The WebView repeats a refused location request right away: without this, the question never went away. */
     private static final java.util.HashMap<String, Long> REFUSED = new java.util.HashMap<>();
-    private static final long REPEAT_MS = 3000L;
+    private static final long REPEAT_MS = 1000L;
 
     private static void refuse(String origin, List<String> kinds) {
         for (String kind : kinds) {
@@ -204,9 +204,9 @@ final class SitePrompts {
         String host = Tab.host(origin);
         // the usual https is left out; anything else shows
         String who = origin.startsWith("https://") ? origin.substring(8) : origin;
-        Dialog ask = Night.permit(activity, Favicons.peek(host), Tab.noWww(host), "Allow " + what + "?", who + " wants to use it", wants, !incognito, (allow, keep) -> {
-            if (keep) {
-                remember(origin, pending, allow);
+        Dialog ask = Night.permit(activity, Favicons.peek(host), Tab.noWww(host), "Allow " + what + "?", who + " wants to use it", wants, !incognito, (allow, always) -> {
+            if (allow && always) {
+                remember(origin, pending, true);
             }
             if (allow) {
                 allowed.addAll(pending);
