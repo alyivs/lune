@@ -200,7 +200,7 @@ final class TabStrip extends FrameLayout {
                 chip = chip(t, cur, lbl, host, named);
                 if (old != null) {
                     if (named && !Boolean.TRUE.equals(old[2])) {
-                        unroll(chip, dp(TabArt.wide(TabArt.look(act), cur)));
+                        unroll(chip, dp(TabArt.wide(TabArt.look(act))));
                     } else if (cur && active != drawnActive) {
                         // the chosen one lights up with a small jump
                         chip.setScaleX(0.75f);
@@ -443,34 +443,31 @@ final class TabStrip extends FrameLayout {
         FrameLayout chip = new FrameLayout(c);
         chip.setContentDescription(lbl);
         chip.setSelected(current);
-        android.graphics.Bitmap known = incognito || host.isEmpty() ? null : Favicons.peek(host);
-        chip.setBackground(new TabArt(c, look, current, incognito ? Ui.PINK : host.isEmpty() ? Ui.DIM : known != null ? Palette.dominant(known, Ui.DIM) : Palette.tileColor(host), named));
+        chip.setBackground(new TabArt(c, look, current, named));
         int size = Math.round(TabArt.icon(look, current) * u);
         // with a name, the icon keeps its place at the start
-        int zone = Math.round(TabArt.wide(look, current) * u);
-        if (size > 0) {
-            View mark;
-            if (incognito || host.isEmpty()) {
-                mark = new Icons(c, incognito ? Icons.MASK : Icons.HOME, Ui.TEXT);
-            } else {
-                ImageView fav = new ImageView(c);
-                fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                Favicons.into(c, host, fav, () -> {
-                    // a black drawing with no background would vanish on a dark bar
-                    android.graphics.Bitmap b = Favicons.peek(host);
-                    if (!Ui.light() && b != null && Planet.darkGlyph(b)) {
-                        fav.setColorFilter(Ui.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
-                    }
-                });
-                Ui.clip(fav, Math.round(4 * u));
-                mark = fav;
-            }
-            // the others step back; the current one is the only one in full light
-            mark.setAlpha(current ? 1f : 0.55f);
-            chip.addView(mark, spot(size, zone, named));
+        int zone = Math.round(TabArt.wide(look) * u);
+        View mark;
+        if (incognito || host.isEmpty()) {
+            mark = new Icons(c, incognito ? Icons.MASK : Icons.HOME, Ui.TEXT);
+        } else {
+            ImageView fav = new ImageView(c);
+            fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Favicons.into(c, host, fav, () -> {
+                // a black drawing with no background would vanish on a dark bar
+                android.graphics.Bitmap b = Favicons.peek(host);
+                if (!Ui.light() && b != null && Planet.darkGlyph(b)) {
+                    fav.setColorFilter(Ui.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+                }
+            });
+            Ui.clip(fav, Math.round(4 * u));
+            mark = fav;
         }
+        // the others step back; the current one is the only one in full light
+        mark.setAlpha(current ? 1f : 0.55f);
+        chip.addView(mark, spot(size, zone, named));
         if (loading) {
-            int ring = Math.round((size == 0 ? 12 : 22) * u);
+            int ring = Math.round(22 * u);
             chip.addView(new Ring(c, incognito ? Ui.PINK : Ui.HONEY), spot(ring, zone, named));
         }
         if (named) {
@@ -484,7 +481,7 @@ final class TabStrip extends FrameLayout {
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setMaxWidth(Math.round((current ? 130 : 88) * u));
             FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL);
-            np.leftMargin = zone + Math.round((look == TabArt.GLASS ? 0 : 2) * u);
+            np.leftMargin = zone + Math.round(2 * u);
             np.rightMargin = Math.round(10 * u);
             chip.addView(name, np);
         }

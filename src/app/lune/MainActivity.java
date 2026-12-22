@@ -4187,11 +4187,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 sites.add(new String[]{"https://" + a[0] + "/", a[1]});
             }
         }
-        int[] order = new int[TabArt.NAMES.length];
-        for (int i = 0; i < order.length; i++) {
-            order[i] = i;
-        }
-        LinearLayout[] rows = new LinearLayout[order.length];
+        LinearLayout[] rows = new LinearLayout[TabArt.NAMES.length];
         java.util.function.IntConsumer fill = i -> {
             LinearLayout row = rows[i];
             row.removeAllViews();
@@ -4217,60 +4213,18 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 row.addView(card, cp);
             }
         };
-        // names on no tab, on the open one or on all: a light slides to the chosen word
-        String[] modes = {"Off", "Open", "All"};
-        int cell = Ui.dp(this, 50), high = Ui.dp(this, 30), in = Ui.dp(this, 3);
-        FrameLayout naming = new FrameLayout(this);
-        naming.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), high / 2 + in));
-        naming.setPadding(in, in, in, in);
-        View light = new View(this);
-        light.setBackground(Ui.round(Ui.HONEY, high / 2));
-        light.setTranslationX(cell * TabStrip.names(this));
-        naming.addView(light, new FrameLayout.LayoutParams(cell, high));
-        TextView[] words = new TextView[modes.length];
-        Runnable ink = () -> {
-            for (int i = 0; i < words.length; i++) {
-                boolean on = i == TabStrip.names(this);
-                words[i].setTextColor(on ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.DIM);
-                words[i].setSelected(on);
+        NamePick naming = new NamePick(this, TabStrip.names(this), mode -> {
+            TabStrip.names(this, mode);
+            for (int k = 0; k < rows.length; k++) {
+                if (k != TabArt.PHOTO) {
+                    fill.accept(k);
+                }
             }
-        };
-        for (int i = 0; i < modes.length; i++) {
-            final int mode = i;
-            words[i] = Ui.label(this, modes[i], 13, Ui.DIM);
-            words[i].setTypeface(Ui.medium());
-            words[i].setGravity(Gravity.CENTER);
-            words[i].setContentDescription(new String[]{"No names", "Name on the open tab", "Names on all tabs"}[i]);
-            FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(cell, high);
-            wp.leftMargin = cell * i;
-            naming.addView(words[i], wp);
-            words[i].setOnClickListener(v -> {
-                if (mode == TabStrip.names(this)) {
-                    return;
-                }
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                TabStrip.names(this, mode);
-                light.animate().translationX(cell * mode).setDuration(200).setInterpolator(DECEL2).start();
-                ink.run();
-                for (int k = 0; k < rows.length; k++) {
-                    if (k != TabArt.PHOTO) {
-                        fill.accept(k);
-                    }
-                }
-                if (strip != null) {
-                    strip.refresh();
-                }
-            });
-        }
-        ink.run();
-        LinearLayout label = new LinearLayout(this);
-        label.setGravity(Gravity.CENTER_VERTICAL);
-        TextView of = Ui.label(this, "Names", 13, Ui.DIM);
-        of.setPadding(0, 0, Ui.dp(this, 10), 0);
-        label.addView(of);
-        label.addView(naming);
-        label.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
-        samplePicker("tab style", label, TabArt.NAMES, order, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
+            if (strip != null) {
+                strip.refresh();
+            }
+        });
+        samplePicker("tab style", naming, TabArt.NAMES, TabArt.ORDER, () -> TabArt.look(this), i -> i == TabArt.PHOTO ? 30 : 28, i -> {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
@@ -4282,7 +4236,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Store.tabPhoto(this, photo);
             Store.setFlag(this, "tabmode_thin1", true);
             if (!photo) {
-                Store.setNum(this, "tablook2", i);
+                Store.setNum(this, "tablook3", i);
             }
             if (was != photo) {
                 reskin(false);
@@ -4310,6 +4264,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 ((View) cards[i].getParent()).setSelected(on);
             }
         };
+        if (extra != null) {
+            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, Ui.dp(this, 60));
+            ep.setMargins(Ui.dp(this, 5), 0, Ui.dp(this, 5), Ui.dp(this, 12));
+            all.addView(extra, ep);
+        }
         LinearLayout line = null;
         for (int i = 0; i < names.length; i++) {
             final int idx = order[i];
@@ -4355,7 +4314,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         paint.run();
-        liveSheet(title, extra, all, false, null);
+        liveSheet(title, null, all, false, null);
     }
 
     /** The little dot on the bar's downloads button. */
