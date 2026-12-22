@@ -3620,7 +3620,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (from != null) {
             from.dismiss();
         }
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        // Choosing what hides on scroll needs the page: there, a touch outside scrolls it instead of closing.
+        boolean tryPage = title.startsWith("when scrolling");
+        // a tap outside leaves everything; going back or pulling down returns to the settings
+        boolean[] away = {false};
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar) {
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent e) {
+                View all = getWindow().getDecorView();
+                if (!tryPage && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                        && (e.getX() < 0 || e.getY() < 0 || e.getX() > all.getWidth() || e.getY() > all.getHeight())) {
+                    away[0] = true;
+                    dismiss();
+                    return true;
+                }
+                return super.onTouchEvent(e);
+            }
+        };
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable bg = Ui.round(MoonSky.ground(), Ui.dp(this, 28));
@@ -3721,8 +3737,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }
         paint.run();
 
-        // Choosing what hides on scroll needs the page: there, a touch outside scrolls it instead of closing.
-        boolean tryPage = title.startsWith("when scrolling");
         FrameLayout over = new FrameLayout(this) {
             private float fromY;
             private float fromX;
@@ -3744,11 +3758,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             @Override
             public boolean onTouchEvent(android.view.MotionEvent e) {
                 switch (e.getActionMasked()) {
-                    case android.view.MotionEvent.ACTION_OUTSIDE:
-                        if (!tryPage) {
-                            d.dismiss();
-                        }
-                        return true;
                     case android.view.MotionEvent.ACTION_DOWN:
                         return true;
                     case android.view.MotionEvent.ACTION_MOVE:
@@ -3771,7 +3780,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(over);
         d.setCanceledOnTouchOutside(false);
         d.setOnDismissListener(x -> {
-            if (from != null && settingsDialog == null && !isFinishing()) {
+            if (flat) {
+                DownloadNotice.stopPreview();
+            }
+            if (!away[0] && from != null && settingsDialog == null && !isFinishing()) {
                 settingsRestoreY = scroll;
                 showSettings(cat);
             }
@@ -3779,8 +3791,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         Motion.window(win);
-        // only as big as the panel and without dimming: the browser stays lit and usable, bottom buttons included
-        win.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
+        // only as big as the panel and without dimming: the browser stays lit
+        if (tryPage) {
+            win.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        }
         win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         win.setGravity(Gravity.BOTTOM);
         win.setLayout(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24), -2);
