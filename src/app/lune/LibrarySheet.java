@@ -63,6 +63,7 @@ final class LibrarySheet {
     private static final int HISTORY = 1;
     private static final int DOWNLOADS = 2;
     private static final String[] TABS = {"Favorites", "History", "Downloads"};
+    private static final int[] ICONS = {BrowserIcon.STAR, BrowserIcon.HISTORY, BrowserIcon.DOWNLOAD};
     private static final Locale LOCALE = new Locale("pt", "BR");
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     /** A single thread: removing, undoing and rereading history happen in tap order. */
@@ -70,7 +71,7 @@ final class LibrarySheet {
     private static final ExecutorService IMAGES = Executors.newFixedThreadPool(2);
     /** Separate, because these come from the network. */
     static final ExecutorService THUMBS = Executors.newFixedThreadPool(4);
-    private static final LruCache<String, Bitmap> THUMB_CACHE = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
+    private static final LruCache<String, Bitmap> THUMB_CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
         @Override
         protected int sizeOf(String key, Bitmap value) {
             return Math.max(1024, value.getByteCount());
@@ -91,10 +92,11 @@ final class LibrarySheet {
     private static final int GALLERY = 4;
     /** Favorites: icons side by side. */
     private static final int CARD = 5;
-    private static final int COLS = 4;
+    private static final int COLS = Constellation.COLS;
     /** History: a stop on the day's timeline. */
     private static final int STOP = 6;
     private static final int TILES = 4;
+    private static final int MOSAIC = 3;
 
     /** Where each tab stopped: the row at the top or, in history, its time, because opening a site takes the row to the top. */
     private static final boolean[] PLACE_SCROLLED = new boolean[3];
@@ -115,6 +117,13 @@ final class LibrarySheet {
         Dl.Item item;
         List<Dl.Item> items;
         List<Store.Bookmark> marks;
+        /** Favorites: which line it is and how many the next one has. Downloads: the arrangement of the mosaic. */
+        int line;
+        int below;
+        /** Titles of days: the day, for its moon. */
+        long day = Long.MIN_VALUE;
+        /** History: right after another page of the same site. */
+        boolean follows;
         Row(int type, long id, String title) {
             this.type = type;
             this.id = id;
@@ -130,6 +139,11 @@ final class LibrarySheet {
         TextView side;
         TextView letter;
         ImageView image;
+        Planet planet;
+        DayMoon moon;
+        View dot;
+        /** Mosaic arrangement currently laid out here. */
+        int mosaic = -1;
         BrowserIcon trailing;
         /** Try until it downloads: on and off. */
         BrowserIcon insist;
@@ -222,6 +236,9 @@ final class LibrarySheet {
     private final TextView heading;
     private final BrowserIcon action;
     private final BrowserIcon finder;
+    /** Only in downloads: small grid or mosaic. */
+    private final Frames frames;
+    private boolean grid;
     private final LinearLayout searchBar;
     private final EditText search;
     private final BrowserIcon clear;
@@ -250,6 +267,8 @@ final class LibrarySheet {
     private int tab;
     private volatile boolean closed;
     private long backdropTime;
+    private final long opened = SystemClock.uptimeMillis();
+    private int arriving;
 
     static void show(Context context, int tab, BrowserSheets.Actions actions) {
         Palette.sync();
@@ -261,14 +280,15 @@ final class LibrarySheet {
         this.actions = actions;
         this.tab = tab;
         density = context.getResources().getDisplayMetrics().density;
-        thumbPx = dp(80);
-        pictureSize = new Size(dp(88), dp(88));
+        thumbPx = dp(200);
+        pictureSize = new Size(dp(220), dp(220));
         summaryColor = new android.text.style.ForegroundColorSpan(Palette.alpha(Palette.text, 0x99));
         dialog = new SheetDialog(context);
         root = BrowserSheets.sheetContainer(context, 14);
         root.setPadding(0, 0, 0, 0);
         root.setClipToOutline(true);
-        root.setBackground(Palette.roundRect(MoonSky.ground(), 0, 0, dp(30)));
+        root.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                Palette.roundRect(MoonSky.ground(), 0, 0, dp(30)), new Stars(density)}));
         sky = new MoonSky(context, false);
         heading = text("", 30, Palette.text, false);
         heading.setTypeface(Ui.serif());
@@ -285,6 +305,12 @@ final class LibrarySheet {
         head.setGravity(Gravity.CENTER_VERTICAL);
         tabs = new Tabs(context);
         head.addView(tabs, new LinearLayout.LayoutParams(0, dp(38), 1f));
+        grid = Store.flag(context, "library_grid", false);
+        frames = new Frames(context);
+        frames.setOnClickListener(v -> toggleGrid());
+        Palette.springy(frames);
+        frames.setVisibility(View.GONE);
+        head.addView(frames, new LinearLayout.LayoutParams(dp(32), dp(32)));
         finder = new BrowserIcon(context, BrowserIcon.SEARCH, Palette.text);
         finder.setThin();
         finder.setContentDescription("Search");
@@ -478,6 +504,10 @@ final class LibrarySheet {
     }
 
     private void enterTab() {
+        if (renaming && tab != BOOKMARKS) {
+            renaming = false;
+            pages[BOOKMARKS].render(false);
+        }
         flushStale();
         search.setHint(tab == BOOKMARKS ? "Search favorites" : tab == HISTORY ? "Search history" : "Search downloads");
         if (tab == BOOKMARKS) {
@@ -492,6 +522,8 @@ final class LibrarySheet {
             setAction(BrowserIcon.TRASH, "Clear list", () -> ((MainActivity) context).clearWheel(
                     () -> Dl.clearFinished(context), () -> Dl.clear(context)));
         }
+        frames.setVisibility(tab == DOWNLOADS ? View.VISIBLE : View.GONE);
+        frames.name();
         tabs.select(tab);
         nameTab();
     }
@@ -500,6 +532,9 @@ final class LibrarySheet {
         Page p = pages[tab];
         String one = tab == BOOKMARKS ? "favorite" : tab == HISTORY ? "page" : "file";
         String now = !p.ready || p.count == 0 ? TABS[tab] : grouped(p.count) + " " + (queryText.isEmpty() ? p.count == 1 ? one : one + "s" : "found");
+        if (renaming && tab == BOOKMARKS) {
+            now = "Rename which?";
+        }
         if (now.contentEquals(heading.getText())) {
             return;
         }
@@ -577,7 +612,7 @@ final class LibrarySheet {
             list.setSelector(new ColorDrawable(0));
             list.setVerticalScrollBarEnabled(false);
             list.setClipToPadding(false);
-            list.setPadding(0, 0, 0, dp(14));
+            list.setPadding(0, dp(index == BOOKMARKS ? 8 : 0), 0, dp(14));
             list.setAdapter(adapter);
             box.addView(list, fill());
 
@@ -778,6 +813,14 @@ final class LibrarySheet {
         return new Row(HEADER, idOf("#", title), title);
     }
 
+    private static Row header(String title, long time) {
+        Row r = header(title);
+        if (time > 0) {
+            r.day = java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay();
+        }
+        return r;
+    }
+
     /** Short address for the second line: without "www." and, in history, with the page path. */
     private static String prettyUrl(String url, String host, boolean withPath) {
         String name = host == null ? "" : host.startsWith("www.") ? host.substring(4) : host;
@@ -812,9 +855,10 @@ final class LibrarySheet {
             }
         }
         for (Map.Entry<String, List<Store.Bookmark>> e : folders.entrySet()) {
-            Row head = header(e.getKey());
-            head.sub = "renomear";
-            out.add(head);
+            // a single folder needs no title: the sky already says how many there are
+            if (folders.size() > 1) {
+                out.add(header(e.getKey()));
+            }
             List<Store.Bookmark> marks = e.getValue();
             for (int i = 0; i < marks.size(); i += COLS) {
                 Row r = new Row(CARD, idOf("bc", marks.get(i).url), "");
@@ -823,6 +867,8 @@ final class LibrarySheet {
                 for (int j = i + 1; j < Math.min(marks.size(), i + COLS); j++) {
                     r.marks.add(marks.get(j));
                 }
+                r.line = i / COLS;
+                r.below = Math.max(0, Math.min(COLS, marks.size() - i - COLS));
                 out.add(r);
             }
         }
@@ -866,11 +912,14 @@ final class LibrarySheet {
             String day = days.name(h.time);
             if (!day.equals(last)) {
                 last = day;
-                head = header(day);
+                head = header(day, h.time);
                 out.add(head);
                 count = 0;
             }
-            out.add(stopRow(h));
+            Row stop = stopRow(h);
+            Row before = out.get(out.size() - 1);
+            stop.follows = before.type == STOP && stop.host != null && stop.host.equals(before.host);
+            out.add(stop);
             head.side = String.valueOf(++count);
         }
     }
@@ -906,11 +955,13 @@ final class LibrarySheet {
                 fileRow(it, out);
             }
             for (String day : media.keySet()) {
-                out.add(header(day));
                 List<Dl.Item> all = media.get(day);
-                for (int i = 0; i < all.size(); i += TILES) {
+                out.add(header(day, all.isEmpty() ? others.get(day).get(0).time : all.get(0).time));
+                int per = grid ? TILES : MOSAIC;
+                for (int i = 0; i < all.size(); i += per) {
                     Row r = new Row(GALLERY, idOf("g" + i, day), "");
-                    r.items = all.subList(i, Math.min(all.size(), i + TILES));
+                    r.line = i / per;
+                    r.items = all.subList(i, Math.min(all.size(), i + per));
                     out.add(r);
                 }
                 for (Dl.Item it : others.get(day)) {
@@ -925,7 +976,7 @@ final class LibrarySheet {
             if (!group.equals(last)) {
                 last = group;
                 if (!group.isEmpty()) {
-                    out.add(header(group));
+                    out.add(header(group, it.time));
                 }
             }
             fileRow(it, out);
@@ -1004,12 +1055,14 @@ final class LibrarySheet {
                 return view;
             }
             if (r.type == GALLERY) {
+                arrange(h, r.line, r.items.size());
                 for (int i = 0; i < TILES; i++) {
                     bindTile(h.tiles[i], i < r.items.size() ? r.items.get(i) : null);
                 }
                 return view;
             }
             if (r.type == CARD) {
+                ((Constellation) view).place(r.line, r.marks.size(), r.below);
                 for (int i = 0; i < COLS; i++) {
                     bindCard(h.tiles[i], i < r.marks.size() ? r.marks.get(i) : null);
                 }
@@ -1024,22 +1077,18 @@ final class LibrarySheet {
                 h.title.setText(r.title);
             }
             if (r.type == HEADER) {
+                h.moon.setVisibility(r.day == Long.MIN_VALUE ? View.GONE : View.VISIBLE);
+                if (r.day != Long.MIN_VALUE) {
+                    h.moon.set(r.day);
+                }
                 if (r.side != null ? !r.side.equals(h.sideText) : h.sideText != null) {
                     h.sideText = r.side;
                     h.side.setText(r.side);
                 }
-                boolean dot = "renomear".equals(r.sub);
-                h.sub.setVisibility(dot ? View.VISIBLE : View.GONE);
-                h.side.setVisibility(dot ? View.GONE : View.VISIBLE);
-                String glyph = renaming ? "Cancel" : "Rename";
-                if (!glyph.equals(h.subText)) {
-                    h.subText = glyph;
-                    h.sub.setText(glyph);
-                }
                 int topPad = dp(position == 0 ? 8 : 22);
                 if (h.headerTop != topPad) {
                     h.headerTop = topPad;
-                    view.setPadding(dp(22), topPad, dp(22), dp(6));
+                    view.setPadding(dp(22), topPad, dp(22), dp(10));
                 }
                 return view;
             }
@@ -1066,16 +1115,14 @@ final class LibrarySheet {
         LinearLayout box = new LinearLayout(context);
         box.setGravity(Gravity.CENTER_VERTICAL);
         Holder h = new Holder();
-        h.title = text("", 19, Palette.text, false);
+        h.moon = new DayMoon(context);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(dp(30), dp(30));
+        ml.rightMargin = dp(12);
+        box.addView(h.moon, ml);
+        h.title = text("", 22, Palette.text, false);
         h.title.setTypeface(Ui.serif());
         box.addView(h.title);
-        // at the end of the favorites title: rename one of them
-        h.sub = text("", 14, 0xFF000000 | Ui.HONEY, false);
-        h.sub.setGravity(Gravity.CENTER);
-        h.sub.setContentDescription("rename a favorite");
-        h.sub.setOnClickListener(v -> toggleRename());
         box.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
-        box.addView(h.sub, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
         h.side = text("", 13, Palette.alpha(Palette.text, 0x66), false);
         h.side.setFontFeatureSettings("tnum");
         h.side.setGravity(Gravity.CENTER);
@@ -1084,12 +1131,10 @@ final class LibrarySheet {
         return box;
     }
 
-    /** Favorites: four per row, only the site icon and the name; holding removes it (with undo). */
+    /** Favorites: three planets per line of the constellation, with the name under each; holding removes it (with undo). */
     private View newCards() {
         Holder h = new Holder();
-        LinearLayout row = new LinearLayout(context);
-        row.setBaselineAligned(false);
-        row.setPadding(dp(12), 0, dp(12), 0);
+        Constellation row = new Constellation(context);
         h.tiles = new Holder[COLS];
         for (int i = 0; i < COLS; i++) {
             Holder t = new Holder();
@@ -1097,24 +1142,17 @@ final class LibrarySheet {
             LinearLayout cell = new LinearLayout(context);
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            cell.setPadding(dp(4), dp(10), dp(4), dp(10));
-            // no card around it: the icon, on its light tile, is the button
-            FrameLayout tile = new FrameLayout(context);
-            t.tile = Palette.roundRect(0, 0, 0, dp(20));
-            tile.setBackground(t.tile);
-            t.letter = text("", 22, Palette.dim, true);
-            t.letter.setGravity(Gravity.CENTER);
-            tile.addView(t.letter, fill());
-            t.image = new ImageView(context);
-            tile.addView(t.image, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER));
-            tile.setElevation(dp(3));
-            cell.addView(tile, new LinearLayout.LayoutParams(dp(60), dp(60)));
+            cell.setPadding(dp(4), 0, dp(4), 0);
+            t.planet = new Planet(context, 31);
+            cell.addView(t.planet, new LinearLayout.LayoutParams(dp(92), dp(Constellation.CENTER * 2)));
 
-            t.title = text("", 13, Palette.text, false);
+            t.title = text("", 14, Palette.text, false);
             t.title.setSingleLine(true);
             t.title.setGravity(Gravity.CENTER);
             t.title.setEllipsize(TextUtils.TruncateAt.END);
-            t.title.setPadding(0, dp(9), 0, 0);
+            // the glow is part of the planet's view: the name comes up close to it
+            t.title.setPadding(0, 0, 0, dp(4));
+            t.title.setTranslationY(-dp(6));
             cell.addView(t.title, wide());
             t.sub = text("", 10, Palette.alpha(Palette.dim, 0xC4), false);
             t.sub.setVisibility(View.GONE);
@@ -1140,9 +1178,15 @@ final class LibrarySheet {
             });
             Palette.springy(cell);
             t.card0 = cell;
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            cp.setMargins(dp(2), 0, dp(2), 0);
-            row.addView(cell, cp);
+            row.addView(cell);
+            if (Motion.moving() && SystemClock.uptimeMillis() - opened < 900L) {
+                // on opening, one after the other
+                cell.setAlpha(0f);
+                cell.setScaleX(0.4f);
+                cell.setScaleY(0.4f);
+                cell.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60L + arriving++ * 45L).setDuration(380L)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).withEndAction(() -> cell.animate().setStartDelay(0L)).start();
+            }
         }
         row.setTag(h);
         return row;
@@ -1201,30 +1245,28 @@ final class LibrarySheet {
         Holder h = new Holder();
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(62));
-        row.setPadding(dp(22), dp(6), dp(12), dp(6));
+        row.setPadding(dp(22), 0, dp(12), 0);
         // the line goes from row to row, behind the icons
         android.graphics.drawable.LayerDrawable line = new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{new ColorDrawable(Palette.alpha(Palette.accent, 0x50))});
         line.setLayerWidth(0, Math.max(1, dp(1)));
         line.setLayerGravity(0, Gravity.START | Gravity.FILL_VERTICAL);
-        line.setLayerInsetStart(0, dp(22 + 46 + 18));
+        line.setLayerInsetStart(0, dp(22 + 44 + 26));
         row.setBackground(line);
         row.setForeground(new RippleDrawable(ColorStateList.valueOf(Palette.alpha(Palette.text, 0x14)), null, new ColorDrawable(0xFFFFFFFF)));
 
         h.side = text("", 13, Palette.dim, false);
         h.side.setFontFeatureSettings("tnum");
-        row.addView(h.side, new LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(h.side, new LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        FrameLayout tile = new FrameLayout(context);
-        h.tile = Palette.roundRect(0, 0, 0, dp(18));
-        tile.setBackground(h.tile);
-        h.letter = text("", 16, Palette.dim, true);
-        h.letter.setGravity(Gravity.CENTER);
-        tile.addView(h.letter, fill());
-        h.image = new ImageView(context);
-        tile.addView(h.image, new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
-        row.addView(tile, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        // the planet the first time; the next pages of the same site are only a dot on the line
+        FrameLayout stop = new FrameLayout(context);
+        h.planet = new Planet(context, 18);
+        stop.addView(h.planet, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.CENTER));
+        h.dot = new View(context);
+        h.dot.setBackground(Palette.roundRect(Palette.accent, 0, 0, dp(4)));
+        stop.addView(h.dot, new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.CENTER));
+        row.addView(stop, new LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout texts = new LinearLayout(context);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -1238,7 +1280,7 @@ final class LibrarySheet {
         h.sub.setPadding(0, dp(1), 0, 0);
         texts.addView(h.sub, wide());
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tp.setMargins(dp(14), 0, dp(6), 0);
+        tp.setMargins(dp(10), 0, dp(6), 0);
         row.addView(texts, tp);
 
         h.trailing = new BrowserIcon(context, BrowserIcon.CLOSE, Palette.alpha(Palette.dim, 0x90));
@@ -1285,16 +1327,22 @@ final class LibrarySheet {
             h.sideText = side;
             h.side.setText(side);
         }
+        h.planet.setVisibility(r.follows ? View.GONE : View.VISIBLE);
+        h.dot.setVisibility(r.follows ? View.VISIBLE : View.GONE);
+        h.sub.setVisibility(r.follows ? View.GONE : View.VISIBLE);
+        h.title.setTextColor(r.follows ? Palette.alpha(Palette.text, 0xC8) : Palette.text);
+        int tall = dp(r.follows ? 42 : 64);
+        View row = (View) h.side.getParent();
+        if (row.getMinimumHeight() != tall) {
+            row.setMinimumHeight(tall);
+        }
         applyIcon(h, r.iconKey, Tab.noWww(r.host), r.host);
     }
 
     private View newGallery() {
         Holder h = new Holder();
-        LinearLayout row = new LinearLayout(context);
-        int gap = dp(6);
-        row.setPadding(dp(18), gap / 2, dp(18), gap / 2);
-        // The sheet has a margin of 10 on each side, and the list another 18.
-        int side = (context.getResources().getDisplayMetrics().widthPixels - dp(56) - gap * (TILES - 1)) / TILES;
+        FrameLayout row = new FrameLayout(context);
+        row.setPadding(dp(18), dp(3), dp(18), dp(3));
         h.tiles = new Holder[TILES];
         for (int i = 0; i < TILES; i++) {
             Holder t = new Holder();
@@ -1321,12 +1369,51 @@ final class LibrarySheet {
             });
             Palette.springy(tile);
             tile.setTag(t);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(side, side);
-            lp.leftMargin = i == 0 ? 0 : gap;
-            row.addView(tile, lp);
+            row.addView(tile, new FrameLayout.LayoutParams(0, 0));
         }
         row.setTag(h);
         return row;
+    }
+
+    /** The small grid is four equal squares per line. The mosaic: a big one with two beside it, three tall ones, a big one on the other side, and again. Leftovers fill the width. */
+    private void arrange(Holder h, int line, int count) {
+        int kind = grid ? 100 : count * 10 + (count < MOSAIC ? 0 : line % 4 == 3 ? 1 : line % 4);
+        if (h.mosaic == kind) {
+            return;
+        }
+        h.mosaic = kind;
+        int gap = dp(6);
+        // The sheet has a margin of 10 on each side, and the list another 18.
+        int all = context.getResources().getDisplayMetrics().widthPixels - dp(56);
+        int small = (all - gap * 2) / 3, big = small * 2 + gap;
+        // left, top, width and height of each one
+        int[][] at;
+        if (grid) {
+            int side = (all - gap * (TILES - 1)) / TILES;
+            at = new int[TILES][];
+            for (int i = 0; i < TILES; i++) {
+                at[i] = new int[]{(side + gap) * i, 0, side, side};
+            }
+        } else if (count == 1) {
+            at = new int[][]{{0, 0, all, all * 3 / 5}};
+        } else if (count == 2) {
+            int half = (all - gap) / 2;
+            at = new int[][]{{0, 0, half, half}, {half + gap, 0, half, half}};
+        } else if (kind % 10 == 1) {
+            int tall = small * 13 / 10;
+            at = new int[][]{{0, 0, small, tall}, {small + gap, 0, small, tall}, {(small + gap) * 2, 0, small, tall}};
+        } else {
+            int bigX = kind % 10 == 0 ? 0 : small + gap, smallX = kind % 10 == 0 ? big + gap : 0;
+            at = new int[][]{{bigX, 0, big, big}, {smallX, 0, small, small}, {smallX, small + gap, small, small}};
+        }
+        for (int i = 0; i < TILES; i++) {
+            FrameLayout.LayoutParams lp = i < at.length ? new FrameLayout.LayoutParams(at[i][2], at[i][3]) : new FrameLayout.LayoutParams(0, 0);
+            if (i < at.length) {
+                lp.leftMargin = at[i][0];
+                lp.topMargin = at[i][1];
+            }
+            ((View) h.tiles[i].image.getParent()).setLayoutParams(lp);
+        }
     }
 
     private void bindTile(Holder t, Dl.Item it) {
@@ -1655,6 +1742,10 @@ final class LibrarySheet {
 
     /** Letter tile text/size only rewritten when they actually change (scroll rebinds). */
     private void letter(Holder h, String text, int size) {
+        if (h.planet != null) {
+            h.letterText = text;
+            return;
+        }
         if (h.letterSize != size) {
             h.letterSize = size;
             h.letter.setTextSize(size);
@@ -1707,7 +1798,7 @@ final class LibrarySheet {
                                     h.loadingIconKey = null;
                                 }
                                 showSiteIcon(h, got, host);
-                                fadeIn(h.image);
+                                fadeIn(h.planet);
                             }
                         }));
                     }
@@ -1719,7 +1810,7 @@ final class LibrarySheet {
                     }
                     if (want.equals(h.imageKey)) {
                         showSiteIcon(h, b, host);
-                        fadeIn(h.image);
+                        fadeIn(h.planet != null ? h.planet : h.image);
                     }
                 });
             });
@@ -1732,16 +1823,18 @@ final class LibrarySheet {
         }
         h.shownIcon = icon;
         h.shownHost = host;
+        if (h.planet != null) {
+            h.planet.set(icon, h.letterText == null ? "" : h.letterText, Palette.tileColor(host));
+            return;
+        }
         h.image.animate().cancel();
         h.image.setAlpha(1f);
         h.image.setImageBitmap(icon);
         h.letter.setVisibility(icon == null ? View.VISIBLE : View.INVISIBLE);
         // Without an icon, each site gets a color of its own.
         int tint = Palette.tileColor(host);
-        boolean fav = h.mark != null;
-        // in the favorite's light medallion the letter needs to be darker
-        h.letter.setTextColor(fav ? 0xFF000000 | ((tint >> 1) & 0x7F7F7F) : tint);
-        h.tile.setColor(fav ? blend(0xFFFFFFFF, tint, 0.08f) : icon == null ? blend(MoonSky.ground(), tint, 0.24f) : blend(MoonSky.ground(), Palette.text, 0.1f));
+        h.letter.setTextColor(tint);
+        h.tile.setColor(blend(MoonSky.ground(), tint, icon == null ? 0.24f : 0.1f));
     }
 
     private void bindFile(Holder h, Dl.Item it) {
@@ -2057,9 +2150,55 @@ final class LibrarySheet {
 
     private boolean renaming;
 
-    /** With a single favorite, it already opens its name; with several, the next tap chooses which one. */
+    /** From its button or a tap on the number of files. */
+    private void toggleGrid() {
+        grid = !grid;
+        Store.setFlag(context, "library_grid", grid);
+        frames.name();
+        pages[DOWNLOADS].render(true);
+    }
+
+    /** Draws the arrangement a tap leads to: four small squares, or a big one with two beside it. */
+    private final class Frames extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Frames(Context context) {
+            super(context);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(3) / 2f);
+        }
+
+        void name() {
+            String name = grid ? "Mosaic" : "Small grid";
+            setContentDescription(name);
+            setTooltipText(name);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            paint.setColor(Palette.text);
+            float side = dp(17), x = (getWidth() - side) / 2f, y = (getHeight() - side) / 2f, gap = dp(3), r = dp(2), half = (side - gap) / 2f;
+            if (grid) {
+                float wide = side * 0.6f;
+                canvas.drawRoundRect(x, y, x + wide, y + side, r, r, paint);
+                canvas.drawRoundRect(x + wide + gap, y, x + side, y + half, r, r, paint);
+                canvas.drawRoundRect(x + wide + gap, y + half + gap, x + side, y + side, r, r, paint);
+                return;
+            }
+            for (int i = 0; i < 4; i++) {
+                float left = x + (i % 2) * (half + gap), top = y + (i / 2) * (half + gap);
+                canvas.drawRoundRect(left, top, left + half, top + half, r, r, paint);
+            }
+        }
+    }
+
+    /** From a tap on the number of favorites. A single one already opens its name; with several, the next tap chooses which. */
     private void toggleRename() {
         List<Store.Bookmark> all = Store.bookmarks(context);
+        if (all.isEmpty()) {
+            return;
+        }
         if (all.size() == 1) {
             renameBookmark(all.get(0));
             return;
@@ -2356,6 +2495,40 @@ final class LibrarySheet {
         return false;
     }
 
+    /** A few faint stars behind the lists, always the same ones. */
+    private static final class Stars extends android.graphics.drawable.Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float u;
+
+        Stars(float density) {
+            u = density;
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            android.graphics.Rect b = getBounds();
+            java.util.Random dice = new java.util.Random(7);
+            for (int i = 0; i < 80; i++) {
+                float x = b.left + dice.nextFloat() * b.width(), y = b.top + dice.nextFloat() * b.height(), size = dice.nextFloat();
+                paint.setColor(Palette.alpha(Palette.text, 0x10 + (int) (size * size * 0x38)));
+                c.drawCircle(x, y, (0.5f + size * 0.7f) * u, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter filter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
     /** The top of the sheet: dragging it down closes. */
     private View handle() {
         FrameLayout area = new FrameLayout(context);
@@ -2377,6 +2550,15 @@ final class LibrarySheet {
             } else if (act == MotionEvent.ACTION_UP && dy > dp(90)) {
                 root.animate().translationY(root.getHeight()).alpha(0f).setDuration(160L).withEndAction(dialog::dismiss).start();
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                boolean still = act == MotionEvent.ACTION_UP && Math.abs(ev.getRawY() - down[0]) < dp(8) && ev.getEventTime() - ev.getDownTime() < 400L;
+                if (still && tab != HISTORY && ev.getX() < heading.getRight() + dp(16) && ev.getY() > heading.getTop() - dp(12)) {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    if (tab == BOOKMARKS) {
+                        toggleRename();
+                    } else {
+                        toggleGrid();
+                    }
+                }
                 root.animate().translationY(0f).setDuration(200L).setInterpolator(Palette.EASE_OUT).start();
             }
             return true;
@@ -2384,10 +2566,12 @@ final class LibrarySheet {
         return area;
     }
 
-    /** Equal-width tabs; the pill follows the finger while the pages are dragged. */
+    /** Three symbols; only the open tab says its name. The word opens and closes along with the finger while the pages are dragged. */
     private final class Tabs extends LinearLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final BrowserIcon[] symbols = new BrowserIcon[3];
         private final TextView[] names = new TextView[3];
+        private final int[] full = new int[3];
         private float at;
         private boolean placed;
 
@@ -2396,14 +2580,30 @@ final class LibrarySheet {
             setWillNotDraw(false);
             for (int i = 0; i < 3; i++) {
                 int idx = i;
-                TextView cell = text(TABS[i], 14, Palette.dim, false);
-                cell.setTypeface(Ui.medium());
-                cell.setGravity(Gravity.CENTER);
-                cell.setSingleLine(true);
-                names[i] = cell;
+                LinearLayout cell = new LinearLayout(context);
+                cell.setGravity(Gravity.CENTER_VERTICAL);
+                cell.setPadding(dp(13), 0, dp(13), 0);
+                symbols[i] = new BrowserIcon(context, ICONS[i], Palette.dim);
+                symbols[i].setThin();
+                cell.addView(symbols[i], new LinearLayout.LayoutParams(dp(24), dp(24)));
+                TextView name = text(TABS[i], 15, Palette.text, false);
+                name.setTypeface(Ui.medium());
+                name.setSingleLine(true);
+                name.setPadding(dp(8), 0, dp(3), 0);
+                name.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+                full[i] = name.getMeasuredWidth();
+                // it is uncovered, not squeezed: the word keeps its size inside a window that grows
+                FrameLayout window = new FrameLayout(context);
+                window.addView(name, new FrameLayout.LayoutParams(full[i], ViewGroup.LayoutParams.WRAP_CONTENT));
+                names[i] = name;
+                cell.addView(window, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT));
+                cell.setContentDescription(TABS[i]);
+                cell.setTooltipText(TABS[i]);
                 cell.setOnClickListener(v -> open(idx));
                 Palette.springy(cell);
-                addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                lp.leftMargin = i == 0 ? 0 : dp(4);
+                addView(cell, lp);
             }
         }
 
@@ -2421,19 +2621,27 @@ final class LibrarySheet {
             placed = true;
             at = next;
             for (int i = 0; i < 3; i++) {
-                int color = blend(Palette.dim, Palette.text, Math.max(0f, 1f - Math.abs(i - at)));
-                names[i].setTextColor(color);
+                float open = Math.max(0f, 1f - Math.abs(i - at));
+                symbols[i].setColor(blend(Palette.dim, Palette.accent, open));
+                names[i].setAlpha(open * open);
+                View window = (View) names[i].getParent();
+                ViewGroup.LayoutParams lp = window.getLayoutParams();
+                int width = Math.round(full[i] * open);
+                if (lp.width != width) {
+                    lp.width = width;
+                    window.setLayoutParams(lp);
+                }
             }
             invalidate();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            float w = getWidth();
-            float h = getHeight();
-            float cell = w / 3f;
-            paint.setColor(Palette.alpha(Palette.accent, 0x42));
-            canvas.drawRoundRect(cell * at, 0, cell * (at + 1f), h, h / 2f, h / 2f, paint);
+            int from = (int) at;
+            View a = getChildAt(from), b = getChildAt(Math.min(2, from + 1));
+            float part = at - from, r = getHeight() / 2f;
+            paint.setColor(Palette.alpha(Palette.accent, 0x3A));
+            canvas.drawRoundRect(a.getLeft() + (b.getLeft() - a.getLeft()) * part, 0, a.getRight() + (b.getRight() - a.getRight()) * part, getHeight(), r, r, paint);
         }
     }
 
