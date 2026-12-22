@@ -139,6 +139,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     @Override
     protected void onCreate(Bundle b) {
+        Motion.apply(this);
         // One-time only: clears the old favorites (request: start from scratch, favoriting with the star or from the menu).
         if (!Store.flag(this, "favs_reset1", false)) {
             Store.favsClear(this);
@@ -418,6 +419,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(card);
         android.view.Window w = d.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(w);
         w.setLayout(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 32), -2);
         d.show();
     }
@@ -3611,7 +3613,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /**
      * Choice seen live: the settings step aside and a low panel stays over the browser, with the options side by side.
-     * Tapping one applies it right away; the page above keeps answering to touch, to try it out. Done (or back) returns to the settings.
+     * Tapping one applies it right away; the page above keeps answering to touch, to try it out. A tap outside, a pull down or back returns to the settings.
      */
     private void livePick(String title, String[] titles, String[] notes, View[] screens, int current,
             java.util.function.IntConsumer pick) {
@@ -3633,24 +3635,26 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         android.graphics.drawable.GradientDrawable bg = Ui.round(MoonSky.ground(), Ui.dp(this, 28));
         bg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x2A));
         panel.setBackground(bg);
-        panel.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, floating == null ? 18 : 76));
+        panel.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
 
         int side = Ui.dp(this, 22);
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(side, 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        // the handle: the panel goes away dragged down, or with a tap outside
+        View grab = new View(this);
+        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x38), Ui.dp(this, 2)));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 4));
+        gl.gravity = Gravity.CENTER_HORIZONTAL;
+        gl.bottomMargin = Ui.dp(this, 10);
+        panel.addView(grab, gl);
         TextView head = Ui.label(this, cap(title), 22, Ui.TEXT);
         head.setGravity(Gravity.START);
         head.setTypeface(Ui.serif());
         top.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView done = Ui.label(this, "Done", 14, Ui.light() ? 0xFFFFFFFF : Ui.BG);
-        done.setTypeface(Ui.medium());
-        done.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 18)));
-        done.setGravity(Gravity.CENTER);
-        done.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
-        done.setOnClickListener(v -> d.dismiss());
-        Ui.press(done);
-        top.addView(done, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
+        if (floating != null) {
+            top.addView(floating, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        }
         panel.addView(top);
 
         int n = screens.length;
@@ -3726,16 +3730,54 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }
         paint.run();
 
-        if (floating == null) {
-            d.setContentView(panel);
-        } else {
-            FrameLayout over = new FrameLayout(this);
-            over.addView(panel, new FrameLayout.LayoutParams(-1, -2));
-            FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-2, Ui.dp(this, 44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            fl.bottomMargin = Ui.dp(this, 16);
-            over.addView(floating, fl);
-            d.setContentView(over);
-        }
+        // Choosing what hides on scroll needs the page: there, a touch outside scrolls it instead of closing.
+        boolean tryPage = title.startsWith("when scrolling");
+        FrameLayout over = new FrameLayout(this) {
+            private float fromY;
+            private float fromX;
+            private boolean pulling;
+
+            @Override
+            public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    fromY = e.getRawY();
+                    fromX = e.getRawX();
+                    pulling = false;
+                } else if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+                    float dy = e.getRawY() - fromY;
+                    pulling = dy > Ui.dp(MainActivity.this, 12) && dy > Math.abs(e.getRawX() - fromX) * 1.5f;
+                }
+                return pulling;
+            }
+
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_OUTSIDE:
+                        if (!tryPage) {
+                            d.dismiss();
+                        }
+                        return true;
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        panel.setTranslationY(Math.max(0f, e.getRawY() - fromY));
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        if (panel.getTranslationY() > Ui.dp(MainActivity.this, 56)) {
+                            panel.animate().translationY(getHeight()).alpha(0f).setDuration(130).withEndAction(d::dismiss).start();
+                        } else {
+                            panel.animate().translationY(0f).setDuration(160).setInterpolator(DECEL2).start();
+                        }
+                        return true;
+                    default:
+                        return super.onTouchEvent(e);
+                }
+            }
+        };
+        over.addView(panel, new FrameLayout.LayoutParams(-1, -2));
+        d.setContentView(over);
         d.setCanceledOnTouchOutside(false);
         d.setOnDismissListener(x -> {
             if (from != null && settingsDialog == null && !isFinishing()) {
@@ -3745,8 +3787,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         });
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         // only as big as the panel and without dimming: the browser stays lit and usable, bottom buttons included
-        win.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        win.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
         win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         win.setGravity(Gravity.BOTTOM);
         win.setLayout(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24), -2);
@@ -3825,37 +3868,51 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private boolean noticePreviewing;
 
     /** The download notice format, inside settings: a live stage, the thumbnails and how long it stays. */
-    /** Floating button that turns the notice's animations on and off, replaying it right away to compare. */
+    /** Floating star that turns the notice's animations on and off (it spins while they are on) and replays it to compare. */
     private View motionButton() {
-        LinearLayout b = new LinearLayout(this);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 20), 0);
-        b.setElevation(Ui.dp(this, 8));
+        FrameLayout b = new FrameLayout(this);
+        b.setElevation(Ui.dp(this, 6));
         Icons star = new Icons(this, Icons.SPARK, Ui.TEXT);
-        b.addView(star, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        TextView say = Ui.label(this, "", 14, Ui.TEXT);
-        say.setTypeface(Ui.medium());
-        say.setPadding(Ui.dp(this, 10), 0, 0, 0);
-        b.addView(say);
+        b.addView(star, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        View slash = new View(this);
+        slash.setRotation(45f);
+        b.addView(slash, new FrameLayout.LayoutParams(Ui.dp(this, 2), Ui.dp(this, 26), Gravity.CENTER));
+        android.animation.ObjectAnimator spin = android.animation.ObjectAnimator.ofFloat(star, View.ROTATION, 0f, 360f);
+        spin.setDuration(7000);
+        spin.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        spin.setInterpolator(new android.view.animation.LinearInterpolator());
         Runnable paint = () -> {
             boolean on = Store.flag(this, "dl_motion", true);
-            int ink = on ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT;
-            b.setBackground(Ui.round(on ? Ui.HONEY : mix(MoonSky.ground(), Ui.TEXT, 0.14f), Ui.dp(this, 22)));
-            star.setColor(ink);
-            say.setTextColor(ink);
-            say.setText(on ? "Animations on" : "Animations off");
+            int face = MoonSky.mix(MoonSky.ground(), Ui.HONEY, on ? 0.24f : 0.06f);
+            b.setBackground(Ui.round(face, Ui.dp(this, 23)));
+            star.setColor(on ? Ui.HONEY : Ui.DIM);
+            slash.setBackgroundColor(Ui.DIM);
+            slash.setVisibility(on ? View.GONE : View.VISIBLE);
+            b.setContentDescription(on ? "animations on" : "animations off");
             b.setSelected(on);
+            if (on && b.isAttachedToWindow()) {
+                spin.start();
+            } else {
+                spin.cancel();
+                star.setRotation(0f);
+            }
         };
         paint.run();
+        b.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                paint.run();
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                spin.cancel();
+            }
+        });
         b.setOnClickListener(v -> {
-            boolean on = !Store.flag(this, "dl_motion", true);
-            Store.setFlag(this, "dl_motion", on);
+            Store.setFlag(this, "dl_motion", !Store.flag(this, "dl_motion", true));
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             paint.run();
-            if (on) {
-                star.setRotation(0f);
-                star.animate().rotation(180f).setDuration(500).setInterpolator(DECEL2).start();
-            }
             DownloadNotice.preview(this, page);
         });
         Ui.press(b);
@@ -3884,7 +3941,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             livePick("download notice", DownloadNotice.LOOKS, SceneNotice.NOTES, cards, DownloadNotice.look(this), i -> {
                 lookPick.accept(i);
                 DownloadNotice.preview(this, page);
-            }, motionButton());
+            }, Motion.moving() ? motionButton() : null);
             ui.post(() -> DownloadNotice.preview(this, page));
         });
         slideRow(look, valueOf(look), DownloadNotice.LOOKS, at, i -> {
@@ -4711,6 +4768,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window w = d.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(w);
         w.setLayout(-1, -1);
         w.setWindowAnimations(0);
         w.setDimAmount(0.3f);
@@ -4746,11 +4804,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                on ? new int[]{Ui.a(accent, 0x55), Ui.a(accent, 0x1C)} : new int[]{Ui.a(Ui.TEXT, 0x12), Ui.a(Ui.TEXT, 0x0A)});
-        bg.setCornerRadius(Ui.dp(this, 22));
-        bg.setStroke(Ui.dp(this, on ? 2 : 1), on ? accent : Ui.a(Ui.TEXT, 0x14));
+        android.graphics.drawable.GradientDrawable bg = Ui.round(on ? Ui.a(accent, 0x30) : Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 22));
         row.setBackground(bg);
 
         FrameLayout thumb = new FrameLayout(this);
@@ -4883,10 +4937,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         final String favUrl = web ? cur.url : "";
         final String favTitle = web ? cur.title : "";
         View[] cells = {
-                menuSwitch(Icons.EYE, "No ads", 0xFF2DD4BF, web, web ? cur.rule(SiteRules.ADS) : Store.ads(this), on -> cur.setRule(SiteRules.ADS, on)),
-                menuSwitch(Icons.MOON, "Dark mode", 0xFFB794FF, web, web ? cur.rule(SiteRules.DARK) : Store.dark(this), on -> cur.setRule(SiteRules.DARK, on)),
-                menuSwitch(Icons.DESKTOP, "Desktop mode", 0xFF64D2FF, web, web && cur.rule(SiteRules.DESKTOP), on -> cur.setRule(SiteRules.DESKTOP, on)),
-                menuSwitch(Icons.STAR, "Favorite", 0xFFFFC46B, web, web && Store.isFav(this, favUrl), on -> {
+                menuSwitch(Icons.EYE, "No ads", Ui.HONEY, web, web ? cur.rule(SiteRules.ADS) : Store.ads(this), on -> cur.setRule(SiteRules.ADS, on)),
+                menuSwitch(Icons.MOON, "Dark mode", Ui.HONEY, web, web ? cur.rule(SiteRules.DARK) : Store.dark(this), on -> cur.setRule(SiteRules.DARK, on)),
+                menuSwitch(Icons.DESKTOP, "Desktop mode", Ui.HONEY, web, web && cur.rule(SiteRules.DESKTOP), on -> cur.setRule(SiteRules.DESKTOP, on)),
+                menuSwitch(Icons.STAR, "Favorite", Ui.HONEY, web, web && Store.isFav(this, favUrl), on -> {
                     if (on) {
                         Store.favAdd(this, favUrl, favTitle == null || favTitle.isEmpty() ? Tab.pretty(favUrl) : favTitle);
                     } else {
@@ -4912,7 +4966,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         java.util.ArrayList<View> tiles = new java.util.ArrayList<>();
         tiles.add(menuTile(d, new Icons(this, Icons.LIST, Ui.TEXT), "Library", "favorites, history and downloads", true, false, () -> Library.show(this, 0)));
         tiles.add(menuTile(d, new BrowserIcon(this, BrowserIcon.INCOGNITO, Ui.TEXT), "Incognito", "incognito tab", true, false, this::newIncognito));
-        tiles.add(menuTile(d, new Icons(this, Icons.FEED, simple ? 0xFF161017 : Ui.TEXT), "Simple", "simple mode", true, simple, () -> {
+        tiles.add(menuTile(d, new Icons(this, Icons.FEED, simple ? Ui.HONEY : Ui.TEXT), "Simple", "simple mode", true, simple, () -> {
             Store.simple(this, !simple);
             reskin(false);
             toast(!simple ? "simple mode on" : "simple mode off");
@@ -4983,12 +5037,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         menuScroll.setVerticalScrollBarEnabled(false);
         menuScroll.addView(card);
         FrameLayout holder = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable hg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.a(mix(Ui.BAR, Ui.ACCENT, 0.14f), 0xF0), Ui.a(Ui.BG, 0xF4)});
-        hg.setCornerRadius(rad);
-        hg.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x22));
-        holder.setBackground(hg);
+        holder.setBackground(Ui.round(MoonSky.ground(), rad));
         holder.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         holder.setClipToOutline(true);
         holder.setElevation(Ui.dp(this, 22));
@@ -5000,6 +5049,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.45f);
@@ -5021,51 +5071,46 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 14));
-        View grab = new View(this);
-        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams grabp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4));
-        grabp.gravity = Gravity.CENTER_HORIZONTAL;
-        grabp.bottomMargin = Ui.dp(this, 8);
-        card.addView(grab, grabp);
 
-        // Top: the current page on one side, back / forward / reload on the other.
+        // Top: the page this menu belongs to, under the same sky as the settings.
+        MoonSky sky = new MoonSky(this, false);
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 4), 0, 0, 0);
         if (web) {
-            head.addView(siteIcon(Tab.noWww(Tab.host(cur.url)), "▣", false), new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            head.addView(siteIcon(Tab.noWww(Tab.host(cur.url)), "▣", false), new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         }
         LinearLayout pw = new LinearLayout(this);
         pw.setOrientation(LinearLayout.VERTICAL);
-        pw.setPadding(Ui.dp(this, web ? 12 : 4), 0, Ui.dp(this, 6), 0);
-        TextView pt = Ui.label(this, web ? currentTitle() : "", 13, Ui.TEXT);
+        pw.setPadding(web ? Ui.dp(this, 14) : 0, 0, 0, 0);
+        TextView pt = Ui.label(this, web ? currentTitle() : "Home", web ? 18 : 28, Ui.TEXT);
         pt.setGravity(Gravity.START);
-        pt.setMaxLines(3);
+        pt.setMaxLines(2);
         pt.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        pt.setTypeface(Ui.medium());
+        pt.setTypeface(Ui.serif());
         pw.addView(pt);
         if (web) {
-            TextView ph = Ui.label(this, Tab.pretty(cur.url) + (cur.blocked > 0 ? " · " + cur.blocked + " blocked" : ""), 11, Ui.DIM);
+            TextView ph = Ui.label(this, Tab.pretty(cur.url) + (cur.blocked > 0 ? ", " + cur.blocked + " blocked" : ""), 12, Ui.a(Ui.TEXT, 0xB4));
             ph.setGravity(Gravity.START);
             ph.setSingleLine();
             ph.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ph.setPadding(0, Ui.dp(this, 2), 0, 0);
             pw.addView(ph);
         }
         head.addView(pw, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (web) {
-            card.addView(head);
-        }
+        FrameLayout.LayoutParams headLp = new FrameLayout.LayoutParams(-1, -1);
+        headLp.setMargins(Ui.dp(this, 22), 0, Ui.dp(this, 118), 0);
+        sky.addView(head, headLp);
+        card.addView(sky, new LinearLayout.LayoutParams(-1, Ui.dp(this, 104)));
 
-        // Four small switches, each in its own color.
+        // Four switches for this page.
         LinearLayout seg = new LinearLayout(this);
         final String favUrl = web ? cur.url : "";
         final String favTitle = web ? cur.title : "";
         View[] cells = {
-                menuChip(Icons.EYE, "no ads", Ui.ACCENT, web, web ? cur.rule(SiteRules.ADS) : Store.ads(this), on -> cur.setRule(SiteRules.ADS, on)),
-                menuChip(Icons.MOON, "dark", Ui.ACCENT, web, web ? cur.rule(SiteRules.DARK) : Store.dark(this), on -> cur.setRule(SiteRules.DARK, on)),
-                menuChip(Icons.DESKTOP, "desktop mode", Ui.ACCENT, web, web && cur.rule(SiteRules.DESKTOP), on -> cur.setRule(SiteRules.DESKTOP, on)),
-                menuChip(Icons.STAR, "favorite", Ui.ACCENT, web, web && Store.isFav(this, favUrl), on -> {
+                menuChip(Icons.SHIELD, "No ads", web, web ? cur.rule(SiteRules.ADS) : Store.ads(this), on -> cur.setRule(SiteRules.ADS, on)),
+                menuChip(Icons.MOON, "Dark", web, web ? cur.rule(SiteRules.DARK) : Store.dark(this), on -> cur.setRule(SiteRules.DARK, on)),
+                menuChip(Icons.DESKTOP, "Desktop", web, web && cur.rule(SiteRules.DESKTOP), on -> cur.setRule(SiteRules.DESKTOP, on)),
+                menuChip(Icons.STAR, "Favorite", web, web && Store.isFav(this, favUrl), on -> {
                     if (on) {
                         Store.favAdd(this, favUrl, favTitle == null || favTitle.isEmpty() ? Tab.pretty(favUrl) : favTitle);
                     } else {
@@ -5074,142 +5119,97 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     updateStar();
                 }),
         };
-        for (int ci = 0; ci < cells.length; ci++) {
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f);
-            cp.leftMargin = 0;
-            seg.addView(cells[ci], cp);
+        for (View cell : cells) {
+            seg.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         LinearLayout.LayoutParams segp = new LinearLayout.LayoutParams(-1, -2);
-        segp.topMargin = Ui.dp(this, web ? 12 : 2);
+        segp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 16));
         card.addView(seg, segp);
+        card.addView(menuLine());
 
-        // Dock of small shortcuts: round, in a sliding row.
-        android.widget.HorizontalScrollView dockScroll = new android.widget.HorizontalScrollView(this);
-        dockScroll.setHorizontalScrollBarEnabled(false);
-        dockScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout dock = new LinearLayout(this);
-        dock.setGravity(Gravity.CENTER_VERTICAL);
-        dock.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
-        dock.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x0E), Ui.dp(this, 26)));
-        final String dockUrl = web ? cur.url : "";
-        Object[][] dockItems = {
-                {Icons.LIST, "favorites, history and downloads", false, (Runnable) () -> Library.show(this, 0)},
-                {"⛶", "fullscreen", true, (Runnable) this::toggleBars},
-                {BrowserIcon.FIND, "find on page", true, (Runnable) this::showFind},
-                {BrowserIcon.TRANSLATE, "translate", true, (Runnable) () -> translatePage(cur)},
-                {"❐", "copy link", true, (Runnable) () -> {
-                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("url", tidy(dockUrl)));
-                    toast("link copied ♡");
-                }},
-                {"A+", "larger text", true, (Runnable) () -> zoom(cur, 10)},
-                {"A−", "smaller text", true, (Runnable) () -> zoom(cur, -10)},
-                {BrowserIcon.UP, "go to top", true, (Runnable) () -> cur.web.scrollTo(0, 0)},
-                {BrowserIcon.DOWN, "go to bottom", true, (Runnable) () -> cur.web.pageDown(true)},
-                {BrowserIcon.INCOGNITO, "incognito tab", false, (Runnable) () -> {
-                    d.dismiss();
-                    newIncognito();
-                }},
-                {Icons.FEED, "simple mode", false, (Runnable) () -> {
-                    Store.simple(this, !simple);
-                    reskin(false);
-                    toast(!simple ? "simple mode on" : "simple mode off");
-                }},
-        };
-        for (Object[] it : dockItems) {
-            boolean needsPage = (Boolean) it[2];
-            boolean ok = !needsPage || web;
-            View btn;
-            boolean own = "favorites, history and downloads".equals(it[1]) || "simple mode".equals(it[1]);
-            boolean lit = simple && "simple mode".equals(it[1]);
-            if (own) {
-                // these two come from the Icons drawing, not from BrowserIcon
-                FrameLayout f = new FrameLayout(this);
-                f.addView(new Icons(this, (Integer) it[0], lit ? 0xFFFFFFFF : Ui.a(Ui.TEXT, 0xDD)), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-                btn = f;
-            } else if (it[0] instanceof Integer) {
-                FrameLayout f = new FrameLayout(this);
-                View ic = new BrowserIcon(this, (Integer) it[0], Ui.a(Ui.TEXT, 0xDD));
-                f.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-                btn = f;
-            } else {
-                btn = Ui.badge(this, (String) it[0], 36, 13, Ui.a(Ui.TEXT, 0xDD), 0);
-            }
-            btn.setBackground(lit ? accentFill(Ui.dp(this, 18)) : Ui.round(Ui.a(Ui.TEXT, 0x14), Ui.dp(this, 18)));
-            btn.setAlpha(ok ? 1f : 0.3f);
-            btn.setContentDescription((String) it[1]);
-            Runnable act = (Runnable) it[3];
-            // Tap closes the menu and does it; hold does it and leaves the menu open, only where repeating helps.
-            btn.setOnClickListener(v -> {
-                if (ok) {
-                    d.dismiss();
-                    act.run();
-                }
-            });
-            if (java.util.Arrays.asList("larger text", "smaller text", "go to top", "go to bottom").contains((String) it[1])) {
-                btn.setOnLongClickListener(v -> {
-                    if (ok) {
-                        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                        livePage();
-                        act.run();
-                    }
-                    return true;
-                });
-            }
-            if ("translate".equals(it[1]) && ok) {
-                tintIfTranslated(cur, btn, 18);
-            }
-            if ("translate".equals(it[1])) {
-                btn.setOnLongClickListener(v -> {
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                    d.dismiss();
-                    showAutoTranslate();
-                    return true;
-                });
-            }
-            Ui.press(btn);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
-            bp.rightMargin = Ui.dp(this, 6);
-            dock.addView(btn, bp);
-        }
-        dockScroll.addView(dock);
-        LinearLayout.LayoutParams dockp = new LinearLayout.LayoutParams(-1, -2);
-        dockp.topMargin = Ui.dp(this, 10);
-        card.addView(dockScroll, dockp);
-
-        // The list, short and like the one in settings: only what gets used on the spot. The rest lives in settings.
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2));
-        java.util.ArrayList<View> rows = new java.util.ArrayList<>();
-        rows.add(menuRowItem(Icons.FIND, "Find on page", "", web, () -> {
+        // What to do, each with its name: nothing hidden in a sliding row.
+        final String pageUrl = web ? cur.url : "";
+        java.util.ArrayList<View> tiles = new java.util.ArrayList<>();
+        tiles.add(menuTile(d, new Icons(this, Icons.LIST, Ui.TEXT), "Library", "favorites, history and downloads", true, false, () -> Library.show(this, 0)));
+        tiles.add(menuTile(d, new BrowserIcon(this, BrowserIcon.FIND, Ui.TEXT), "Find", "find on page", web, false, this::showFind));
+        View translate = menuTile(d, new BrowserIcon(this, BrowserIcon.TRANSLATE, Ui.TEXT), "Translate", "translate", web, false, () -> translatePage(cur));
+        translate.setOnLongClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             d.dismiss();
-            showFind();
+            showAutoTranslate();
+            return true;
+        });
+        if (web) {
+            tintIfTranslated(cur, ((LinearLayout) translate).getChildAt(0), 17);
+        }
+        tiles.add(translate);
+        tiles.add(menuTile(d, new Icons(this, Icons.COPY, Ui.TEXT), "Copy link", "copy link", web, false, () -> {
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("url", tidy(pageUrl)));
+            toast("link copied ♡");
         }));
         if (!simple) {
-            rows.add(menuRowItem(Icons.SHARE, "Share", web && !LinkCleaner.clean(cur.url).equals(cur.url) ? "no tracker" : "", web, () -> {
-                d.dismiss();
-                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tidy(cur.url));
+            tiles.add(menuTile(d, new Icons(this, Icons.SHARE, Ui.TEXT), "Share", "share", web, false, () -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tidy(pageUrl));
                 startActivity(Intent.createChooser(send, null));
             }));
         }
-        if (!simple) {
-            rows.add(menuRowItem(Icons.SPARK, "Tricks", "", web, () -> {
+        tiles.add(menuTile(d, Ui.badge(this, "⛶", 24, 17, Ui.TEXT, 0), "Full screen", "fullscreen", web, false, this::toggleBars));
+        tiles.add(menuTile(d, new BrowserIcon(this, BrowserIcon.INCOGNITO, Ui.TEXT), "Incognito", "incognito tab", true, false, this::newIncognito));
+        tiles.add(menuTile(d, new Icons(this, Icons.FEED, simple ? Ui.HONEY : Ui.TEXT), "Simple mode", "simple mode", true, simple, () -> {
+            Store.simple(this, !simple);
+            reskin(false);
+            toast(!simple ? "simple mode on" : "simple mode off");
+        }));
+        for (int i = 0; i < tiles.size(); i += 4) {
+            LinearLayout line = new LinearLayout(this);
+            line.setPadding(Ui.dp(this, 14), i == 0 ? Ui.dp(this, 8) : 0, Ui.dp(this, 14), 0);
+            for (int k = 0; k < 4; k++) {
+                line.addView(i + k < tiles.size() ? tiles.get(i + k) : new View(this), new LinearLayout.LayoutParams(0, Ui.dp(this, 70), 1f));
+            }
+            card.addView(line);
+        }
+
+        // Text size and scroll: the menu stays open so you can repeat.
+        if (web) {
+            LinearLayout bar = new LinearLayout(this);
+            bar.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x18), Ui.dp(this, 23)));
+            View[] steps = {
+                    menuStep(Ui.label(this, "A", 13, Ui.TEXT), "smaller text", () -> zoom(cur, -10)),
+                    menuStep(Ui.label(this, "A", 21, Ui.TEXT), "larger text", () -> zoom(cur, 10)),
+                    menuStep(new BrowserIcon(this, BrowserIcon.UP, Ui.TEXT), "go to top", () -> cur.web.scrollTo(0, 0)),
+                    menuStep(new BrowserIcon(this, BrowserIcon.DOWN, Ui.TEXT), "go to bottom", () -> cur.web.pageDown(true)),
+            };
+            for (View step : steps) {
+                bar.addView(step, new LinearLayout.LayoutParams(0, -1, 1f));
+            }
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 46));
+            bp.setMargins(Ui.dp(this, 22), Ui.dp(this, 8), Ui.dp(this, 22), Ui.dp(this, 8));
+            card.addView(bar, bp);
+        }
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), Ui.dp(this, 8));
+        LinearLayout rows = group(list);
+        if (!simple && web) {
+            LinearLayout tricks = pickRow(roundMark(Icons.SPARK, Ui.HONEY), "tricks", "");
+            tricks.setOnClickListener(v -> {
                 d.dismiss();
                 showTricks();
-            }));
+            });
+            rows.addView(tricks);
         }
-        rows.add(menuRowItem(Icons.SLIDERS, "Settings", Ui.THEME_NAMES[Store.theme(this)], true, () -> {
+        LinearLayout settings = pickRow(roundMark(Icons.SLIDERS, Ui.HONEY), "settings", Ui.THEME_NAMES[Store.theme(this)]);
+        settings.setOnClickListener(v -> {
             d.dismiss();
             showSettings();
-        }));
-        for (int k = 0; k < rows.size(); k++) {
-            list.addView(rows.get(k), new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
-        }
-        LinearLayout.LayoutParams listp = new LinearLayout.LayoutParams(-1, -2);
-        listp.topMargin = Ui.dp(this, 10);
-        card.addView(list, listp);
+        });
+        rows.addView(settings);
+        card.addView(list);
 
         // The background and the shadow stay on the sheet; the middle scrolls if it doesn't fit.
+        // it opens on the side where the button is: the bottom bar or the address
+        boolean low = Store.flag(this, "navbar", true);
         int topMargin = Ui.dp(this, 70);
         int cap = getResources().getDisplayMetrics().heightPixels - topMargin - Ui.dp(this, 20);
         ScrollView menuScroll = new ScrollView(this) {
@@ -5222,30 +5222,33 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         menuScroll.setVerticalScrollBarEnabled(false);
         menuScroll.addView(card);
         FrameLayout holder = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable hg = Ui.round(mix(Ui.BG, Ui.ACCENT, 0.06f), rad);
-        hg.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x18));
-        holder.setBackground(hg);
+        holder.setBackground(Ui.round(MoonSky.ground(), rad));
         holder.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         holder.setClipToOutline(true);
         holder.setElevation(Ui.dp(this, 22));
         holder.setClickable(true);
         holder.addView(menuScroll, new FrameLayout.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-        hp.setMargins(Ui.dp(this, 16), topMargin, Ui.dp(this, 16), 0);
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2, low ? Gravity.BOTTOM : Gravity.TOP);
+        hp.setMargins(Ui.dp(this, 12), low ? 0 : topMargin, Ui.dp(this, 12), low ? Ui.dp(this, 16) : 0);
         root.addView(holder, hp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setDimAmount(0.55f);
-        // Is born from the menu button, in the bottom right corner, and rises into place.
+        // Is born from the menu button and grows into place, while the moon rises.
         holder.setPivotX(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 40));
         holder.setPivotY(0);
-        holder.setScaleX(0.94f);
-        holder.setScaleY(0.94f);
         holder.setAlpha(0f);
+        holder.setScaleX(0.9f);
+        holder.setScaleY(0.9f);
         d.show();
-        holder.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(DECEL18);
+        holder.post(() -> {
+            holder.setPivotY(low ? holder.getHeight() : 0);
+            holder.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(220).setInterpolator(DECEL18);
+        });
+        sky.rise();
     }
 
     /** Menu switch card: a dot with the icon, name and state. Lit, it tints in its color. */
@@ -5258,15 +5261,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Runnable paint = () -> {
             boolean lit = state[0];
             c.removeAllViews();
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    lit ? new int[]{Ui.a(accent, 0x48), Ui.a(accent, 0x18)} : new int[]{Ui.a(Ui.TEXT, 0x12), Ui.a(Ui.TEXT, 0x0A)});
-            bg.setCornerRadius(Ui.dp(this, 22));
-            bg.setStroke(Ui.dp(this, 1), lit ? Ui.a(accent, 0x99) : Ui.a(Ui.TEXT, 0x14));
-            c.setBackground(bg);
+            c.setBackground(Ui.round(lit ? Ui.a(Ui.HONEY, 0x2E) : Ui.a(Ui.TEXT, 0x0E), Ui.dp(this, 22)));
             FrameLayout dot = new FrameLayout(this);
             dot.setBackground(Ui.round(lit ? accent : Ui.a(Ui.TEXT, 0x16), Ui.dp(this, 19)));
-            dot.addView(new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, lit ? 0xFF161017 : Ui.a(Ui.TEXT, 0xC0)),
+            dot.addView(new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, lit ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.a(Ui.TEXT, 0xC0)),
                     new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
             c.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
             LinearLayout words = new LinearLayout(this);
@@ -5305,12 +5303,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         t.setAlpha(enabled ? 1f : 0.35f);
         t.setContentDescription(description);
         FrameLayout box = new FrameLayout(this);
-        box.setBackground(lit ? accentFill(Ui.dp(this, 17)) : Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 17)));
-        box.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
-        t.addView(box, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        TextView n = Ui.label(this, label, 11, Ui.DIM);
+                box.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        t.addView(box, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 32)));
+        TextView n = Ui.label(this, label, 12, lit ? Ui.HONEY : Ui.DIM);
         n.setSingleLine(true);
-        n.setPadding(0, Ui.dp(this, 6), 0, 0);
+        n.setPadding(0, Ui.dp(this, 4), 0, 0);
         t.addView(n);
         if (enabled) {
             t.setOnClickListener(v -> {
@@ -5372,6 +5369,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setDimAmount(0.55f);
         holder.setPivotX(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 40));
@@ -5423,6 +5421,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setDimAmount(0.55f);
         sheet.setTranslationY(height);
@@ -5437,28 +5436,37 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return g;
     }
 
-    /** Old menu switch: a small dot with the name underneath, no box around it. */
-    private View menuChip(int icon, String label, int accent, boolean enabled, boolean on, java.util.function.Consumer<Boolean> change) {
+    private View menuLine() {
+        View line = new View(this);
+        line.setBackgroundColor(Ui.a(Ui.TEXT, 0x1C));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+        lp.setMargins(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
+        line.setLayoutParams(lp);
+        return line;
+    }
+
+    /** Menu switch: a round button that fills with the theme's color, with the name underneath. */
+    private View menuChip(int icon, String label, boolean enabled, boolean on, java.util.function.Consumer<Boolean> change) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setGravity(Gravity.CENTER);
-        c.setAlpha(enabled ? 1f : 0.45f);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setAlpha(enabled ? 1f : 0.4f);
         c.setContentDescription(label);
+        FrameLayout dot = new FrameLayout(this);
+        c.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
+        TextView name = Ui.label(this, label, 12, Ui.DIM);
+        name.setSingleLine();
+        name.setPadding(0, Ui.dp(this, 7), 0, 0);
+        c.addView(name);
         boolean[] state = {on};
         Runnable paint = () -> {
             boolean lit = state[0];
-            c.removeAllViews();
-            FrameLayout dot = new FrameLayout(this);
-            // a single tone: lit gets a soft background and the drawing in the theme color
-            dot.setBackground(Ui.round(lit ? Ui.a(accent, 0x38) : Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 17)));
-            dot.addView(new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, lit ? accent : Ui.a(Ui.TEXT, 0xB0)),
-                    new FrameLayout.LayoutParams(Ui.dp(this, 17), Ui.dp(this, 17), Gravity.CENTER));
-            c.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
-            TextView name = Ui.label(this, label, 10, lit ? Ui.TEXT : Ui.DIM);
-            name.setSingleLine();
-            name.setPadding(0, Ui.dp(this, 4), 0, 0);
-            name.setTypeface(Ui.medium());
-            c.addView(name);
+            dot.removeAllViews();
+            dot.setBackground(Ui.round(lit ? Ui.HONEY : Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 27)));
+            dot.addView(new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, lit ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT),
+                    new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+            name.setTextColor(lit ? Ui.TEXT : Ui.DIM);
+            c.setSelected(lit);
         };
         paint.run();
         if (enabled) {
@@ -5466,6 +5474,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 state[0] = !state[0];
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 paint.run();
+                dot.setScaleX(0.8f);
+                dot.setScaleY(0.8f);
+                dot.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
                 change.accept(state[0]);
             });
             Ui.press(c);
@@ -5795,6 +5806,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.35f);
@@ -5910,6 +5922,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.66f);
@@ -5972,6 +5985,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.55f);
@@ -6970,6 +6984,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.55f);
@@ -7582,6 +7597,28 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
         }));
 
+        subhead(body, "animations");
+        LinearLayout moveG = group(body);
+        View pinMove = toggleRow("i:heart", "pinterest picker", "photos arriving and flying into the button", Store.flag(this, "pin_motion", true),
+                on -> Store.setFlag(this, "pin_motion", on));
+        View noticeMove = toggleRow("⇣", "download notice", "the small notice while something downloads", Store.flag(this, "dl_motion", true),
+                on -> Store.setFlag(this, "dl_motion", on));
+        java.util.function.Consumer<Boolean> parts = on -> {
+            // the general switch rules: with it off, the two below rest
+            for (View part : new View[]{pinMove, noticeMove}) {
+                part.setEnabled(on);
+                part.setAlpha(on ? 1f : 0.4f);
+            }
+        };
+        parts.accept(Motion.chosen(this));
+        moveG.addView(toggleRow("i:spark", "all animations", "menus, tabs, notices and everything else that moves in lune", Motion.chosen(this), on -> {
+            Store.setFlag(this, Motion.KEY, on);
+            Motion.apply(this);
+            parts.accept(on);
+        }));
+        moveG.addView(pinMove);
+        moveG.addView(noticeMove);
+
         sectionColor = colorOf("bar");
         subhead(body, "bars and menu");
         LinearLayout barG = group(body);
@@ -7656,42 +7693,46 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 x.applyPager();
             }
         };
-        subhead(body, "search and text size");
-        LinearLayout nav = group(body);
-        nav.addView(engineRow());
-        nav.addView(sizeRow());
+        subhead(body, "search with");
+        group(body).addView(engineRow());
 
-        subhead(body, "tabs");
-        group(body).addView(clipRow());
-        switches(body, switchRow("i:tabs", "reopen on return", Store.flag(this, "restore", true), on -> Store.setFlag(this, "restore", on)),
-                switchRow("❐", "warn about duplicates", Smart.on(this, Smart.REUSE), on -> Smart.set(this, Smart.REUSE, on)));
+        subhead(body, "text size");
+        group(body).addView(sizeRow());
 
-        subhead(body, "switching pages");
-        switches(body, switchRow("‹", "‹ › buttons", Store.flag(this, "pager_buttons", true), on -> {
+        subhead(body, "screen");
+        LinearLayout screenG = group(body);
+        screenG.addView(orientRow());
+        screenG.addView(toggleRow("i:sun", "keep screen on", "it doesn't turn off while lune is open", Store.flag(this, "keepon", false), on -> {
+            Store.setFlag(this, "keepon", on);
+            keepOn();
+        }));
+
+        subhead(body, "tabs and links");
+        LinearLayout tabsG = group(body);
+        tabsG.addView(toggleRow("i:tabs", "reopen tabs", "pick up where you left off", Store.flag(this, "restore", true), on -> Store.setFlag(this, "restore", on)));
+        tabsG.addView(toggleRow("❐", "find open tabs", "typing an address you already have open offers its tab", Smart.on(this, Smart.REUSE), on -> Smart.set(this, Smart.REUSE, on)));
+        tabsG.addView(clipRow());
+        tabsG.addView(toggleRow("i:spark", "sums in the address bar", "type 12*7 and see the answer", Smart.on(this, Smart.CALC), on -> Smart.set(this, Smart.CALC, on)));
+
+        subhead(body, "next and previous page");
+        LinearLayout pageG = group(body);
+        pageG.addView(toggleRow("‹", "arrow buttons", "on sites split into pages", Store.flag(this, "pager_buttons", true), on -> {
             Store.setFlag(this, "pager_buttons", on);
             pages.run();
-        }), switchRow("⇆", "drag sideways", Store.flag(this, "swipe_pages", true), on -> {
+        }));
+        pageG.addView(toggleRow("⇆", "swipe sideways", "turns the page with your finger", Store.flag(this, "swipe_pages", true), on -> {
             Store.setFlag(this, "swipe_pages", on);
             pages.run();
         }));
 
         subhead(body, "videos and downloads");
-        group(body).addView(folderRow());
-        switches(body, switchRow("▶", "own player", Store.flag(this, "player_overlay", true), on -> Store.setFlag(this, "player_overlay", on)),
-                switchRow("i:link", "copy link", Store.flag(this, "media_links", true), on -> {
-                    Store.setFlag(this, "media_links", on);
-                    pages.run();
-                }));
-
-        subhead(body, "extras");
-        switches(body, switchRow("i:spark", "count in the address", Smart.on(this, Smart.CALC), on -> Smart.set(this, Smart.CALC, on)),
-                switchRow("i:sun", "screen always on", Store.flag(this, "keepon", false), on -> {
-                    Store.setFlag(this, "keepon", on);
-                    keepOn();
-                }));
-
-        subhead(body, "screen");
-        group(body).addView(orientRow());
+        LinearLayout mediaG = group(body);
+        mediaG.addView(toggleRow("▶", "lune player", "opens videos with lune's own controls", Store.flag(this, "player_overlay", true), on -> Store.setFlag(this, "player_overlay", on)));
+        mediaG.addView(toggleRow("i:link", "copy link button", "shown on images and videos", Store.flag(this, "media_links", true), on -> {
+            Store.setFlag(this, "media_links", on);
+            pages.run();
+        }));
+        mediaG.addView(folderRow());
         }
 
         if (wantPriv) {
@@ -7843,6 +7884,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         // with the keyboard open the sheet rises along, and what you type in the magnifier stays in view
         win.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -8065,119 +8107,130 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private static final String[] ENGINE_HOSTS = {"google.com", "duckduckgo.com", "search.brave.com"};
 
     private View engineRow() {
-        FrameLayout box = new FrameLayout(this);
-        Runnable[] paint = new Runnable[1];
-        paint[0] = () -> {
-            int at = engineIndex();
-            box.removeAllViews();
+        View[] marks = new View[ENGINE_HOSTS.length];
+        for (int i = 0; i < marks.length; i++) {
             ImageView fav = new ImageView(this);
             fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            fav.setBackground(Ui.round(0xFFFFFFFF, Ui.dp(this, 20)));
-            fav.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-            Favicons.into(this, ENGINE_HOSTS[at], fav, () -> { });
-            LinearLayout row = pickRow(fav, "search engine", ENGINE_NAMES[at]);
-            row.setOnClickListener(v -> {
-                android.graphics.drawable.Drawable[] icons = new android.graphics.drawable.Drawable[ENGINE_HOSTS.length];
-                for (int i = 0; i < icons.length; i++) {
-                    android.graphics.Bitmap b = Favicons.peek(ENGINE_HOSTS[i]);
-                    icons[i] = b == null ? new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-                            : new android.graphics.drawable.BitmapDrawable(getResources(), b);
-                }
-                glassWheel("search engine", ENGINE_NAMES, icons, engineIndex(), i -> {
-                    Store.setNum(this, "engine", i);
-                    paint[0].run();
-                });
-            });
-            slideRow(row, valueOf(row), ENGINE_NAMES, at, i -> {
-                Store.setNum(this, "engine", i);
-                paint[0].run();
-            });
-            box.addView(row);
-        };
-        paint[0].run();
-        // keeps the icons at hand for the wheel
-        for (String host : ENGINE_HOSTS) {
-            Favicons.ensure(this, host, () -> { });
+            Ui.clip(fav, Ui.dp(this, 8));
+            Favicons.into(this, ENGINE_HOSTS[i], fav, () -> { });
+            fav.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30), Gravity.CENTER));
+            marks[i] = fav;
         }
-        return box;
+        return choices(ENGINE_NAMES, marks, engineIndex(), i -> Store.setNum(this, "engine", i));
     }
 
+    /** The options side by side, all in sight: one tap picks, and the light moves to the chosen one. */
+    private View choices(String[] names, View[] marks, int current, java.util.function.IntConsumer pick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 14));
+        int[] at = {current};
+        Runnable[] paint = new Runnable[1];
+        for (int i = 0; i < names.length; i++) {
+            final int me = i;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 12));
+            FrameLayout hold = new FrameLayout(this);
+            hold.addView(marks[i]);
+            cell.addView(hold, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 36)));
+            TextView name = Ui.label(this, cap(names[i]), 14, Ui.DIM);
+            name.setSingleLine();
+            name.setPadding(0, Ui.dp(this, 8), 0, 0);
+            cell.addView(name);
+            cell.setOnClickListener(v -> {
+                if (at[0] == me) {
+                    return;
+                }
+                at[0] = me;
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                paint[0].run();
+                hold.setScaleX(0.8f);
+                hold.setScaleY(0.8f);
+                hold.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(new android.view.animation.OvershootInterpolator(2.4f)).start();
+                pick.accept(me);
+            });
+            Ui.press(cell);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1f);
+            cp.leftMargin = i == 0 ? 0 : Ui.dp(this, 8);
+            row.addView(cell, cp);
+        }
+        paint[0] = () -> {
+            for (int i = 0; i < row.getChildCount(); i++) {
+                boolean on = i == at[0];
+                LinearLayout cell = (LinearLayout) row.getChildAt(i);
+                android.graphics.drawable.GradientDrawable bg = Ui.round(on ? Ui.a(Ui.HONEY, 0x2C) : Ui.a(Ui.TEXT, 0x0A), Ui.dp(this, 22));
+                if (on) {
+                    bg.setStroke(Math.round(Ui.dp(this, 3) / 2f), Ui.HONEY);
+                }
+                cell.setBackground(bg);
+                cell.setSelected(on);
+                ((TextView) cell.getChildAt(1)).setTextColor(on ? Ui.TEXT : Ui.DIM);
+            }
+        };
+        paint[0].run();
+        return row;
+    }
+
+    /** Text size with a sample that changes along with the finger; the pages follow when it is lifted. */
     private View sizeRow() {
         int[] zooms = {85, 100, 115, 130, 150};
-        String[] names = {"tiny · 85%", "normal · 100%", "larger · 115%", "big · 130%", "huge · 150%"};
-        FrameLayout box = new FrameLayout(this);
-        Runnable[] paint = new Runnable[1];
-        paint[0] = () -> {
-            int found = 1;
-            for (int i = 0; i < zooms.length; i++) {
-                if (zooms[i] == Store.num(this, "textzoom", 100)) {
-                    found = i;
+        int found = 1;
+        for (int i = 0; i < zooms.length; i++) {
+            if (zooms[i] == Store.num(this, "textzoom", 100)) {
+                found = i;
+            }
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView sample = Ui.label(this, "Pages will read like this", 0, Ui.TEXT);
+        sample.setTextSize(16 * zooms[found] / 100f);
+        sample.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        sample.setSingleLine();
+        top.addView(sample, new LinearLayout.LayoutParams(0, -1, 1f));
+        TextView value = Ui.label(this, zooms[found] + "%", 14, Ui.HONEY);
+        top.addView(value);
+        box.addView(top, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
+        SizeLine line = new SizeLine(this, zooms.length, found, (i, done) -> {
+            sample.setTextSize(16 * zooms[i] / 100f);
+            value.setText(zooms[i] + "%");
+            if (done && Store.num(this, "textzoom", 100) != zooms[i]) {
+                Store.setNum(this, "textzoom", zooms[i]);
+                for (Tab x : allTabs()) {
+                    if (x.web != null) {
+                        x.web.getSettings().setTextZoom(zooms[i]);
+                    }
                 }
             }
-            int at = found;
-            box.removeAllViews();
-            FrameLayout mark = new FrameLayout(this);
-            mark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-            mark.addView(new Icons(this, Icons.TEXTSIZE, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-            LinearLayout row = pickRow(mark, "page size", names[at]);
-            row.setOnClickListener(v -> glassWheel("page size", names, null, at, i -> {
-                Store.setNum(this, "textzoom", zooms[i]);
-                for (Tab x : allTabs()) {
-                    if (x.web != null) {
-                        x.web.getSettings().setTextZoom(zooms[i]);
-                    }
-                }
-                paint[0].run();
-            }));
-            slideRow(row, valueOf(row), names, at, i -> {
-                Store.setNum(this, "textzoom", zooms[i]);
-                for (Tab x : allTabs()) {
-                    if (x.web != null) {
-                        x.web.getSettings().setTextZoom(zooms[i]);
-                    }
-                }
-                paint[0].run();
-            });
-            box.addView(row);
-        };
-        paint[0].run();
+        });
+        line.setContentDescription("text size");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
+        // the first stop lines up with the words above
+        lp.setMargins(-Ui.dp(this, 14), 0, -Ui.dp(this, 14), Ui.dp(this, 4));
+        box.setClipChildren(false);
+        box.addView(line, lp);
         return box;
     }
 
-    /** Screen orientation lock: automatic, portrait or landscape (roll or drag the row). */
+    /** Screen orientation lock: automatic, portrait or landscape, each drawn as the phone in that position. */
     private View orientRow() {
-        String[] names = {"automatic", "portrait", "landscape"};
-        FrameLayout box = new FrameLayout(this);
-        Runnable[] paint = new Runnable[1];
-        paint[0] = () -> {
-            int at = Store.orient(this);
-            box.removeAllViews();
-            FrameLayout mark = new FrameLayout(this);
-            mark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-            mark.addView(new BrowserIcon(this, BrowserIcon.ROTATE, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-            LinearLayout row = pickRow(mark, "screen orientation", names[at]);
-            row.setOnClickListener(v -> glassWheel("screen orientation", names, null, at, i -> {
-                Store.setOrient(this, i);
-                applyOrientation();
-                paint[0].run();
-                toast("screen: " + names[i] + " ✧");
-            }));
-            slideRow(row, valueOf(row), names, at, i -> {
-                Store.setOrient(this, i);
-                applyOrientation();
-                paint[0].run();
-            });
-            box.addView(row);
-        };
-        paint[0].run();
-        return box;
+        BrowserIcon auto = new BrowserIcon(this, BrowserIcon.ROTATE, Ui.HONEY);
+        auto.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28), Gravity.CENTER));
+        return choices(new String[]{"automatic", "portrait", "landscape"}, new View[]{auto, phoneShape(18, 32), phoneShape(32, 18)}, Store.orient(this), i -> {
+            Store.setOrient(this, i);
+            applyOrientation();
+        });
     }
 
-    /** Two switches that go together, one per line. */
-    private void switches(LinearLayout body, View first, View second) {
-        LinearLayout g = group(body);
-        g.addView(first);
-        g.addView(second);
+    private View phoneShape(int wide, int tall) {
+        View v = new View(this);
+        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(Ui.HONEY, 0x30), Ui.dp(this, 5));
+        g.setStroke(Ui.dp(this, 2), Ui.HONEY);
+        v.setBackground(g);
+        v.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(this, wide), Ui.dp(this, tall), Gravity.CENTER));
+        return v;
     }
 
     /**
@@ -8229,6 +8282,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.58f);
@@ -8570,6 +8624,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.55f);
@@ -9140,6 +9195,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.3f);
@@ -9365,6 +9421,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
         win.setDimAmount(0.6f);
@@ -9441,6 +9498,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(root);
         android.view.Window w = d.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(w);
         w.setLayout(-1, -1);
         w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
@@ -9575,22 +9633,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         };
         paint[0].run();
         return box;
-    }
-
-    /** Like pickRow, but with a switch at the end and no caption: the name says it all. */
-    private View switchRow(String icon, String title, boolean on, java.util.function.Consumer<Boolean> change) {
-        LinearLayout row = pickRow(Ui.badge(this, icon, 36, 17, Ui.HONEY, 0), title, "");
-        valueOf(row).setVisibility(View.GONE);
-        row.removeViewAt(row.getChildCount() - 1);
-        Ui.Toggle tg = new Ui.Toggle(this, on);
-        row.addView(tg);
-        row.setOnClickListener(v -> {
-            boolean now = !tg.isOn();
-            tg.set(now, true);
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            change.accept(now);
-        });
-        return row;
     }
 
     private TextView danLabel;
@@ -10063,6 +10105,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         android.view.Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            Motion.window(w);
             w.setLayout(Ui.dp(this, 300), -2);
             w.setWindowAnimations(0);
             android.view.WindowManager.LayoutParams attrs = w.getAttributes();
@@ -10603,6 +10646,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     @Override
     protected void onResume() {
         super.onResume();
+        Motion.apply(this);
         if (!asking) {
             askBattery();
         }

@@ -21,7 +21,7 @@ import java.util.List;
 
 /** Tabs side by side at the top, like on a computer: tap switches, hold (or flick up) closes, + opens another and the fixed button at the end closes the others. */
 final class TabStrip extends FrameLayout {
-    static final int STRIP_DP = 34;
+    static final int STRIP_DP = 40;
     /** How far the finger moves sideways before the tab switches; the address bar uses the same. */
     static final int SWIPE_DP = 20;
 
@@ -109,13 +109,13 @@ final class TabStrip extends FrameLayout {
         row = new LinearLayout(act);
         row.setGravity(Gravity.CENTER_VERTICAL);
         // Padding on the right so the + and the last tab don't end up under the fixed button.
-        row.setPadding(dp(8), dp(3), dp(42), dp(4));
+        row.setPadding(dp(8), dp(3), dp(44), dp(5));
         scroller.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         addView(scroller, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         session = makeSession();
         plus = makePlus();
         closeOthers = makeCloseOthers();
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.END | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.END | Gravity.CENTER_VERTICAL);
         clp.rightMargin = dp(6);
         addView(closeOthers, clp);
         updateBtn = new FrameLayout(act);
@@ -199,6 +199,14 @@ final class TabStrip extends FrameLayout {
                     old[1] = chip;
                 } else {
                     kept.put(t, new Object[]{face, chip});
+                    if (drawnActive != null) {
+                        // a new tab grows into the strip
+                        chip.setAlpha(0f);
+                        chip.setScaleX(0.7f);
+                        chip.setScaleY(0.7f);
+                        chip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240)
+                                .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
+                    }
                 }
             }
             if (cur) {
@@ -251,8 +259,8 @@ final class TabStrip extends FrameLayout {
         FrameLayout v = new FrameLayout(act);
         v.setOnClickListener(x -> act.switchSession());
         Ui.press(v);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(22), dp(20));
-        lp.rightMargin = dp(6);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
+        lp.rightMargin = dp(4);
         v.setLayoutParams(lp);
         return v;
     }
@@ -264,21 +272,23 @@ final class TabStrip extends FrameLayout {
         sessionSet = true;
         sessionAnon = anon;
         session.removeAllViews();
-        session.setBackground(Ui.round(anon ? 0xFFB48EAD : Ui.a(Ui.TEXT, 0x12), dp(10)));
+        session.setBackground(Ui.round(anon ? 0xFFB48EAD : 0, dp(15)));
         session.setContentDescription(anon ? "back to normal tabs" : "go to incognito tabs");
-        session.addView(new Icons(act, anon ? Icons.MASK : Icons.GLOBE, anon ? 0xFF161017 : Ui.TEXT),
-                new FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER));
+        session.addView(new Icons(act, anon ? Icons.MASK : Icons.GLOBE, anon ? 0xFF161017 : Ui.DIM),
+                new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
     }
 
     private View makePlus() {
-        TextView p = Ui.label(act, "+", 17, Ui.HONEY);
-        p.setGravity(Gravity.CENTER);
-        p.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x22), dp(13)));
+        FrameLayout p = new FrameLayout(act);
+        // the x turned becomes a plus, in the same thin stroke as the rest
+        Icons cross = new Icons(act, Icons.CLOSE, Ui.HONEY);
+        cross.setRotation(45f);
+        p.addView(cross, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
         p.setContentDescription("new tab");
         p.setOnClickListener(v -> act.newTabHere());
         Ui.press(p);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(26), dp(26));
-        lp.leftMargin = dp(4);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(32));
+        lp.leftMargin = dp(2);
         lp.gravity = Gravity.CENTER_VERTICAL;
         p.setLayoutParams(lp);
         return p;
@@ -287,9 +297,9 @@ final class TabStrip extends FrameLayout {
     /** At the end of the bar, fixed: closes all tabs except the current one (little broom, so it doesn't look like the tab's close ✕). */
     private View makeCloseOthers() {
         FrameLayout b = new FrameLayout(act);
-        b.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), dp(13)));
+        b.setBackground(Ui.round(Ui.BG, dp(15)));
         b.setContentDescription("close the other tabs");
-        b.addView(new Icons(act, Icons.BROOM, Ui.TEXT), new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER));
+        b.addView(new Icons(act, Icons.BROOM, Ui.DIM), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
         b.setOnClickListener(v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             act.closeOthers();
@@ -355,18 +365,28 @@ final class TabStrip extends FrameLayout {
         });
     }
 
+    /** Background of the current tab: the theme's light coming from the left, over a soft pill. */
+    private android.graphics.drawable.Drawable lit() {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{MoonSky.mix(Ui.BG, Ui.HONEY, 0.36f), MoonSky.mix(Ui.BG, Ui.HONEY, 0.14f)});
+        g.setCornerRadius(dp(16));
+        return g;
+    }
+
     private View chip(Tab tab, boolean current, String lbl, String hostRaw, boolean names) {
         LinearLayout chip = new LinearLayout(getContext());
         chip.setGravity(Gravity.CENTER_VERTICAL);
         // Icon only by default: the phone screen is small. The name is optional (settings › bar).
         // no ✕: holding (or flicking up) closes
-        chip.setPadding(names ? dp(8) : dp(6), 0, names ? dp(9) : dp(6), 0);
-        chip.setBackground(Ui.round(current ? Ui.a(Ui.HONEY, 0x33) : Ui.a(Ui.TEXT, 0x12), dp(15)));
+        chip.setPadding(names ? dp(10) : dp(7), 0, names ? dp(13) : dp(7), 0);
+        // only the current one is lit; the others rest directly on the bar
+        chip.setBackground(current ? lit() : null);
         chip.setOnClickListener(v -> {
             if (tab == act.current()) {
                 return;
             }
-            v.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x33), dp(15)));
+            v.setBackground(lit());
             afterFrame(() -> act.pickTab(tab));
         });
         chip.setOnLongClickListener(v -> {
@@ -379,19 +399,20 @@ final class TabStrip extends FrameLayout {
         FrameLayout nest = new FrameLayout(getContext());
         String host = Tab.noWww(hostRaw);
         if (tab.incognito) {
-            nest.addView(new Icons(act, Icons.MASK, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+            nest.addView(new Icons(act, Icons.MASK, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
         } else if (!host.isEmpty()) {
             ImageView fav = new ImageView(getContext());
             fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Favicons.into(act, host, fav, () -> { });
-            nest.addView(fav, new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER));
+            Ui.clip(fav, dp(5));
+            nest.addView(fav, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
         } else {
-            nest.addView(new Icons(act, Icons.HOME, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(13), dp(13), Gravity.CENTER));
+            nest.addView(new Icons(act, Icons.HOME, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
         }
         if (tab.loading) {
-            nest.addView(new Ring(getContext(), tab.incognito ? Ui.PINK : Ui.HONEY), new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
+            nest.addView(new Ring(getContext(), tab.incognito ? Ui.PINK : Ui.HONEY), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
         }
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(24), dp(24));
         chip.addView(nest, ilp);
 
         if (!names) {
@@ -399,11 +420,11 @@ final class TabStrip extends FrameLayout {
         }
         if (names) {
             TextView name = new TextView(getContext());
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             name.setSingleLine(true);
             name.setIncludeFontPadding(false);
             name.setEllipsize(TextUtils.TruncateAt.END);
-            name.setMaxWidth(current ? dp(120) : dp(84));
+            name.setMaxWidth(current ? dp(150) : dp(92));
             name.setText(lbl);
             name.setTextColor(current ? Ui.TEXT : Ui.a(Ui.TEXT, 0xA0));
             if (current) {
@@ -411,7 +432,7 @@ final class TabStrip extends FrameLayout {
             }
             chip.addView(name);
         }
-        ilp.rightMargin = names ? dp(5) : 0;
+        ilp.rightMargin = names ? dp(7) : 0;
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
         lp.rightMargin = dp(4);
@@ -462,9 +483,11 @@ final class TabStrip extends FrameLayout {
             paint.setAlpha(0x33);
             canvas.drawArc(in, in, getWidth() - in, getHeight() - in, 0f, 360f, false, paint);
             paint.setAlpha(0xFF);
-            float turn = android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f;
+            float turn = (Motion.moving() ? android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f : -90f);
             canvas.drawArc(in, in, getWidth() - in, getHeight() - in, turn, 96f, false, paint);
-            postInvalidateOnAnimation();
+            if (Motion.moving()) {
+                postInvalidateOnAnimation();
+            }
         }
     }
 }

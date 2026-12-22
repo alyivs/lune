@@ -91,7 +91,7 @@ abstract class SceneNotice extends View {
 
     /** Whether the notices move: the person's choice, and the system's "remove animations". */
     static boolean motion(Context c) {
-        return Store.flag(c, "dl_motion", true) && !Store.simple(c) && android.animation.ValueAnimator.areAnimatorsEnabled();
+        return Store.flag(c, "dl_motion", true) && !Store.simple(c) && Motion.moving();
     }
 
     /** No animation at all: each state just replaces the other. */

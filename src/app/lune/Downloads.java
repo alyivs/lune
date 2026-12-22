@@ -875,8 +875,10 @@ final class Downloads {
             }
             p.setShader(gradient);
             if (unknown) {
-                c.drawArc(in, in, getWidth() - in, getHeight() - in, android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f, 90f, false, p);
-                postInvalidateOnAnimation();
+                c.drawArc(in, in, getWidth() - in, getHeight() - in, (Motion.moving() ? android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f : -90f), 90f, false, p);
+                if (Motion.moving()) {
+                    postInvalidateOnAnimation();
+                }
             } else if (part > 0f) {
                 c.drawArc(in, in, getWidth() - in, getHeight() - in, -90f, 360f * part, false, p);
             }

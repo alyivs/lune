@@ -61,13 +61,15 @@ final class TabList extends LinearLayout {
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, dp(26), Gravity.CENTER_VERTICAL | Gravity.START);
         sl.leftMargin = dp(14);
         head.addView(sessions, sl);
-        TextView plus = Ui.label(act, "+", 18, 0xFFFFFFFF);
-        plus.setGravity(Gravity.CENTER);
-        plus.setBackground(Ui.round(0x55000000, dp(15)));
+        FrameLayout plus = new FrameLayout(act);
+        Icons cross = new Icons(act, Icons.CLOSE, Ui.light() ? 0xFFFFFFFF : Ui.BG);
+        cross.setRotation(45f);
+        plus.addView(cross, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        plus.setBackground(Ui.round(Ui.HONEY, dp(17)));
         plus.setContentDescription("new tab");
         plus.setOnClickListener(v -> act.newTabHere());
         Ui.press(plus);
-        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER_VERTICAL | Gravity.END);
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER_VERTICAL | Gravity.END);
         pl.rightMargin = dp(18);
         head.addView(plus, pl);
         addView(head, new LayoutParams(-1, dp(34)));
@@ -108,7 +110,7 @@ final class TabList extends LinearLayout {
             String host = t.url.startsWith("http") ? t.pageHost() : "";
             boolean cur = t == active;
             sig.append(cur ? '*' : '-').append(lbl).append(host)
-                    .append(t.loading ? 'L' : '.').append(t.incognito ? 'i' : 'n').append(t.photo).append('|');
+                    .append(t.loading ? 'L' : '.').append(t.incognito ? 'i' : 'n').append(System.identityHashCode(t.snap)).append('|');
             lbls.add(lbl);
             hosts.add(host);
         }
@@ -192,7 +194,7 @@ final class TabList extends LinearLayout {
 
     private String rowFace(String lbl, String host, Tab tab, boolean current) {
         return lbl + '\n' + Tab.noWww(host) + '\n' + (tab.loading ? '1' : '0') + (tab.incognito ? '1' : '0')
-                + (current ? '1' : '0') + tab.photo;
+                + (current ? '1' : '0') + System.identityHashCode(tab.snap);
     }
 
     /** A single button: shows the mode in use and toggles on each tap. */
@@ -245,33 +247,35 @@ final class TabList extends LinearLayout {
         FrameLayout card = new FrameLayout(act);
         card.setClipChildren(false);
         card.setElevation(dp(current ? 8 : 4));
-        card.setAlpha(current ? 1f : 0.6f);
+        card.setAlpha(current ? 1f : 0.96f);
         card.setScaleX(current ? 1f : 0.97f);
         card.setScaleY(current ? 1f : 0.97f);
 
-        // the photo, covering the card, with a dark veil that grows to the left (where the text goes)
+        // the page itself on the right, melting into the card where the text goes
+        int ground = tab.incognito ? MoonSky.mix(Ui.BG, 0xFFB48EAD, current ? 0.34f : 0.2f)
+                : current ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.26f) : MoonSky.mix(Ui.BG, Ui.TEXT, 0.09f);
         FrameLayout face = new FrameLayout(act);
-        ImageView photo = new ImageView(act);
-        photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (tab.incognito) {
-            photo.setBackgroundColor(Ui.a(Ui.PINK, 0x55));
-        } else if (Ui.THUMBS.length == 0) {
-            photo.setBackgroundColor(Ui.BAR);
-        } else {
-            photo.setImageResource(Ui.thumbAt(tab.photo));
+        face.setBackgroundColor(ground);
+        if (tab.snap != null && !tab.incognito) {
+            ImageView photo = new ImageView(act);
+            photo.setScaleType(ImageView.ScaleType.MATRIX);
+            photo.setImageBitmap(tab.snap);
+            float zoom = dp(210) / (float) tab.snap.getWidth();
+            android.graphics.Matrix mx = new android.graphics.Matrix();
+            mx.setScale(zoom, zoom);
+            photo.setImageMatrix(mx);
+            face.addView(photo, new FrameLayout.LayoutParams(dp(210), -1, Gravity.END));
+            View shade = new View(act);
+            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{ground, Ui.a(ground, 0xB0), Ui.a(ground, 0x40)}));
+            face.addView(shade, new FrameLayout.LayoutParams(dp(211), -1, Gravity.END));
         }
-        face.addView(photo, new FrameLayout.LayoutParams(-1, -1));
-        View shade = new View(act);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xE6000000, 0x99000000, 0x14000000}));
-        face.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         Ui.clip(face, dp(24));
         card.addView(face, new FrameLayout.LayoutParams(-1, -1));
         if (current) {
             View ring = new View(act);
             GradientDrawable rg = new GradientDrawable();
             rg.setCornerRadius(dp(24));
-            rg.setStroke(dp(3), 0xFFFF9EC0);
+            rg.setStroke(Math.round(Ui.dp(act, 3) / 2f), tab.incognito ? 0xFFB48EAD : Ui.HONEY);
             ring.setBackground(rg);
             card.addView(ring, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -284,17 +288,17 @@ final class TabList extends LinearLayout {
         String host = Tab.noWww(hostRaw);
         FrameLayout disc = new FrameLayout(act);
         if (tab.incognito) {
-            disc.setBackground(Ui.round(0x99000000, dp(20)));
-            disc.addView(new Icons(act, Icons.MASK, 0xFFFFFFFF), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+            disc.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), dp(20)));
+            disc.addView(new Icons(act, Icons.MASK, Ui.TEXT), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         } else if (!host.isEmpty()) {
-            disc.setBackground(Ui.round(0x66000000, dp(20)));
+            disc.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), dp(20)));
             ImageView fav = new ImageView(act);
             fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
             fav.setPadding(dp(6), dp(6), dp(6), dp(6));
             disc.addView(fav, new FrameLayout.LayoutParams(-1, -1));
             Favicons.into(act, host, fav, () -> fav.setBackground(act.tile(Favicons.peek(host))));
         } else {
-            disc.setBackground(Ui.round(0x66000000, dp(20)));
+            disc.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), dp(20)));
             disc.addView(new Icons(act, Icons.HOME, Ui.HONEY), new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
         }
         in.addView(disc, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -302,33 +306,30 @@ final class TabList extends LinearLayout {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(VERTICAL);
         col.setPadding(dp(12), 0, dp(8), 0);
-        TextView title = Ui.label(act, lbl, 16, 0xFFFFFFFF);
+        TextView title = Ui.label(act, lbl, 16, Ui.TEXT);
         title.setGravity(Gravity.START);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTypeface(Ui.medium());
-        title.setShadowLayer(dp(4), 0, dp(1), 0xCC000000);
         col.addView(title);
         if (!host.isEmpty()) {
-            TextView s = Ui.label(act, host, 12, 0xB8FFFFFF);
+            TextView s = Ui.label(act, host, 12, Ui.a(Ui.TEXT, 0xB8));
             s.setGravity(Gravity.START);
             s.setSingleLine(true);
             s.setEllipsize(TextUtils.TruncateAt.END);
             s.setPadding(0, dp(1), 0, 0);
-            s.setShadowLayer(dp(4), 0, dp(1), 0xCC000000);
             col.addView(s);
         }
         in.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         if (tab.loading) {
             // loading: a glowing pink dot, no words
-            TextView ld = Ui.label(act, "●", 12, 0xFFFF9EC0);
-            ld.setShadowLayer(dp(6), 0, 0, 0xFFFF6F9F);
+            TextView ld = Ui.label(act, "●", 12, Ui.HONEY);
             in.addView(ld);
         }
         // a small x and a tap closes: besides the swipe, there's this button for those who prefer tapping
         FrameLayout x = new FrameLayout(act);
-        x.setBackground(Ui.round(0x66000000, dp(14)));
-        x.addView(new Icons(act, Icons.CLOSE, 0xDDFFFFFF), new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER));
+        x.setBackground(Ui.round(Ui.a(ground, 0xD0), dp(15)));
+        x.addView(new Icons(act, Icons.CLOSE, Ui.TEXT), new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER));
         x.setContentDescription("close tab");
         x.setOnClickListener(v -> dismiss(wrap, card, tab));
         Ui.press(x);
@@ -357,7 +358,7 @@ final class TabList extends LinearLayout {
         final VelocityTracker[] vt = {null};
         row.setOnTouchListener((v, e) -> {
             final boolean cur = Boolean.TRUE.equals(v.getTag());
-            final float ba = cur ? 1f : 0.6f, bs = cur ? 1f : 0.97f;
+            final float ba = cur ? 1f : 0.96f, bs = cur ? 1f : 0.97f;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     st[0] = e.getRawX();

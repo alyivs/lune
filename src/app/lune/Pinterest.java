@@ -326,6 +326,12 @@ final class Pinterest {
             return (c >> 16 & 255) + "," + (c >> 8 & 255) + "," + (c & 255);
         }
 
+        /** The animations are off (Settings, Appearance). */
+        @JavascriptInterface
+        public boolean still() {
+            return !Store.flag(tab.act, "pin_motion", true) || Store.simple(tab.act) || !Motion.moving();
+        }
+
         @JavascriptInterface
         public void download(String src, String pinId, String key) {
             if (!ok() || src == null || !isImage(src)) {
@@ -835,37 +841,46 @@ final class Pinterest {
             var dim={},SMALL=600;
             var SHEET='<style>'
              +'*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:pan-y;user-select:none;-webkit-user-select:none}.i img{pointer-events:none}'
-             +'.w{position:fixed;inset:0;background:radial-gradient(90% 45% at 0 0,rgba(var(--a),.28),transparent),radial-gradient(90% 45% at 100% 100%,rgba(var(--b),.22),transparent),rgb(var(--bg));font-family:sans-serif;color:rgb(var(--t))}'
+             +'.w{position:fixed;inset:0;background:rgb(var(--bg));font-family:sans-serif;color:rgb(var(--t));animation:rise .34s cubic-bezier(.2,.9,.3,1)}@keyframes rise{from{opacity:0;transform:translateY(36px)}}'
              +'.p{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}'
-             +'.h{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:14px 64px 26px;min-height:58px;background:linear-gradient(rgb(var(--bg)) 35%,rgba(var(--bg),0));pointer-events:none}.h>*{pointer-events:auto}.h .view{position:absolute;right:12px;top:14px}.h .flt{position:absolute;left:12px;top:14px;font:600 12px sans-serif}.ic.lit{background:linear-gradient(120deg,rgb(var(--a)),rgb(var(--b)));color:rgb(var(--k))}.wh{position:absolute;left:8px;bottom:8px;z-index:1;padding:4px 9px;border-radius:12px;background:rgb(var(--k));color:rgb(var(--t));font:500 11px sans-serif}'
-             +'.ic{width:44px;height:44px;border:0;border-radius:50%;background:rgba(var(--a),.16);color:rgb(var(--t));display:flex;align-items:center;justify-content:center;padding:0;flex:none;box-shadow:inset 0 0 0 1px rgba(var(--t),.14);transition:transform .14s}'
-             +'.ic:active{transform:scale(.86);background:rgba(var(--a),.4)}.h .ic{width:40px;height:40px}.ic.clr{color:#ff7a8a;background:rgba(255,122,138,.14)}'
-             +'.g{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:72px 8px 104px;scrollbar-width:none}.g::-webkit-scrollbar{display:none}'
+             // the header is a night sky that melts into the photos
+             +'.h{position:absolute;left:0;right:0;top:0;z-index:2;padding:14px 12px 22px 18px;height:138px;background:radial-gradient(70% 120% at 88% 0,rgba(var(--a),.42),transparent 70%),linear-gradient(rgb(var(--bg)) 72%,rgba(var(--bg),0));pointer-events:none}.h>*{pointer-events:auto}'
+             +'.h::before,.h::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 12% 18%,rgb(var(--t)),transparent),radial-gradient(1.4px 1.4px at 34% 40%,rgb(var(--t)),transparent),radial-gradient(1px 1px at 52% 14%,rgb(var(--t)),transparent),radial-gradient(1.6px 1.6px at 71% 46%,rgb(var(--t)),transparent),radial-gradient(1px 1px at 90% 28%,rgb(var(--t)),transparent);opacity:.7;animation:tw 3.4s ease-in-out infinite alternate}'
+             +'.h::after{transform:scaleX(-1) translateY(9px);animation-delay:-1.7s;animation-duration:4.6s}@keyframes tw{to{opacity:.15}}'
+             +'.ti{position:absolute;left:20px;top:15px;font:400 27px/40px serif;color:rgb(var(--t));z-index:1}.h .view{position:absolute;right:12px;top:14px;z-index:1}.h .flt{position:absolute;right:58px;top:14px;z-index:1;font:600 12px sans-serif}'
+             +'.ic{width:44px;height:44px;border:0;border-radius:50%;background:none;color:rgb(var(--t));display:flex;align-items:center;justify-content:center;padding:0;flex:none;transition:transform .16s,background .2s}'
+             +'.ic:active{transform:scale(.84);background:rgba(var(--a),.3)}.h .ic{width:42px;height:42px}.ic.lit{background:rgb(var(--a));color:rgb(var(--k))}.ic.clr{color:#ff7a8a}'
+             +'.wh{position:absolute;left:8px;bottom:8px;z-index:1;padding:4px 9px;border-radius:12px;background:rgba(var(--k),.86);color:rgb(var(--t));font:500 11px sans-serif}'
+             +'.g{position:relative;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:122px 8px 116px;scrollbar-width:none}.g::-webkit-scrollbar{display:none}'
              +'.cols{position:relative}.cols .c{position:absolute}.cols .i{height:100%}'
-             +'.i{position:relative;width:100%;height:0;border-radius:18px;overflow:hidden;background:rgba(var(--t),.07)}'
-             +'.i::after{content:"";position:absolute;inset:0;background:rgba(var(--bg),.62)}.c.on .i::after{opacity:0}'
-             +'.i img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}'
-             +'.g.v{display:flex;flex-direction:column;gap:12px;scroll-snap-type:y mandatory;scroll-padding:72px 0 104px;padding:72px 12px 104px}'
+             // what stays out shrinks and fades; what goes is whole
+             +'.i{position:relative;width:100%;height:0;border-radius:20px;overflow:hidden;background:rgba(var(--t),.07);transform:scale(.9);opacity:.42;transition:transform .26s cubic-bezier(.3,1.5,.5,1),opacity .2s}.c.on .i{transform:none;opacity:1}.c:active .i{transform:scale(.95)}'
+             +'.i img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .22s}.i img.wait{opacity:0}'
+             +'.first .c{animation:in .42s cubic-bezier(.2,.9,.3,1) backwards}@keyframes in{from{opacity:0;transform:translateY(44px) scale(.92)}}'
+             +'.g.v{display:flex;flex-direction:column;gap:12px;scroll-snap-type:y mandatory;scroll-padding:122px 0 116px;padding:122px 12px 116px}'
              +'.g.v .c{flex:none;height:100%;width:100%;margin:0;scroll-snap-align:start;scroll-snap-stop:always}'
              +'.g.v .i{height:100%!important;padding-top:0!important;border-radius:28px}'
              +'.g.v .i img{object-fit:contain}.g.v .m{width:44px;height:44px;right:14px;top:14px}'
              +'.pos{position:absolute;left:16px;top:16px;z-index:1;background:rgba(var(--bg),.78);color:rgb(var(--t));font:500 13px sans-serif;padding:6px 13px;border-radius:15px;display:none}.g.v .pos{display:block}'
-             +'.tb{display:flex;gap:3px;padding:4px;border-radius:22px;background:rgba(var(--k),.94);box-shadow:inset 0 0 0 1px rgba(var(--t),.14),0 6px 18px rgba(0,0,0,.25)}'
-             +'.tb button{border:0;border-radius:18px;height:36px;min-width:56px;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:7px;background:none;color:rgb(var(--s));font:500 14px sans-serif;white-space:nowrap}'
-             +'.tb button.on{background:linear-gradient(120deg,rgb(var(--a)),rgb(var(--b)));color:rgb(var(--k))}'
-             +'.m{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;color:transparent;display:flex;align-items:center;justify-content:center;z-index:1;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85),0 0 0 1px rgba(0,0,0,.18)}.m svg{width:60%;height:60%}.c.on .m{background:linear-gradient(135deg,rgb(var(--a)),rgb(var(--b)));color:rgb(var(--k));box-shadow:0 2px 6px rgba(0,0,0,.3)}.pp .m{animation:pop .14s cubic-bezier(.3,1.8,.5,1)}@keyframes pop{from{transform:scale(.7)}to{transform:none}}'
-             +'.dn{position:absolute;left:8px;bottom:8px;z-index:1;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgb(var(--k));color:rgb(var(--a));box-shadow:inset 0 0 0 1px rgba(var(--a),.5)}.dn svg{width:18px;height:18px}'
-             +'.d{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:34px 0 16px;display:flex;justify-content:center;pointer-events:none;background:linear-gradient(rgba(var(--bg),0),rgba(var(--bg),.9))}'
-             +'.dk{pointer-events:auto;display:flex;align-items:center;gap:8px;padding:7px;border-radius:32px;background:linear-gradient(120deg,rgba(var(--a),.22),rgba(var(--b),.12)),rgb(var(--k));box-shadow:inset 0 0 0 1px rgba(var(--t),.16),0 8px 22px rgba(0,0,0,.35)}'
-             +'.go{min-width:104px;height:48px;padding:0 22px;border:0;border-radius:24px;background:linear-gradient(120deg,rgb(var(--a)),rgb(var(--b)));color:rgb(var(--k));display:flex;align-items:center;justify-content:center;gap:9px;font:600 18px sans-serif;box-shadow:0 6px 18px rgba(var(--a),.45),inset 0 1px 0 rgba(255,255,255,.45);transition:transform .14s}'
-             +'.go:active{transform:scale(.94)}.go:disabled,.fg:disabled{opacity:.4;box-shadow:none}.go svg{width:21px;height:21px}'
-             +'.fg{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(var(--t),.12);color:rgb(var(--t));font:500 14px sans-serif;white-space:nowrap}.fg.s{display:flex}.mine .inv{display:none}'
+             +'.tb{position:absolute;left:12px;top:66px;display:flex;gap:4px;z-index:1}'
+             +'.tb button{border:0;border-radius:18px;height:36px;padding:0 14px;display:flex;align-items:center;gap:7px;background:none;color:rgba(var(--t),.68);font:500 14px sans-serif;white-space:nowrap;transition:background .2s,color .2s}.tb b{font-weight:500;opacity:.66}'
+             +'.tb button.on{background:rgba(var(--a),.26);color:rgb(var(--t))}'
+             +'.m{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;color:transparent;display:flex;align-items:center;justify-content:center;z-index:1;box-shadow:inset 0 0 0 2px rgba(255,255,255,.9),0 0 0 1px rgba(0,0,0,.18)}.m svg{width:58%;height:58%}.c.on .m{background:rgb(var(--a));color:rgb(var(--k));box-shadow:0 2px 8px rgba(0,0,0,.35)}.pp .m{animation:pop .34s cubic-bezier(.3,1.9,.5,1)}@keyframes pop{from{transform:scale(.3) rotate(-40deg)}}'
+             +'.dn{position:absolute;left:8px;bottom:8px;z-index:1;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgb(var(--k));color:rgb(var(--a))}.dn svg{width:18px;height:18px}'
+             +'.d{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:44px 0 18px;display:flex;justify-content:center;pointer-events:none;background:linear-gradient(rgba(var(--bg),0),rgb(var(--bg)))}'
+             +'.dk{pointer-events:auto;display:flex;align-items:center;gap:4px;padding:6px;border-radius:32px;background:rgb(var(--k));box-shadow:0 10px 30px rgba(0,0,0,.4);animation:dock .5s .12s cubic-bezier(.2,1.3,.4,1) backwards}@keyframes dock{from{transform:translateY(90px)}}'
+             +'.go{position:relative;overflow:hidden;height:52px;padding:0 24px 0 20px;border:0;border-radius:26px;background:rgb(var(--a));color:rgb(var(--k));display:flex;align-items:center;justify-content:center;gap:9px;font:600 16px sans-serif;transition:transform .16s,opacity .2s}'
+             +'.go::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);animation:shine 4.5s 1s infinite}@keyframes shine{0%{left:-40%}22%,100%{left:120%}}'
+             +'.go:active{transform:scale(.94)}.go:disabled,.fg:disabled{opacity:.4}.go:disabled::after{display:none}.go svg{width:21px;height:21px}.go span{display:inline-block;min-width:1ch}'
+             +'.fg{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:rgb(var(--t))}.fg.s{display:flex}.mine .inv{display:none}'
              +'</style>';
             var SIMPLE=''
              +'.w{background:rgb(var(--bg))}*{animation:none!important;transition:none!important}'
-             +'.i,.g.v .i{border-radius:8px}'
-             +'.ic,.dk,.tb{background:rgb(var(--k));box-shadow:none}.m,.go,.tb button.on,.pg u{background:rgb(var(--a));box-shadow:none}'
+             +'.i,.g.v .i{border-radius:8px}.h::before,.h::after,.go::after{display:none}'
+             +'.dk{box-shadow:none}'
              ;
+            // With the animations off: everything in place, right away.
+            var STILL='*,*::before,*::after{animation:none!important;transition:none!important}.go::after{display:none}';
             // What was unchecked is kept: closing and opening the screen does not re-check it.
             var off={};
             function pick(items){
@@ -873,9 +888,10 @@ final class Pinterest {
              // The outer element has to sit above Pinterest's own bar.
              host.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647';
              var sh=host.attachShadow({mode:'open'});
-             var css=SHEET;try{if(NeonPin.simple())css=SHEET.replace('</style>',SIMPLE+'</style>');css=css.replace('<style>','<style>:host{'+NeonPin.colors()+'}');}catch(e){}
-             sh.innerHTML=css+'<div class="w"><div class="p"><div class="h"><button class="ic flt" aria-label="List small ones"></button><div class="tb"></div><button class="ic view" aria-label="Switch between grid and feed"></button></div><div class="g"></div><div class="d"><div class="dk"><button class="ic all" aria-label="Select or deselect all"></button><button class="ic inv" aria-label="Invert selection">'+I_INV+'</button><button class="fg" aria-label="Forget selected">'+I_BACK+'</button><button class="go"></button><button class="ic clr" aria-label="Clear list">'+I_TRASH+'</button></div></div></div></div>';
-             var w=sh.querySelector('.w'),g=sh.querySelector('.g'),go=sh.querySelector('.go'),fg=sh.querySelector('.fg'),all=sh.querySelector('.all'),clr=sh.querySelector('.clr'),inv=sh.querySelector('.inv'),tb=sh.querySelector('.tb'),view=sh.querySelector('.view'),flt=sh.querySelector('.flt');
+             var still=false;try{still=NeonPin.still();}catch(e){}
+             var css=SHEET;try{if(NeonPin.simple())css=SHEET.replace('</style>',SIMPLE+'</style>');if(still)css=css.replace('</style>',STILL+'</style>');css=css.replace('<style>','<style>:host{'+NeonPin.colors()+'}');}catch(e){}
+             sh.innerHTML=css+'<div class="w"><div class="p"><div class="h"><div class="ti"></div><button class="ic flt" aria-label="List small ones"></button><div class="tb"></div><button class="ic view" aria-label="Switch between grid and feed"></button></div><div class="g"></div><div class="d"><div class="dk"><button class="ic all" aria-label="Select or deselect all"></button><button class="ic inv" aria-label="Invert selection">'+I_INV+'</button><button class="fg" aria-label="Forget selected">'+I_BACK+'</button><button class="go"></button><button class="ic clr" aria-label="Clear list">'+I_TRASH+'</button></div></div></div></div>';
+             var w=sh.querySelector('.w'),g=sh.querySelector('.g'),go=sh.querySelector('.go'),fg=sh.querySelector('.fg'),all=sh.querySelector('.all'),clr=sh.querySelector('.clr'),inv=sh.querySelector('.inv'),tb=sh.querySelector('.tb'),view=sh.querySelector('.view'),flt=sh.querySelector('.flt'),ti=sh.querySelector('.ti');
              var sel=items.map(function(it){return !done[it.k]&&!off[it.k];}),cells=[];
              var nDone=items.filter(function(it){return !!done[it.k];}).length,tab=nDone===items.length&&nDone?1:0;
              // 0 new, 1 already downloaded, 2 small (only with the filter on; it is just a list, they stay in the new ones)
@@ -891,16 +907,17 @@ final class Pinterest {
              function upd(){
               var n=0,tot=0,all_=0;
               for(var i=0;i<items.length;i++){if(sel[i]){all_++;delete off[items[i].k];}else off[items[i].k]=1;if(vis(i)){tot++;if(sel[i])n++;}}
-              num.textContent=all_;go.disabled=!all_;
+              if(num.textContent!==''+all_){num.textContent=all_;if(!still&&num.animate)num.animate([{transform:'translateY(9px)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'});}go.disabled=!all_;
+              ti.textContent=all_?all_+' of '+items.length+' chosen':'Nothing chosen';
               fg.disabled=!n;
               var a_=n===tot;if(all.__a!==a_){all.__a=a_;all.innerHTML=a_?I_ALL:I_NONE;}
              }
              // The photo changes first; the numbers come right after, without holding the tap.
              var lt=0;function later(){if(!lt)lt=requestAnimationFrame(function(){setTimeout(function(){lt=0;upd();},0);});}
              function heads(){
-              var H=['New','Downloaded','Small'],I=[I_NEW,I_MINE,I_SMALL],nS=fon?count(2):0;
+              var H=['New','Downloaded','Small'],nS=fon?count(2):0;
               tb.innerHTML=tabs_().map(function(t){
-               return '<button data-t="'+t+'" class="t'+t+(tab===t?' on':'')+'" aria-label="'+H[t]+'">'+I[t]+(t===2?'<span>'+(tab===2?'small ':'')+nS+'</span>':t===1&&tab===1?'<span>downloaded</span>':'')+'</button>';
+               return '<button data-t="'+t+'" class="t'+t+(tab===t?' on':'')+'" aria-label="'+H[t]+'">'+H[t]+' <b>'+(t===2?nS:t===1?nDone:items.length-nDone)+'</b></button>';
               }).join('');
               fltPaint();
               fg.className='fg'+(tab===1?' s':'');fg.parentNode.className='dk'+(tab===1?' mine':'');
@@ -932,13 +949,36 @@ final class Pinterest {
               else NeonPin.measureStop();
              });
              function repaint(){for(var i=0;i<cells.length;i++)paint(i);upd();}
-             go.innerHTML=ICON+'<span></span>';var num=go.querySelector('span');
-             function close(){window.removeEventListener('popstate',close);NeonPin.measureStop();host.remove();NeonPin.sheet(false);}
+             go.innerHTML=ICON+'<i style="font-style:normal">Download</i><span></span>';var num=go.querySelector('span');
+             var closed=false;
+             function close(){
+              if(closed)return;closed=true;
+              window.removeEventListener('popstate',close);NeonPin.measureStop();NeonPin.sheet(false);
+              if(still||!w.animate){host.remove();return;}
+              host.style.pointerEvents='none';
+              w.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(40px)'}],{duration:170,easing:'ease-in',fill:'forwards'});
+              setTimeout(function(){host.remove();},170);
+             }
+             // The chosen photos in view fly into the button, one after the other, and the screen closes behind them.
+             function fly(then){
+              if(still||!w.animate||mode==='row'){then();return;}
+              var b=go.getBoundingClientRect(),bx=b.left+b.width/2,by=b.top+b.height/2,k=0;
+              for(var i=0;i<cells.length&&k<24;i++){
+               var c=cells[i];if(!c||!sel[i])continue;
+               var r=c.getBoundingClientRect();if(r.bottom<60||r.top>innerHeight)continue;
+               c.style.zIndex=5;
+               c.animate([{transform:'none',opacity:1},{transform:'translate('+(bx-r.left-r.width/2)+'px,'+(by-r.top-r.height/2)+'px) scale(.08)',opacity:.5}],{duration:430,delay:k*16,easing:'cubic-bezier(.5,0,.8,.5)',fill:'forwards'});
+               k++;
+              }
+              go.animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:300,delay:330+k*16});
+              setTimeout(then,k?500+k*16:0);
+             }
              // Only what is near the view exists on screen: positions are calculations, and photos come and go as you scroll.
              var buildId=0,place=null,top_=0,mute=0,held=-1,COLS=3;try{COLS=Math.min(4,Math.max(2,+localStorage.getItem('b2cols')||3));}catch(e){}
              function cell(i,num_,tot){
               var it=items[i],c=document.createElement('div'),f=document.createElement('div'),im=document.createElement('img'),m=document.createElement('span');
               im.decoding='async';if(mode==='row')im.loading='lazy';im.src=mode==='row'?(it.src||it.thumb):COLS===2?it.thumb.replace('/236x/','/474x/'):it.thumb;
+              if(!still&&!im.complete){im.className='wait';im.onload=im.onerror=function(){im.className='';};}
               m.className='m';m.innerHTML=CHECK;f.className='i';f.appendChild(im);f.appendChild(m);
               if(mode==='row'){var po=document.createElement('span');po.className='pos';po.textContent=num_+' / '+tot;f.appendChild(po);}
               if(done[it.k]){var dn=document.createElement('span');dn.className='dn';dn.innerHTML=I_MINE;f.appendChild(dn);}
@@ -967,7 +1007,7 @@ final class Pinterest {
               var token=++buildId,list=[];
               for(var i=0;i<items.length;i++)if(vis(i))list.push(i);
               if(mode==='grid'){
-               var gap=7,w_=(g.clientWidth-16-gap*(COLS-1))/COLS,colH=[],box=document.createElement('div');box.className='cols';top_=72;
+               var gap=7,w_=(g.clientWidth-16-gap*(COLS-1))/COLS,colH=[],box=document.createElement('div');box.className='cols';top_=122;
                for(var z=0;z<COLS;z++)colH.push(0);
                place={w:w_,box:box,list:list.map(function(i){
                 var it=items[i],ratio=it.w&&it.h?Math.min(1.9,Math.max(0.6,it.h/it.w)):1,k=0;
@@ -1004,7 +1044,7 @@ final class Pinterest {
              }
              function edge(){
               if(!drag){roll=0;return;}
-              var h=innerHeight,up=120-ly,dn=ly-(h-130),v=up>0?-up:dn>0?dn:0;
+              var h=innerHeight,up=170-ly,dn=ly-(h-130),v=up>0?-up:dn>0?dn:0;
               if(v){g.scrollTop+=Math.max(-22,Math.min(22,v*0.22));mark(at(lx,ly));}
               roll=requestAnimationFrame(edge);
              }
@@ -1083,10 +1123,16 @@ final class Pinterest {
              clr.addEventListener('click',function(){off={};bag.clear();badge();close();NeonPin.toast('nice clean list ✧');});
              go.addEventListener('click',function(){
               var l=[];items.forEach(function(it,i){if(sel[i]){l.push([it.src,it.k]);done[it.k]=1;}});var n=l.length;
-              close();if(n)NeonPin.downloadAll(JSON.stringify(l));badge();NeonPin.toast(n?('going to fetch '+n+(n==1?' little find':' little finds')+' ♡'):'you did not pick anything, huh');marks();
+              if(closed||go.__sent)return;go.__sent=1;
+              if(n)NeonPin.downloadAll(JSON.stringify(l));badge();fly(close);NeonPin.toast(n?('going to fetch '+n+(n==1?' little find':' little finds')+' ♡'):'you did not pick anything, huh');marks();
              });
              window.addEventListener('popstate',close);
              document.documentElement.appendChild(host);NeonPin.sheet(true);build();if(fon)ask();
+             if(!still){
+              // only on opening: the photos arrive in a cascade
+              g.classList.add('first');var q0=0;cells.forEach(function(c){if(c)c.style.animationDelay=Math.min(q0++,16)*30+'ms';});
+              setTimeout(function(){g.classList.remove('first');},1000);
+             }
             }
             function visibleItems(){
              var imgs=document.querySelectorAll('img[src*="pinimg.com"],img[srcset*="pinimg.com"]'),out=[],seen={};

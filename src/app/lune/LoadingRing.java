@@ -57,9 +57,11 @@ final class LoadingRing extends View {
         }
         paint.setShader(spin);
         canvas.save();
-        canvas.rotate(android.os.SystemClock.uptimeMillis() % 850L / 850f * 360f, c, c);
+        canvas.rotate((Motion.moving() ? android.os.SystemClock.uptimeMillis() % 850L / 850f * 360f : -90f), c, c);
         canvas.drawArc(line, line, getWidth() - line, getHeight() - line, 20f, 320f, false, paint);
         canvas.restore();
-        postInvalidateOnAnimation();
+        if (Motion.moving()) {
+            postInvalidateOnAnimation();
+        }
     }
 }

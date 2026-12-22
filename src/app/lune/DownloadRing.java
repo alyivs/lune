@@ -64,11 +64,13 @@ final class DownloadRing extends FrameLayout {
         canvas.drawOval(in, in, w, h, paint);
         if (unknown) {
             paint.setColor(color);
-            canvas.drawArc(in, in, w, h, android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f, 90f, false, paint);
-            postInvalidateOnAnimation();
+            canvas.drawArc(in, in, w, h, (Motion.moving() ? android.os.SystemClock.uptimeMillis() % 900L / 900f * 360f : -90f), 90f, false, paint);
+            if (Motion.moving()) {
+                postInvalidateOnAnimation();
+            }
             return;
         }
-        if (Math.abs(target - shown) < 0.004f) {
+        if (!Motion.moving() || Math.abs(target - shown) < 0.004f) {
             shown = target;
         } else {
             shown += (target - shown) * 0.16f;

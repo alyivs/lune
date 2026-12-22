@@ -14,7 +14,7 @@ import java.util.Set;
  */
 final class MyDefault {
     private static final Set<String> KEYS = new HashSet<>(Arrays.asList(
-            "ads", "dark", "dark_light", "danger", "simple", "theme4", "dl_stay", "dl_tag9", "dl_motion", "nh_name", "homepic",
+            "ads", "dark", "dark_light", "danger", "simple", "theme4", "dl_stay", "dl_tag9", "dl_motion", "motion", "pin_motion", "nh_name", "homepic",
             "tr_lang", "auto_translate", "site_rules", "engine", "textzoom", "topbar", "hidemode",
             "clipmode", "clippos", "clipstay", "fake_zone", "reader_font", "reader_theme",
             "danbooru_columns", "danbooru_ratings", "pop_mix", "pop_dice", "pin_size"));

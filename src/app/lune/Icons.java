@@ -144,12 +144,11 @@ final class Icons extends View {
                 canvas.drawPath(path, stroke);
                 break;
             case MOON:
-                path.moveTo(s * 0.57f, s * 0.23f);
-                rect.set(s * 0.23f, s * 0.22f, s * 0.77f, s * 0.78f);
-                path.arcTo(rect, -70f, 240f, false);
-                rect.set(s * 0.38f, s * 0.22f, s * 0.78f, s * 0.62f);
-                path.arcTo(rect, 130f, -155f, false);
-                path.close();
+                // a full moon with a bite taken out of its upper right
+                path.addCircle(s * 0.5f, s * 0.5f, s * 0.29f, Path.Direction.CW);
+                Path bite = new Path();
+                bite.addCircle(s * 0.65f, s * 0.37f, s * 0.25f, Path.Direction.CW);
+                path.op(bite, Path.Op.DIFFERENCE);
                 canvas.drawPath(path, stroke);
                 break;
             case DOWNLOAD:
