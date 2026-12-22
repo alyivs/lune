@@ -3324,34 +3324,25 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }
     }
 
-    /** Next to the "pinterest" title, just a symbol: the dot the size of the buttons. Tap and pick in the wheel. */
-    private void pinSizeChip(LinearLayout head) {
-        FrameLayout chip = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable ring = Ui.round(Ui.a(Ui.ACCENT, 0x16), Ui.dp(this, 14));
-        ring.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.ACCENT, 0x70));
-        chip.setBackground(ring);
-        View dot = new View(this);
-        dot.setBackground(Ui.round(Ui.ACCENT, Ui.dp(this, 10)));
-        chip.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8), Gravity.CENTER));
+    /** Size of the floating buttons on Pinterest: the dot in front is as big as the choice. */
+    private View pinSizeRow() {
+        FrameLayout box = new FrameLayout(this);
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
             int at = pinSize();
-            // the inner dot grows with the picked size
-            int d = Ui.dp(this, 6 + at * 4);
-            dot.setLayoutParams(new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
-            chip.setContentDescription("button size: " + PIN_SIZE_NAMES[at]);
-            chip.setOnClickListener(v -> glassWheel("button size", PIN_SIZE_NAMES, null, at, i -> {
+            box.removeAllViews();
+            View dot = new View(this);
+            dot.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 12)));
+            LinearLayout row = pickRow(sized(dot, 8 + at * 4), "button size", PIN_SIZE_NAMES[at]);
+            row.setOnClickListener(v -> glassWheel("button size", PIN_SIZE_NAMES, null, at, i -> {
                 Store.setNum(this, "pin_size", i);
                 sizePinButtons();
                 paint[0].run();
             }));
+            box.addView(row);
         };
         paint[0].run();
-        Ui.press(chip);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28));
-        lp.leftMargin = 0;
-        lp.rightMargin = Ui.dp(this, 10);
-        head.addView(chip, 2, lp);
+        return box;
     }
 
     private void pinSearch() {
@@ -5447,6 +5438,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Menu switch: a round button that fills with the theme's color, with the name underneath. */
     private View menuChip(int icon, String label, boolean enabled, boolean on, java.util.function.Consumer<Boolean> change) {
+        return menuChip((lit, color) -> new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, color), label, enabled, on, change);
+    }
+
+    /** drawing: the icon for a state (lit or not) in a color. */
+    private View menuChip(java.util.function.BiFunction<Boolean, Integer, View> drawing, String label, boolean enabled, boolean on,
+            java.util.function.Consumer<Boolean> change) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -5463,7 +5460,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             boolean lit = state[0];
             dot.removeAllViews();
             dot.setBackground(Ui.round(lit ? Ui.HONEY : Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 27)));
-            dot.addView(new Icons(this, icon == Icons.STAR && lit ? Icons.STAR_ON : icon, lit ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT),
+            dot.addView(drawing.apply(lit, lit ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT),
                     new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
             name.setTextColor(lit ? Ui.TEXT : Ui.DIM);
             c.setSelected(lit);
@@ -6659,64 +6656,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         floatingSheet(header, body, 66);
     }
 
-    private LinearLayout pinLineBox() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4));
-        box.setBackground(siteCard());
-        return box;
-    }
-
-    /** Section title of the lock: little gradient mark, name and a thin line fading to the right. */
-    private void siteSection(LinearLayout body, String name) {
-        sectionColor = Ui.ACCENT;
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 7));
-        View mark = new View(this);
-        android.graphics.drawable.GradientDrawable mg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.ACCENT, Ui.a(Ui.PINK, 0xC0)});
-        mg.setCornerRadius(Ui.dp(this, 2));
-        mark.setBackground(mg);
-        head.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 3), Ui.dp(this, 12)));
-        TextView t = Ui.label(this, name, 11, Ui.ACCENT);
-        t.setTypeface(Ui.mediumBold());
-        t.setLetterSpacing(0.16f);
-        t.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        t.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 10), 0);
-        head.addView(t);
-        head.addView(sectionLine(true), new LinearLayout.LayoutParams(0, Math.max(1, Ui.dp(this, 1) / 2), 1f));
-        body.addView(head);
-    }
-
-    private View sectionLine(boolean right) {
-        View line = new View(this);
-        line.setBackground(new android.graphics.drawable.GradientDrawable(
-                right ? android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT
-                        : android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT,
-                new int[]{Ui.a(Ui.ACCENT, 0x70), Ui.a(Ui.ACCENT, 0)}));
-        return line;
-    }
-
-    private android.graphics.drawable.GradientDrawable siteCard() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{mix(Ui.BAR, Ui.ACCENT, 0.10f), mix(Ui.BAR, Ui.BG, 0.45f)});
-        g.setCornerRadius(Ui.dp(this, 22));
-        g.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.ACCENT, 0x30));
-        return g;
-    }
-
-    /** Line between the rows of a card, starting after the icon. */
-    private void siteDividers(LinearLayout card) {
-        android.graphics.drawable.GradientDrawable hair = new android.graphics.drawable.GradientDrawable();
-        hair.setColor(Ui.a(Ui.TEXT, 0x10));
-        hair.setSize(1, Math.max(1, Ui.dp(this, 1) / 2));
-        card.setDividerDrawable(new android.graphics.drawable.InsetDrawable(hair, Ui.dp(this, 44), 0, 0, 0));
-        card.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
-    }
-
     /** Settings for this site only: the general ones and, on Pinterest, each of its features. */
     private void showSite() {
         if (cur == null || !cur.url.startsWith("http")) {
@@ -6730,103 +6669,88 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
         int rr = Ui.dp(this, 30);
-        int pad = Ui.dp(this, 14);
+        int pad = Ui.dp(this, 24);
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackground(Ui.round(Ui.BAR, rr));
+        sheet.setBackground(Ui.round(MoonSky.ground(), rr));
         sheet.setClickable(true);
-        sheet.setElevation(Ui.dp(this, 16));
-        sheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight() + rr, rr);
-            }
-        });
+        sheet.setElevation(Ui.dp(this, 20));
+        sheet.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         sheet.setClipToOutline(true);
-        View grab = new View(this);
-        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x4A), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 4));
-        gp.gravity = Gravity.CENTER_HORIZONTAL;
-        gp.topMargin = Ui.dp(this, 10);
-        sheet.addView(grab, gp);
-        // who it is: the icon in a soft halo, the name and the connection seal
+        // who it is, under the same sky as the menu
+        MoonSky sky = new MoonSky(this, false);
         LinearLayout who = new LinearLayout(this);
-        who.setGravity(Gravity.CENTER);
-        who.setPadding(pad, Ui.dp(this, 14), pad, Ui.dp(this, 10));
-        FrameLayout halo = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{Ui.a(Ui.ACCENT, 0x30), Ui.a(Ui.PINK, 0x18)});
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setStroke(Math.max(1, Ui.dp(this, 1)), Ui.a(Ui.ACCENT, 0x66));
-        halo.setBackground(ring);
-        halo.addView(siteIcon(site, "▣", true), new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
-        who.addView(halo, new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 54)));
+        who.setGravity(Gravity.CENTER_VERTICAL);
+        who.addView(siteIcon(site, "▣", false), new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        TextView title = Ui.label(this, site, 18, Ui.TEXT);
+        TextView title = Ui.label(this, site, 22, Ui.TEXT);
         title.setGravity(Gravity.START);
         title.setSingleLine();
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setTypeface(Ui.medium());
-        title.setLetterSpacing(0.01f);
-        names.addView(title, new LinearLayout.LayoutParams(-2, -2));
+        title.setTypeface(Ui.serif());
+        names.addView(title);
         boolean safe = t.url.startsWith("https://");
         int danger = Ui.light() ? 0xFFC0395A : 0xFFFF7A8A;
-        int tone = safe ? Ui.ACCENT : danger;
-        TextView lockNote = Ui.label(this, safe ? "✓  secure connection" : "!  connection without protection", 11, tone);
-        lockNote.setGravity(Gravity.CENTER);
-        lockNote.setTypeface(Ui.medium());
-        android.graphics.drawable.GradientDrawable pill = Ui.round(Ui.a(tone, 0x1C), Ui.dp(this, 11));
-        pill.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(tone, 0x55));
-        lockNote.setBackground(pill);
-        lockNote.setPadding(Ui.dp(this, 10), Ui.dp(this, 3), Ui.dp(this, 10), Ui.dp(this, 3));
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2);
-        np.topMargin = Ui.dp(this, 4);
-        names.addView(lockNote, np);
-        who.addView(names, new LinearLayout.LayoutParams(-2, -2));
-        sheet.addView(who, new LinearLayout.LayoutParams(-1, -2));
-        View hair = new View(this);
-        hair.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(Ui.ACCENT, 0x00), Ui.a(Ui.ACCENT, 0x45), Ui.a(Ui.ACCENT, 0x00)}));
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
-        hp.setMargins(Ui.dp(this, 18), 0, Ui.dp(this, 18), Ui.dp(this, 2));
-        sheet.addView(hair, hp);
+        TextView lockNote = Ui.label(this, (safe ? "Secure connection" : "Connection without protection")
+                + (t.blocked > 0 ? ", " + t.blocked + " blocked" : ""), 13, safe ? Ui.a(Ui.TEXT, 0xB4) : danger);
+        lockNote.setGravity(Gravity.START);
+        lockNote.setSingleLine();
+        lockNote.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        lockNote.setPadding(0, Ui.dp(this, 2), 0, 0);
+        names.addView(lockNote);
+        who.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-1, -1);
+        wp.setMargins(pad, 0, Ui.dp(this, 118), 0);
+        sky.addView(who, wp);
+        sheet.addView(sky, new LinearLayout.LayoutParams(-1, Ui.dp(this, 112)));
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(pad, Ui.dp(this, 2), pad, Ui.dp(this, 18));
+        body.setPadding(pad, Ui.dp(this, 6), pad, Ui.dp(this, 20));
         ScrollView sv = new ScrollView(this);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setVerticalFadingEdgeEnabled(true);
+        sv.setFadingEdgeLength(Ui.dp(this, 28));
+        sv.setOnScrollChangeListener((v, x, y, ox, oy) -> sky.shift(-Math.min(Ui.dp(this, 26), y * 0.12f)));
         sv.addView(body);
         sheet.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        siteSection(body, "this page");
-        LinearLayout general = ruleRows(t, SiteRules.GENERAL, SiteRules.GENERAL_NAMES, new String[]{"ads", "dark", "desktop", "js", "noimg"});
-        general.addView(row("login", "keep login", Logins.has(this, Tab.host(t.url)), on -> {
-            Logins.set(this, Tab.host(t.url), on);
-            toast(on ? "the login here stays, even when clearing ♡" : "clearing takes the login from here ✧");
-        }));
-        siteDividers(general);
-        body.addView(general);
-        siteSection(body, "permissions");
-        LinearLayout perms = new LinearLayout(this);
-        perms.setOrientation(LinearLayout.VERTICAL);
-        perms.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4));
-        perms.setBackground(siteCard());
-        for (String kind : SitePrompts.KINDS_ALL) {
-            perms.addView(permRow(t.url, kind));
+        // how this site is shown: everything in sight, three per line
+        String[] ruleIcons = {"ads", "dark", "desktop", "js", "noimg"};
+        String[] ruleNames = {"No ads", "Dark", "Desktop", "JavaScript", "No images"};
+        LinearLayout line = null;
+        for (int i = 0; i <= SiteRules.GENERAL.length; i++) {
+            if (i % 3 == 0) {
+                line = new LinearLayout(this);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+                llp.topMargin = Ui.dp(this, i == 0 ? 4 : 16);
+                body.addView(line, llp);
+            }
+            View chip;
+            if (i < SiteRules.GENERAL.length) {
+                String key = SiteRules.GENERAL[i];
+                String icon = ruleIcons[i];
+                chip = menuChip((lit, color) -> gicon(icon, color), ruleNames[i], true, t.rule(key), on -> {
+                    t.setRule(key, on);
+                    updateBook();
+                    updateLock();
+                });
+            } else {
+                chip = menuChip((lit, color) -> gicon("login", color), "Keep login", true, Logins.has(this, Tab.host(t.url)), on -> {
+                    Logins.set(this, Tab.host(t.url), on);
+                    toast(on ? "the login here stays, even when clearing ♡" : "clearing takes the login from here ✧");
+                });
+            }
+            line.addView(chip, new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        siteDividers(perms);
-        body.addView(perms);
+
         if (DanbooruSite.matches(Tab.host(t.url))) {
-            siteSection(body, "danbooru");
+            subhead(body, "danbooru");
             LinearLayout dan = new LinearLayout(this);
             dan.setOrientation(LinearLayout.VERTICAL);
-            dan.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 4));
-            dan.setBackground(siteCard());
             dan.addView(smallLabel("rating"));
             dan.addView(chipGroup(new String[]{"General", "Sensitive", "Questionable", "Explicit"}, 4,
                     i -> (DanbooruSite.ratings(this) & 1 << i) != 0, i -> {
@@ -6842,6 +6766,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                         Store.setNum(this, "danbooru_columns", i);
                         applyDanbooruAll();
                     }));
+            body.addView(dan);
+            LinearLayout danRows = group(body);
             String[][] sw = {
                     {"danbooru", "true", "download buttons", "download", "0"},
                     {"danbooru_cinema", "false", "cinema mode", "film", "1"},
@@ -6850,7 +6776,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     {"danbooru_user_ask", "true", "ask when tapping a user", "login", "1"},
                     {"danbooru_original", "false", "original image in the post", "images", "1"}};
             for (String[] o : sw) {
-                dan.addView(row(o[3], o[2], Store.flag(this, o[0], Boolean.parseBoolean(o[1])), on -> {
+                danRows.addView(row(o[3], o[2], null, Store.flag(this, o[0], Boolean.parseBoolean(o[1])), on -> {
                     Store.setFlag(this, o[0], on);
                     if ("1".equals(o[4])) {
                         applyDanbooruAll();
@@ -6859,88 +6785,88 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     }
                 }));
             }
-            dan.addView(smallLabel("downloads folder"));
-            dan.addView(danFolderRow());
+            danRows.addView(danFolderRow());
             danReset = danResetRow();
-            dan.addView(danReset);
-            dan.addView(row("download", "custom Danbooru folder", Store.flag(this, "danbooru_folder", true),
+            danRows.addView(danReset);
+            danRows.addView(row("download", "custom Danbooru folder", null, Store.flag(this, "danbooru_folder", true),
                     on -> Store.setFlag(this, "danbooru_folder", on)));
-            body.addView(dan);
         }
         if (Pinterest.isSite(Tab.host(t.url))) {
-            siteSection(body, "pinterest");
-            pinSizeChip((LinearLayout) body.getChildAt(body.getChildCount() - 1));
-            LinearLayout pinRules = ruleRows(t, SiteRules.PINTEREST, SiteRules.PINTEREST_NAMES, new String[]{"images", "download", "scroll", "search", "home", "ban", "scroll"});
-            siteDividers(pinRules);
-            body.addView(pinRules);
-            LinearLayout pinBox = new LinearLayout(this);
-            pinBox.setOrientation(LinearLayout.VERTICAL);
-            pinBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 4));
-            pinBox.setBackground(siteCard());
-            pinBox.addView(smallLabel("downloads folder"));
-            pinBox.addView(pinFolderRow());
-            LinearLayout.LayoutParams pbp = new LinearLayout.LayoutParams(-1, -2);
-            pbp.topMargin = Ui.dp(this, 8);
-            body.addView(pinBox, pbp);
-            siteSection(body, "already stolen");
+            subhead(body, "pinterest");
+            LinearLayout pin = group(body);
+            String[] pinIcons = {"images", "download", "scroll", "search", "home", "ban", "ahead"};
+            for (int i = 0; i < SiteRules.PINTEREST.length; i++) {
+                String key = SiteRules.PINTEREST[i];
+                pin.addView(row(pinIcons[i], SiteRules.PINTEREST_NAMES[i], SiteRules.PINTEREST_NOTES[i], t.rule(key), on -> {
+                    t.setRule(key, on);
+                    updateBook();
+                    updateLock();
+                }));
+            }
+            pin.addView(pinSizeRow());
+            pin.addView(pinFolderRow());
+
+            // what already came from here: the number, the way to see it and the way to forget it
             int got = Store.pinsCount(this);
-            LinearLayout steal = new LinearLayout(this);
-            steal.setGravity(Gravity.CENTER_VERTICAL);
-            steal.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-            steal.setBackground(siteCard());
-            TextView num = Ui.label(this, String.valueOf(got), 30, Ui.HONEY);
+            LinearLayout saved = new LinearLayout(this);
+            saved.setGravity(Gravity.CENTER_VERTICAL);
+            saved.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14));
+            saved.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x1E), Ui.dp(this, 24)));
+            LinearLayout count = new LinearLayout(this);
+            count.setOrientation(LinearLayout.VERTICAL);
+            TextView num = Ui.label(this, String.valueOf(got), 38, Ui.HONEY);
+            num.setGravity(Gravity.START);
             num.setTypeface(Ui.serif());
-            num.setMinWidth(Ui.dp(this, 42));
             num.setIncludeFontPadding(false);
-            steal.addView(num);
-            LinearLayout stealTexts = new LinearLayout(this);
-            stealTexts.setOrientation(LinearLayout.VERTICAL);
-            stealTexts.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-            TextView what = Ui.label(this, got == 1 ? "already stolen ♡" : "already stolen ♡", 14, Ui.TEXT);
+            count.addView(num);
+            TextView what = Ui.label(this, got == 1 ? "Pin downloaded" : "Pins downloaded", 13, Ui.TEXT);
             what.setGravity(Gravity.START);
-            what.setTypeface(Ui.medium());
-            stealTexts.addView(what);
-            TextView hint = Ui.label(this, "tap ↓ to see it in the library", 11, Ui.DIM);
-            hint.setGravity(Gravity.START);
-            stealTexts.addView(hint);
-            steal.addView(stealTexts, new LinearLayout.LayoutParams(0, -2, 1f));
-            View see = Ui.badge(this, "↓", 40, 17, Ui.BAR, Ui.HONEY);
-            see.setContentDescription("see in the library");
+            what.setPadding(0, Ui.dp(this, 2), 0, 0);
+            count.addView(what);
+            saved.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView see = Ui.label(this, "See them", 15, Ui.light() ? 0xFFFFFFFF : Ui.BG);
+            see.setTypeface(Ui.medium());
+            see.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 22)));
+            see.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
             see.setOnClickListener(v -> {
                 d.dismiss();
                 Library.show(this, 2);
             });
             Ui.press(see);
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40));
-            sl.rightMargin = Ui.dp(this, 8);
-            steal.addView(see, sl);
-            View forget = Ui.badge(this, "⌫", 40, 16, danger, Ui.a(Ui.PANEL, 0xCC));
+            saved.addView(see, new LinearLayout.LayoutParams(-2, Ui.dp(this, 44)));
+            FrameLayout forget = new FrameLayout(this);
+            forget.addView(new Icons(this, Icons.TRASH, danger), new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
             forget.setContentDescription("forget them all");
             forget.setOnClickListener(v -> sassyConfirm("⌫", "forget everything?",
-                    "the Pinterest images you already stole show up as new again. you'll download everything again, repeated.",
+                    "the Pinterest images you already downloaded show up as new again. the files stay on the phone.",
                     "forget", "keep", () -> {
                         Store.pinsClear(this);
                         num.setText("0");
                         if (t.web != null) {
                             t.web.evaluateJavascript("window.__lunereset&&window.__lunereset()", null);
                         }
-                        toast("forgot everything, you can steal again ✧");
+                        toast("forgot everything, they are new again ✧");
                     }));
             Ui.press(forget);
-            steal.addView(forget, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-            LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, -2);
-            stl.topMargin = Ui.dp(this, 8);
-            body.addView(steal, stl);
+            saved.addView(forget, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+            LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(-1, -2);
+            svp.topMargin = Ui.dp(this, 14);
+            body.addView(saved, svp);
         }
         if (NhentaiSite.isSite(Tab.host(t.url))) {
-            siteSection(body, "file name");
+            subhead(body, "file name");
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
             nl.topMargin = Ui.dp(this, 8);
             body.addView(choiceRow(NhentaiSite.NAMES, Store.nhName(this), i -> Store.nhName(this, i)), nl);
         }
         // clear: one row at the end of the list, which scrolls along; the wheel serves as confirmation
-        siteSection(body, "clear");
-        LinearLayout clean = pinLineBox();
+        subhead(body, "permissions");
+        LinearLayout perms = group(body);
+        for (String kind : SitePrompts.KINDS_ALL) {
+            perms.addView(permRow(t.url, kind));
+        }
+        subhead(body, "start over");
+        LinearLayout clean = group(body);
         clean.addView(pinLine("trash", "clear this site", "cookies, permissions or back to general",
                 () -> glassWheel("clear this site", new String[]{"cookies", "permissions", "nothing", "back to general"}, null, 2, i -> {
                     d.dismiss();
@@ -6965,21 +6891,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                         toast("back to general ✧");
                     }
                 })));
-        body.addView(clean);
 
-        int max = getResources().getDisplayMetrics().heightPixels * 78 / 100;
+        int max = getResources().getDisplayMetrics().heightPixels * 80 / 100;
         int height = Ui.dp(this, 460);
         FrameLayout.LayoutParams sheetLp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         // the middle scrolls when it goes past the ceiling; when closed, the sheet is short
         FrameLayout cap = new FrameLayout(this) {
             @Override
             protected void onMeasure(int w, int h) {
-                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max - Ui.dp(MainActivity.this, 130), View.MeasureSpec.AT_MOST));
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(max - Ui.dp(MainActivity.this, 112), View.MeasureSpec.AT_MOST));
             }
         };
         sheet.removeView(sv);
         cap.addView(sv, new FrameLayout.LayoutParams(-1, -2));
         sheet.addView(cap, new LinearLayout.LayoutParams(-1, -2));
+        sheetLp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
         root.addView(sheet, sheetLp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
@@ -6990,10 +6916,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         win.setDimAmount(0.55f);
         sheet.setTranslationY(height);
         d.show();
-        sheet.animate().translationY(0f).setDuration(120).setInterpolator(DECEL2);
+        sheet.animate().translationY(0f).setDuration(200).setInterpolator(DECEL2);
+        sky.rise();
     }
 
-    private static final int ROSE = 0xFFE58AA0;
 
     private void miniSec(LinearLayout body, String text) {
         TextView s = Ui.label(this, text, 13, Ui.BLUSH);
@@ -7186,6 +7112,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             case "reset": k = BrowserIcon.ROTATE; break;
             case "images": k = BrowserIcon.IMAGES; break;
             case "scroll": k = BrowserIcon.ARROW_DOWN; break;
+            case "ahead": k = BrowserIcon.FORWARD; break;
             case "film": k = BrowserIcon.FILM; break;
             case "sort": k = BrowserIcon.SORT_DOWN; break;
             default: k = BrowserIcon.SEARCH; break;
@@ -7201,28 +7128,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return f;
     }
 
-    /** A settings row: icon in a soft circle, name and the switch. */
-    private View row(String icon, String name, boolean on, java.util.function.Consumer<Boolean> change) {
-        LinearLayout r = new LinearLayout(this);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
-        r.setMinimumHeight(Ui.dp(this, 48));
-        FrameLayout dot = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable orb = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{Ui.a(Ui.ACCENT, 0x2A), Ui.a(Ui.PINK, 0x12)});
-        orb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        orb.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.ACCENT, 0x30));
-        dot.setBackground(orb);
-        dot.addView(gicon(icon, Ui.ACCENT), new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-        r.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
-        TextView n = Ui.label(this, name, 15, Ui.TEXT);
-        n.setGravity(Gravity.START);
-        n.setTypeface(Ui.medium());
-        n.setLetterSpacing(0.005f);
-        n.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
-        Ui.Flip f = new Ui.Flip(this, on);
+    /** A switch of this site, like the ones in the settings. */
+    private View row(String icon, String name, String note, boolean on, java.util.function.Consumer<Boolean> change) {
+        LinearLayout r = settingRow(sized(gicon(icon, Ui.HONEY), 22), name, note);
+        Ui.Toggle f = new Ui.Toggle(this, on);
         r.addView(f);
         r.setOnClickListener(v -> {
             boolean now = !f.isOn();
@@ -7230,86 +7139,42 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             change.accept(now);
         });
-        Ui.press(r);
         return r;
-    }
-
-    private LinearLayout ruleRows(Tab t, String[] keys, String[] names, String[] icons) {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 4));
-        col.setBackground(siteCard());
-        for (int i = 0; i < keys.length; i++) {
-            String key = keys[i];
-            col.addView(row(icons[i], names[i], t.rule(key), on -> {
-                t.setRule(key, on);
-                updateBook();
-                updateLock();
-            }));
-        }
-        return col;
     }
 
     /** Camera, microphone or location: three positions (block, ask, allow) in a single selector. */
     private View permRow(String url, String kind) {
         String icon = SitePrompts.CAMERA_KIND.equals(kind) ? "camera" : SitePrompts.MIC_KIND.equals(kind) ? "mic" : "location";
-        LinearLayout r = new LinearLayout(this);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
-        r.setMinimumHeight(Ui.dp(this, 48));
-        FrameLayout lead = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable orb = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{Ui.a(Ui.ACCENT, 0x2A), Ui.a(Ui.PINK, 0x12)});
-        orb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        orb.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.ACCENT, 0x30));
-        lead.setBackground(orb);
-        r.addView(lead, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
-        TextView n = Ui.label(this, SitePrompts.name(kind), 15, Ui.TEXT);
-        n.setGravity(Gravity.START);
-        n.setTypeface(Ui.medium());
-        n.setLetterSpacing(0.005f);
-        n.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout r = settingRow(sized(gicon(icon, Ui.HONEY), 22), SitePrompts.name(kind), null);
         LinearLayout seg = new LinearLayout(this);
-        android.graphics.drawable.GradientDrawable track = Ui.round(Ui.a(Ui.TEXT, 0x0E), Ui.dp(this, 19));
-        track.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x14));
-        seg.setBackground(track);
+        seg.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x10), Ui.dp(this, 19)));
         seg.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
-        FrameLayout[] cells = new FrameLayout[3];
+        // on screen from the strictest to the most open; the stored values are 2, 0 and 1
+        int[] order = {2, 0, 1};
+        String[] words = {"Block", "Ask", "Allow"};
+        TextView[] cells = new TextView[order.length];
         int[] state = {SitePrompts.get(this, url, kind)};
-        int bad = Ui.light() ? 0xFFC0395A : ROSE;
         Runnable paint = () -> {
-            lead.removeAllViews();
-            lead.addView(gicon(icon, Ui.ACCENT), new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-            for (int i = 0; i < 3; i++) {
-                boolean sel = state[0] == i;
-                int fg = sel ? (i == 0 ? Ui.TEXT : i == 2 ? bad : Ui.BAR) : Ui.DIM;
-                cells[i].removeAllViews();
-                cells[i].setBackground(sel ? Ui.round(i == 1 ? Ui.HONEY : i == 2 ? Ui.a(bad, 0x30) : Ui.a(Ui.TEXT, 0x26), Ui.dp(this, 16)) : null);
-                if (i == 0) {
-                    TextView q = Ui.label(this, "?", 17, fg);
-                    q.setTypeface(Ui.mediumBold());
-                    cells[i].addView(q, new FrameLayout.LayoutParams(-1, -1));
-                } else {
-                    cells[i].addView(gicon(i == 1 ? icon : "ban", fg), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-                }
+            for (int i = 0; i < cells.length; i++) {
+                boolean sel = state[0] == order[i];
+                cells[i].setTextColor(sel ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.DIM);
+                cells[i].setBackground(sel ? Ui.round(Ui.HONEY, Ui.dp(this, 16)) : null);
+                cells[i].setSelected(sel);
             }
-            String s = state[0] == 1 ? "allowed" : state[0] == 2 ? "blocked" : "ask";
-            r.setContentDescription(SitePrompts.name(kind) + ": " + s);
         };
-        // the order on screen: blocked, ask and allowed (the site icon goes at the end)
-        int[] ordem = {2, 0, 1};
-        for (int k = 0; k < ordem.length; k++) {
-            final int value = ordem[k];
-            cells[value] = new FrameLayout(this);
-            cells[value].setOnClickListener(v -> {
+        for (int i = 0; i < order.length; i++) {
+            final int value = order[i];
+            TextView c = Ui.label(this, words[i], 13, Ui.DIM);
+            c.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+            c.setContentDescription(SitePrompts.name(kind) + ": " + words[i]);
+            c.setOnClickListener(v -> {
                 state[0] = value;
                 SitePrompts.put(this, url, kind, value);
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 paint.run();
             });
-            seg.addView(cells[value], new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 32)));
+            cells[i] = c;
+            seg.addView(c, new LinearLayout.LayoutParams(-2, Ui.dp(this, 32)));
         }
         paint.run();
         r.addView(seg);
@@ -9534,7 +9399,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         pinPaint = () -> {
             box.removeAllViews();
             boolean own = !Store.pinterestTree(this).isEmpty();
-            box.addView(pinLine("download", "images and videos folder", DownloadFolder.pinterestLabel(this) + " · tap to change",
+            box.addView(pinLine("download", "images and videos folder", DownloadFolder.pinterestLabel(this),
                     () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
                             Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), PINFOLDERREQ)));
             if (own) {
@@ -9550,34 +9415,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     private View pinLine(String icon, String title, String sub, Runnable run) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        row.setMinimumHeight(Ui.dp(this, 50));
-        FrameLayout lead = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable orb = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{Ui.a(Ui.BLUSH, 0x2A), Ui.a(Ui.ACCENT, 0x12)});
-        orb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        orb.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.BLUSH, 0x34));
-        lead.setBackground(orb);
-        lead.addView(gicon(icon, Ui.BLUSH), new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-        row.addView(lead, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        TextView t = Ui.label(this, title, 15, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        t.setTypeface(Ui.medium());
-        t.setLetterSpacing(0.005f);
-        TextView s = Ui.label(this, sub, 11, Ui.DIM);
-        s.setGravity(Gravity.START);
-        w.addView(t);
-        w.addView(s);
-        row.addView(w, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.label(this, "›", 22, Ui.ACCENT));
+        LinearLayout row = settingRow(sized(gicon(icon, Ui.HONEY), 22), title, sub);
+        Icons arrow = new Icons(this, Icons.BACK, Ui.DIM);
+        arrow.setScaleX(-1f);
+        row.addView(arrow, new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14)));
         row.setOnClickListener(v -> run.run());
-        Ui.press(row);
         return row;
     }
 
@@ -9640,59 +9482,27 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Custom Danbooru folder on the lock: tap picks the folder (or goes back to the default). */
     private View danFolderRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-        row.addView(sized(gicon("download", Ui.BLUSH), 24), new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 6), 0);
-        TextView t = Ui.label(this, "images and videos folder", 14, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        t.setTypeface(Ui.medium());
-        TextView s = Ui.label(this, DownloadFolder.danbooruLabel(this) + " · tap to change", 11, Ui.DIM);
-        s.setGravity(Gravity.START);
-        w.addView(t);
-        w.addView(s);
-        row.addView(w, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.label(this, "›", 22, Ui.HONEY));
-        danLabel = s;
-        row.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), DANFOLDERREQ));
-        Ui.press(row);
+        LinearLayout row = (LinearLayout) pinLine("download", "images and videos folder", DownloadFolder.danbooruLabel(this),
+                () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), DANFOLDERREQ));
+        danLabel = (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(1);
         return row;
     }
 
     /** Puts Danbooru back on the same folder as the other downloads; only shows up when one is chosen. */
     private View danResetRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
-        row.addView(sized(gicon("reset", Ui.BLUSH), 24), new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 6), 0);
-        TextView t = Ui.label(this, "back to the default folder", 14, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        t.setTypeface(Ui.medium());
-        TextView s = Ui.label(this, "the same one as the other downloads", 11, Ui.DIM);
-        s.setGravity(Gravity.START);
-        w.addView(t);
-        w.addView(s);
-        row.addView(w, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.setVisibility(Store.danbooruTree(this).isEmpty() ? View.GONE : View.VISIBLE);
-        row.setOnClickListener(v -> {
+        View row = pinLine("reset", "back to the default folder", "the same one as the other downloads", () -> {
             Store.setDanbooruTree(this, "");
             refreshDanFolder();
             toast("Danbooru goes back to the default folder ✧");
         });
-        Ui.press(row);
+        row.setVisibility(Store.danbooruTree(this).isEmpty() ? View.GONE : View.VISIBLE);
         return row;
     }
 
     private void refreshDanFolder() {
         if (danLabel != null) {
-            danLabel.setText(DownloadFolder.danbooruLabel(this) + " · tap to change");
+            danLabel.setText(DownloadFolder.danbooruLabel(this));
         }
         if (danReset != null) {
             danReset.setVisibility(Store.danbooruTree(this).isEmpty() ? View.GONE : View.VISIBLE);

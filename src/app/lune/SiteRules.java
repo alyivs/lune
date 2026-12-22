@@ -32,7 +32,9 @@ final class SiteRules {
     static final String[] GENERAL_NAMES = {"no ads", "dark", "desktop mode", "JavaScript", "no images"};
     static final String[] GENERAL_ICONS = {"☂", "☾", "▭", "⌘", "▨"};
     static final String[] PINTEREST = {PIN_MARKS, PIN_DL, PIN_AUTO, PIN_SEARCH, PIN_HOME, PIN_CLEAN, PIN_AHEAD};
-    static final String[] PINTEREST_NAMES = {"↓ on images", "download / queue", "auto scroll", "floating search", "home button", "hide clutter", "load ahead"};
+    static final String[] PINTEREST_NAMES = {"button on images", "download button", "auto scroll", "search button", "home button", "hide clutter", "load ahead"};
+    static final String[] PINTEREST_NOTES = {"download a pin straight from the feed", "gathers the pins you scroll past", "the feed moves by itself",
+            "floating, always at hand", "back to the feed in one tap", "takes sponsored pins out of the feed", "images are ready before you reach them"};
     static final String[] PINTEREST_ICONS = {"⇣", "⇩", "⇊", "⌕", "⌂", "⊘", "⇡"};
     private static final String PREF = "site_rules";
 
