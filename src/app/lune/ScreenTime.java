@@ -3,12 +3,19 @@ package app.lune;
 import android.animation.ValueAnimator;
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.DashPathEffect;
+import android.graphics.LightingColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.SweepGradient;
+import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,7 +31,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Screen time: a ring for the day against a goal, the last seven days, time per site and the all-time total. */
+/**
+ * Screen time: the real moon waxes as the day's time gets closer to the daily limit, the last seven days are
+ * seven small moons, then time per site and the all-time total.
+ */
 final class ScreenTime {
     private static final int[] GOALS = {30, 60, 120, 180, 240, 360};
     private static final int WEEK = 7;
@@ -33,9 +43,9 @@ final class ScreenTime {
     private final String here;
     private int picked;
     private boolean allSites;
-    private Ring ring;
+    private Sky sky;
     private Week week;
-    private TextView dayName, goalLine, hereTime, totalTime, avgLine;
+    private TextView dayName, bigTime, leftLine, goalLine, hereLine, totalTime, avgLine;
     private LinearLayout list;
     private int ticks;
 
@@ -71,14 +81,17 @@ final class ScreenTime {
         return l;
     }
 
-    private LinearLayout panel(LinearLayout body) {
-        LinearLayout p = column();
-        p.setBackground(Ui.round(Ui.a(Ui.PANEL, 0x99), dp(22)));
-        p.setPadding(dp(16), dp(14), dp(16), dp(14));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(10);
-        body.addView(p, lp);
-        return p;
+    private TextView serif(String s, int sp, int color, android.graphics.Typeface face) {
+        TextView t = Ui.label(a, s, sp, color);
+        t.setGravity(Gravity.CENTER);
+        t.setTypeface(face);
+        return t;
+    }
+
+    private TextView centered(String s, int sp, int color) {
+        TextView t = text(s, sp, color);
+        t.setGravity(Gravity.CENTER);
+        return t;
     }
 
     private void open() {
@@ -87,41 +100,48 @@ final class ScreenTime {
         root.setOnClickListener(v -> d.dismiss());
 
         LinearLayout card = column();
-        card.setBackground(Ui.round(Ui.BAR, dp(28)));
-        Ui.clip(card, dp(28));
+        card.setBackground(Ui.round(Ui.BAR, dp(30)));
+        Ui.clip(card, dp(30));
         card.setElevation(dp(18));
         card.setClickable(true);
 
-        LinearLayout head = new LinearLayout(a);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(20), dp(16), dp(14), dp(4));
-        TextView title = text("Screen time", 22, Ui.TEXT);
-        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        View close = Ui.badge(a, "✕", 34, 14, Ui.DIM, Ui.a(Ui.PANEL, 0x99));
-        Ui.press(close);
-        close.setOnClickListener(v -> d.dismiss());
-        head.addView(close, new LinearLayout.LayoutParams(dp(34), dp(34)));
-        card.addView(head);
-
         LinearLayout body = column();
-        body.setPadding(dp(14), 0, dp(14), dp(18));
         ScrollView sv = new ScrollView(a);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setVerticalScrollBarEnabled(false);
         sv.addView(body);
-        card.addView(sv, new LinearLayout.LayoutParams(-1, -2));
 
-        dayName = text("", 13, Ui.DIM);
-        dayName.setGravity(Gravity.CENTER);
+        // The sky: title, the moon and the day's number, all on one gradient.
+        FrameLayout top = new FrameLayout(a);
+        sky = new Sky(a);
+        top.addView(sky, new FrameLayout.LayoutParams(-1, dp(270)));
+        TextView title = serif("Screen time", 22, Ui.TEXT, Ui.serifItalic());
+        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-2, dp(48), Gravity.TOP | Gravity.START);
+        tp.leftMargin = dp(22);
+        tp.topMargin = dp(8);
+        top.addView(title, tp);
+        TextView close = serif("✕", 15, Ui.DIM, Ui.medium());
+        close.setContentDescription("close");
+        Ui.press(close);
+        close.setOnClickListener(v -> d.dismiss());
+        FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
+        xp.topMargin = dp(8);
+        xp.rightMargin = dp(8);
+        top.addView(close, xp);
+        body.addView(top);
+
+        bigTime = serif("", 50, Ui.TEXT, Ui.serif());
+        bigTime.setIncludeFontPadding(false);
+        body.addView(bigTime, new LinearLayout.LayoutParams(-1, -2));
+        dayName = centered("", 13, Ui.DIM);
+        dayName.setPadding(0, dp(2), 0, 0);
         body.addView(dayName, new LinearLayout.LayoutParams(-1, -2));
-        ring = new Ring(a);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(196), dp(196));
-        rp.gravity = Gravity.CENTER_HORIZONTAL;
-        rp.topMargin = dp(8);
-        body.addView(ring, rp);
-        goalLine = text("", 12, Ui.HONEY);
-        goalLine.setGravity(Gravity.CENTER);
-        goalLine.setPadding(dp(14), dp(7), dp(14), dp(7));
-        goalLine.setBackground(Ui.round(Ui.a(Ui.PANEL, 0x99), dp(16)));
+        leftLine = centered("", 13, Ui.DIM);
+        body.addView(leftLine, new LinearLayout.LayoutParams(-1, -2));
+
+        goalLine = centered("", 12, Ui.HONEY);
+        goalLine.setPadding(dp(18), dp(9), dp(18), dp(9));
+        goalLine.setBackground(Ui.round(Ui.a(Ui.PANEL, 0xAA), dp(20)));
         Ui.press(goalLine);
         goalLine.setOnClickListener(v -> {
             Store.setScreenGoal(a, nextGoal(Store.screenGoal(a)));
@@ -130,54 +150,37 @@ final class ScreenTime {
         });
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, -2);
         gp.gravity = Gravity.CENTER_HORIZONTAL;
-        gp.topMargin = dp(8);
-        gp.bottomMargin = dp(4);
+        gp.topMargin = dp(12);
         body.addView(goalLine, gp);
 
-        if (!here.isEmpty()) {
-            LinearLayout now = panel(body);
-            now.setOrientation(LinearLayout.HORIZONTAL);
-            now.setGravity(Gravity.CENTER_VERTICAL);
-            now.addView(a.bareIcon(here, dp(36)), new LinearLayout.LayoutParams(dp(36), dp(36)));
-            LinearLayout mid = column();
-            mid.setPadding(dp(12), 0, dp(8), 0);
-            mid.addView(text("on this site today", 11, Ui.DIM));
-            TextView h = text(here, 13, Ui.TEXT);
-            h.setSingleLine();
-            h.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            mid.addView(h);
-            now.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-            hereTime = text("", 18, Ui.HONEY);
-            now.addView(hereTime);
-        }
-
-        LinearLayout w = panel(body);
-        LinearLayout wh = new LinearLayout(a);
-        wh.addView(text("Last 7 days", 14, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1f));
-        avgLine = text("", 11, Ui.DIM);
-        wh.addView(avgLine);
-        w.addView(wh);
         week = new Week(a);
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, dp(120));
-        wp.topMargin = dp(10);
-        w.addView(week, wp);
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(-1, dp(72));
+        wp.setMargins(dp(10), dp(20), dp(10), 0);
+        body.addView(week, wp);
+        avgLine = centered("", 11, Ui.DIM);
+        body.addView(avgLine, new LinearLayout.LayoutParams(-1, -2));
 
-        LinearLayout sites = panel(body);
-        sites.addView(text("Most visited", 14, Ui.TEXT));
+        LinearLayout sites = column();
+        sites.setPadding(dp(22), dp(18), dp(22), 0);
+        if (!here.isEmpty()) {
+            hereLine = centered("", 12, Ui.HONEY);
+            hereLine.setPadding(0, 0, 0, dp(6));
+            sites.addView(hereLine, new LinearLayout.LayoutParams(-1, -2));
+        }
         list = column();
         sites.addView(list);
+        body.addView(sites);
 
-        LinearLayout all = panel(body);
-        all.addView(text("Total, all time", 11, Ui.DIM));
-        totalTime = text("", 26, Ui.HONEY);
-        all.addView(totalTime);
+        totalTime = serif("", 34, Ui.HONEY, Ui.serifItalic());
+        totalTime.setPadding(0, dp(34), 0, 0);
+        body.addView(totalTime, new LinearLayout.LayoutParams(-1, -2));
         String since = new java.text.SimpleDateFormat("MMMM d, yyyy", Locale.US).format(new Date(Store.firstRun(a)));
-        all.addView(text("since " + since + " · " + java.text.NumberFormat.getIntegerInstance(Locale.US).format(Store.blockedTotal(a))
-                + " ads blocked", 11, Ui.DIM));
+        body.addView(centered("under the moon since " + since, 11, Ui.DIM), new LinearLayout.LayoutParams(-1, -2));
+        body.addView(centered(java.text.NumberFormat.getIntegerInstance(Locale.US).format(Store.blockedTotal(a)) + " ads blocked on the way", 11, Ui.DIM),
+                new LinearLayout.LayoutParams(-1, -2));
 
-        TextView clear = text("clear site history", 12, Ui.BLUSH);
-        clear.setGravity(Gravity.CENTER);
-        clear.setPadding(0, dp(14), 0, dp(4));
+        TextView clear = centered("clear site history", 12, Ui.BLUSH);
+        clear.setPadding(0, dp(22), 0, dp(8));
         // Two taps: the first only asks.
         clear.setOnClickListener(v -> {
             if (!"sure".equals(clear.getTag())) {
@@ -193,16 +196,17 @@ final class ScreenTime {
             week.invalidate();
         });
         body.addView(clear, new LinearLayout.LayoutParams(-1, -2));
-        TextView foot = text("Stays on this phone. Incognito is not counted.", 11, Ui.DIM);
-        foot.setGravity(Gravity.CENTER);
+        TextView foot = centered("Stays on this phone. Incognito is not counted.", 11, Ui.DIM);
+        foot.setPadding(dp(16), 0, dp(16), dp(22));
         body.addView(foot, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(sv, new LinearLayout.LayoutParams(-1, -2));
 
         refresh(true);
         fillList();
 
-        int width = Math.min(a.getResources().getDisplayMetrics().widthPixels - dp(20), dp(420));
+        int width = Math.min(a.getResources().getDisplayMetrics().widthPixels - dp(16), dp(420));
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(width, -2, Gravity.CENTER);
-        cp.setMargins(0, dp(36), 0, dp(36));
+        cp.setMargins(0, dp(30), 0, dp(30));
         root.addView(card, cp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
@@ -210,7 +214,7 @@ final class ScreenTime {
         Motion.window(win);
         win.setLayout(-1, -1);
         win.setWindowAnimations(0);
-        win.setDimAmount(0.6f);
+        win.setDimAmount(0.65f);
 
         Runnable tick = new Runnable() {
             @Override
@@ -263,14 +267,18 @@ final class ScreenTime {
     private void refresh(boolean sweep) {
         long today = Store.dayTotal(a, Store.dayKey(picked));
         long goal = Store.screenGoal(a) * 60000L;
-        dayName.setText(picked == 0 ? "Today" : picked == 1 ? "Yesterday" : weekday(picked, "EEEE, MMM d"));
-        ring.set(today, goal, sweep);
+        String day = picked == 0 ? "today" : picked == 1 ? "yesterday" : "on " + weekday(picked, "EEEE");
+        bigTime.setText(time(today));
+        dayName.setText(day);
         String g = goal >= 3600000 ? goal / 3600000 + "h" : goal / 60000 + "m";
-        goalLine.setText((today > goal ? time(today - goal) + " over your " + g + " goal" : time(goal - today) + " left of your " + g + " goal") + "  ›");
-        goalLine.setTextColor(today > goal ? Ui.BLUSH : Ui.HONEY);
-        if (hereTime != null) {
+        leftLine.setText(today > goal ? time(today - goal) + " past the full moon" : time(goal - today) + " until the full moon");
+        leftLine.setTextColor(today > goal ? Ui.BLUSH : Ui.DIM);
+        goalLine.setText("Daily limit " + g);
+        sky.set(today / (float) goal, sweep);
+        sky.setContentDescription(time(today) + " " + day + ", daily limit " + g);
+        if (hereLine != null) {
             Long v = Store.day(a, Store.dayKey(0)).get(here);
-            hereTime.setText(time(v == null ? 0 : v));
+            hereLine.setText(time(v == null ? 0 : v) + " today on " + here + ", where you are");
         }
         totalTime.setText(time(Store.useMs(a)));
         long sum = 0;
@@ -300,7 +308,7 @@ final class ScreenTime {
             Map.Entry<String, Long> e = rows.get(i);
             LinearLayout row = new LinearLayout(a);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(11), 0, 0);
+            row.setPadding(0, dp(14), 0, 0);
             row.addView(a.bareIcon(e.getKey(), dp(32)), new LinearLayout.LayoutParams(dp(32), dp(32)));
             LinearLayout mid = column();
             mid.setPadding(dp(12), 0, 0, 0);
@@ -312,16 +320,16 @@ final class ScreenTime {
             line.addView(text(time(e.getValue()), 11, Ui.DIM));
             mid.addView(line);
             LinearLayout bar = new LinearLayout(a);
-            bar.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), dp(4)));
+            bar.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), dp(2)));
             View fill = new View(a);
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.PINK});
-            g.setCornerRadius(dp(4));
+            g.setCornerRadius(dp(2));
             fill.setBackground(g);
             float f = Math.max(0.04f, e.getValue() / (float) best);
             bar.addView(fill, new LinearLayout.LayoutParams(0, -1, f));
             bar.addView(new View(a), new LinearLayout.LayoutParams(0, -1, 1f - f));
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(7));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(3));
             bp.topMargin = dp(6);
             mid.addView(bar, bp);
             row.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -339,29 +347,86 @@ final class ScreenTime {
         }
     }
 
-    /** The day's time as an arc that fills toward the goal, with a small moon at its tip. */
-    private final class Ring extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Paints the real moon lit from the right up to {@code f} of the disc, the rest in earthshine. */
+    private static final class Moon {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Path lit = new Path();
         private final RectF box = new RectF();
-        private String label = "";
-        private int percent;
+        private final RectF oval = new RectF();
+        private final Matrix m = new Matrix();
+        private final Bitmap face;
+        private final BitmapShader shader;
+
+        Moon(Context c, boolean small) {
+            face = MoonDot.phase(c, 5, small);
+            shader = new BitmapShader(face, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        }
+
+        void draw(Canvas c, float x, float y, float r, float f, int tint) {
+            f = Math.max(0.06f, Math.min(1f, f));
+            box.set(x - r, y - r, x + r, y + r);
+            p.setShader(null);
+            p.setMaskFilter(null);
+            p.setColorFilter(null);
+            p.setColor(Ui.light() ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.42f) : MoonSky.mix(Ui.DEEP, Ui.HONEY, 0.13f));
+            c.drawCircle(x, y, r * 0.99f, p);
+            p.setColor(0x2AFFFFFF);
+            c.drawBitmap(face, null, box, p);
+
+            // The lit part: the right half of the limb, closed by the terminator (half an ellipse).
+            float w = Math.abs(r * (1f - 2f * f));
+            oval.set(x - w, y - r, x + w, y + r);
+            lit.rewind();
+            lit.arcTo(box, -90, 180, true);
+            lit.arcTo(oval, 90, f < 0.5f ? -180 : 180, false);
+            lit.close();
+            m.setScale(2 * r / face.getWidth(), 2 * r / face.getHeight());
+            m.postTranslate(box.left, box.top);
+            shader.setLocalMatrix(m);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(shader);
+            p.setColorFilter(new LightingColorFilter(tint & 0xFFFFFF, 0));
+            p.setMaskFilter(new BlurMaskFilter(Math.max(1f, r * 0.025f), BlurMaskFilter.Blur.NORMAL));
+            c.drawPath(lit, p);
+        }
+    }
+
+    /** Moonlight in the theme's color; past the limit it turns to the blush tone. */
+    private static int tint(boolean over) {
+        return over ? MoonSky.mix(Ui.BLUSH, 0xFFFFFFFF, 0.3f) : MoonSky.mix(Ui.HONEY, 0xFFFFFFFF, Ui.light() ? 0.9f : 0.72f);
+    }
+
+    /** Night sky with the big moon; it waxes from new to where the day is. */
+    private final class Sky extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Moon moon;
+        private final float[] stars = new float[70 * 4];
         private float shown, target;
         private ValueAnimator run;
 
-        Ring(Context c) {
+        Sky(Context c) {
             super(c);
+            moon = new Moon(c, false);
+            java.util.Random random = new java.util.Random(11);
+            for (int i = 0; i < stars.length; i += 4) {
+                stars[i] = random.nextFloat();
+                stars[i + 1] = random.nextFloat();
+                stars[i + 2] = 0.4f + random.nextFloat() * random.nextFloat() * 1.1f;
+                stars[i + 3] = 0.2f + random.nextFloat() * 0.6f;
+            }
         }
 
-        void set(long ms, long goal, boolean sweep) {
-            label = time(ms);
-            percent = (int) (ms * 100 / goal);
-            target = Math.min(1f, ms / (float) goal);
+        void set(float f, boolean sweep) {
+            if (run != null && run.isRunning() && Math.abs(f - target) < 0.02f) {
+                return;
+            }
+            target = f;
             if (run != null) {
                 run.cancel();
             }
-            if (Motion.moving() && Math.abs(target - shown) > 0.01f) {
-                run = ValueAnimator.ofFloat(sweep ? 0f : shown, target);
-                run.setDuration(sweep ? 600 : 250);
+            if (Motion.moving() && (sweep || Math.abs(f - shown) > 0.02f)) {
+                run = ValueAnimator.ofFloat(sweep ? 0f : shown, f);
+                run.setDuration(sweep ? 900 : 350);
                 run.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
                 run.addUpdateListener(v -> {
                     shown = (float) v.getAnimatedValue();
@@ -369,64 +434,51 @@ final class ScreenTime {
                 });
                 run.start();
             } else {
-                shown = target;
+                shown = f;
+                invalidate();
             }
-            setContentDescription(label + ", " + percent + "% of the daily goal");
-            invalidate();
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = dp(16);
-            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = Math.min(cx, cy) - w;
-            box.set(cx - r, cy - r, cx + r, cy + r);
-            p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(w);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(Ui.a(Ui.TEXT, 0x14));
-            c.drawCircle(cx, cy, r, p);
-            float sweep = 360f * shown;
-            if (sweep > 0.5f) {
-                SweepGradient g = new SweepGradient(cx, cy, new int[]{Ui.HONEY, Ui.PINK, Ui.HONEY}, null);
-                c.save();
-                c.rotate(-90, cx, cy);
-                p.setColor(Color.WHITE);
-                p.setShader(g);
-                c.drawArc(box, 0, sweep, false, p);
-                p.setShader(null);
-                c.restore();
-                double end = Math.toRadians(sweep - 90);
-                float ex = cx + r * (float) Math.cos(end), ey = cy + r * (float) Math.sin(end);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(Ui.TEXT);
-                c.drawCircle(ex, ey, w * 0.36f, p);
-            }
+            float w = getWidth(), h = getHeight(), x = w / 2f, y = dp(158), r = dp(88);
             p.setStyle(Paint.Style.FILL);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Ui.medium());
-            p.setColor(Ui.TEXT);
-            p.setTextSize(dp(32));
-            c.drawText(label, cx, cy + dp(6), p);
-            p.setColor(Ui.DIM);
-            p.setTextSize(dp(13));
-            c.drawText(percent + "% of goal", cx, cy + dp(30), p);
+            p.setColor(0xFF000000);
+            p.setShader(new LinearGradient(0, 0, 0, h, Ui.DEEP, Ui.BAR, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, p);
+            p.setShader(null);
+            if (!Ui.light()) {
+                for (int i = 0; i < stars.length; i += 4) {
+                    p.setColor(Ui.a(Ui.TEXT, (int) (255 * stars[i + 3])));
+                    c.drawCircle(stars[i] * w, stars[i + 1] * h * 0.92f, dp(1) * stars[i + 2], p);
+                }
+            }
+            // The halo grows with the moon.
+            boolean over = target > 1f;
+            int glow = over ? Ui.BLUSH : Ui.HONEY;
+            float far = r * 1.75f;
+            p.setColor(0xFF000000);
+            p.setShader(new RadialGradient(x, y, far, new int[]{Ui.a(glow, 0x20 + (int) (0x40 * Math.min(1f, shown))), Ui.a(glow, 0)},
+                    new float[]{0.5f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, far, p);
+            moon.draw(c, x, y, r, shown, tint(over));
         }
     }
 
-    /** Seven bars, oldest on the left, with the goal as a dashed line. A tap picks the day. */
+    /** Seven small moons, oldest on the left; each one's phase is that day against the limit. A tap picks the day. */
     private final class Week extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF box = new RectF();
+        private final Moon moon;
         private float downX;
 
         Week(Context c) {
             super(c);
-            setClickable(true);
+            moon = new Moon(c, true);
+            setContentDescription("last seven days");
             setOnClickListener(v -> {
                 int col = Math.max(0, Math.min(WEEK - 1, (int) (downX / (getWidth() / (float) WEEK))));
                 picked = WEEK - 1 - col;
-                refresh(false);
+                refresh(true);
                 fillList();
                 invalidate();
             });
@@ -440,37 +492,26 @@ final class ScreenTime {
 
         @Override
         protected void onDraw(Canvas c) {
-            long[] v = new long[WEEK];
             long goal = Store.screenGoal(a) * 60000L;
-            long max = goal;
-            for (int i = 0; i < WEEK; i++) {
-                v[i] = Store.dayTotal(a, Store.dayKey(WEEK - 1 - i));
-                max = Math.max(max, v[i]);
-            }
-            float col = getWidth() / (float) WEEK, bw = Math.min(col * 0.5f, dp(22));
-            float base = getHeight() - dp(18), tall = base - dp(4);
-            p.setStyle(Paint.Style.FILL);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Ui.medium());
-            p.setTextSize(dp(11));
+            float col = getWidth() / (float) WEEK, r = Math.min(col * 0.32f, dp(16)), y = dp(26);
             for (int i = 0; i < WEEK; i++) {
                 int ago = WEEK - 1 - i;
                 float x = col * i + col / 2;
-                float h = Math.max(dp(4), tall * v[i] / max);
-                box.set(x - bw / 2, base - h, x + bw / 2, base);
-                int color = v[i] > goal ? Ui.BLUSH : Ui.HONEY;
-                p.setColor(ago == picked ? color : Ui.a(color, 0x66));
-                c.drawRoundRect(box, bw / 3, bw / 3, p);
+                long v = Store.dayTotal(a, Store.dayKey(ago));
+                moon.draw(c, x, y, r, v / (float) goal, tint(v > goal));
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(1) * 1.5f);
+                p.setColor(Ui.HONEY);
+                if (ago == picked) {
+                    c.drawCircle(x, y, r + dp(5), p);
+                }
+                p.setStyle(Paint.Style.FILL);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Ui.medium());
+                p.setTextSize(dp(11));
                 p.setColor(ago == picked ? Ui.TEXT : Ui.DIM);
-                c.drawText(weekday(ago, "EEE"), x, getHeight() - dp(3), p);
+                c.drawText(ago == 0 ? "Today" : weekday(ago, "EEE"), x, dp(64), p);
             }
-            float y = base - tall * goal / max;
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1));
-            p.setColor(Ui.a(Ui.TEXT, 0x55));
-            p.setPathEffect(new DashPathEffect(new float[]{dp(4), dp(4)}, 0));
-            c.drawLine(0, y, getWidth(), y, p);
-            p.setPathEffect(null);
         }
     }
 }
