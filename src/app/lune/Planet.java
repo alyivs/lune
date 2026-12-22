@@ -27,6 +27,7 @@ final class Planet extends View {
     private int tint;
     private int[] look;
     private boolean flat;
+    private boolean tile;
     private Shader glow, shade, skin;
 
     Planet(Context c, float radiusDp) {
@@ -55,6 +56,11 @@ final class Planet extends View {
             flat = on;
             invalidate();
         }
+    }
+
+    /** Tile: the icon on a light rounded square. */
+    void tile(boolean on) {
+        tile = on;
     }
 
     private static int[] lookOf(Bitmap b) {
@@ -111,6 +117,23 @@ final class Planet extends View {
             return;
         }
         float x = getWidth() / 2f, y = getHeight() / 2f;
+        if (tile) {
+            paint.setShader(null);
+            paint.setColor(icon == null ? MoonSky.mix(MoonSky.ground(), tint, 0.24f) : MoonSky.mix(0xFFFFFFFF, look[0], 0.06f));
+            box.set(x - r, y - r, x + r, y + r);
+            c.drawRoundRect(box, r * 0.66f, r * 0.66f, paint);
+            if (icon != null) {
+                float half = r * 0.57f;
+                box.set(x - half, y - half, x + half, y + half);
+                paint.setColor(0xFFFFFFFF);
+                c.drawBitmap(icon, null, box, paint);
+            } else {
+                paint.setColor(tint | 0xFF000000);
+                paint.setTextSize(r * 0.8f);
+                c.drawText(letter, x, y - (paint.ascent() + paint.descent()) / 2f, paint);
+            }
+            return;
+        }
         if (flat) {
             paint.setShader(null);
             paint.setColor(MoonSky.mix(MoonSky.ground(), icon == null ? tint : Ui.TEXT, icon == null ? 0.24f : 0.1f));

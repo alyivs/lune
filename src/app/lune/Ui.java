@@ -10,14 +10,19 @@ final class Ui {
     static int BG, BAR, TEXT, DIM, ACCENT, RAISED, HONEY, BLUSH, PINK, PANEL, DEEP;
 
     /** name, BG, BAR, TEXT, DIM, HONEY(primary), BLUSH, PINK(2nd gradient stop), PANEL, RAISED, DEEP */
-    static final String[] THEME_NAMES = {"aurora", "eclipse", "dawn"};
+    static final String[] THEME_NAMES = {"aurora", "eclipse", "dawn", "nebula", "midnight", "blossom"};
     static final String[] THEME_NOTES = {"a deep blue-green night, lit in mint and lilac", "dark plum with the rose gold of a covered sun",
-            "light, for the day: pale lilac with a touch of peach"};
+            "light, for the day: pale lilac with a touch of peach",
+            "purple all the way: violet, orchid and a hint of blue", "almost black, with cold moonlight",
+            "light and pink, like petals on paper"};
     static final int FIRST_THEME = 1;
     private static final int[][] THEMES = {
             {0xFF0E1B24, 0xFF0A151C, 0xFFDDF3F0, 0xFF8FB0B5, 0xFF7FE5C8, 0xFFB7A8FA, 0xFF6CB8F5, 0xFF26414D, 0xFF1A2E39, 0xFF060E13},
             {0xFF25141F, 0xFF1C0E17, 0xFFFFE9E4, 0xFFCDA0A6, 0xFFFFA899, 0xFFFFD0A6, 0xFFE889C0, 0xFF563344, 0xFF3D2331, 0xFF12080E},
             {0xFFF6F2FB, 0xFFECE5F6, 0xFF3A2F55, 0xFF6E6288, 0xFF7550D0, 0xFFE9809A, 0xFFF0A070, 0xFFD6CBEA, 0xFFE3DAF2, 0xFFC6B8E0},
+            {0xFF1D1433, 0xFF160E29, 0xFFF0E9FF, 0xFFB0A0D8, 0xFFB794FF, 0xFFF29BE0, 0xFF7C8CFF, 0xFF45327A, 0xFF2F2255, 0xFF0E081C},
+            {0xFF0B0D14, 0xFF06070C, 0xFFE4E9F7, 0xFF8F99B8, 0xFF9DB8FF, 0xFFC7B5FF, 0xFF7FD4F0, 0xFF2A3150, 0xFF1A1F33, 0xFF000000},
+            {0xFFFFF3F5, 0xFFFBE5EA, 0xFF57263A, 0xFF8C5468, 0xFFBE3568, 0xFFF08FA8, 0xFFC08AE0, 0xFFF5CDD8, 0xFFF9DCE3, 0xFFE9B8C6},
     };
     static int theme;
 

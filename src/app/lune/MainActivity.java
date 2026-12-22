@@ -4511,148 +4511,169 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (cur != null && !cur.loading) {
             cur.snapshot();
         }
+        Palette.sync();
         Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int side = Ui.dp(this, 14);
-        int rr = Ui.dp(this, 30);
-        final boolean[] panelAnon = {cur != null && cur.incognito};
+        boolean startAnon = cur != null && cur.incognito;
+        boolean[] anon = {startAnon};
 
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
-
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        sheet.setBackgroundColor(Ui.BAR);
+        sheet.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
+        sheet.setElevation(Ui.dp(this, 22));
         sheet.setClickable(true);
-        sheet.setElevation(Ui.dp(this, 16));
-        sheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, android.graphics.Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight() + rr, rr);
-            }
-        });
         sheet.setClipToOutline(true);
 
-        View handle = new View(this);
-        handle.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x44), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 4));
-        hp.gravity = Gravity.CENTER_HORIZONTAL;
-        hp.topMargin = Ui.dp(this, 9);
-        sheet.addView(handle, hp);
+        // the sky, with how many there are; dragging it down closes the sheet
+        MoonSky sky = new MoonSky(this, false);
+        TextView count = Ui.label(this, "", 30, Ui.TEXT);
+        count.setTypeface(Ui.serif());
+        count.setSingleLine(true);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        cp.setMargins(Ui.dp(this, 22), 0, Ui.dp(this, 118), Ui.dp(this, 12));
+        sky.addView(count, cp);
+        View grip = new View(this);
+        grip.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x44), Ui.dp(this, 2)));
+        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 4), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        gp.topMargin = Ui.dp(this, 9);
+        sky.addView(grip, gp);
+        float[] from = {0};
+        sky.setOnTouchListener((v, e) -> {
+            float dy = Math.max(0, e.getRawY() - from[0]);
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    from[0] = e.getRawY();
+                    sheet.animate().cancel();
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    sheet.setTranslationY(dy);
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    if (dy > Ui.dp(this, 90) && e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                        sheet.animate().translationY(sheet.getHeight() + Ui.dp(this, 20)).setDuration(160).withEndAction(d::dismiss).start();
+                    } else {
+                        sheet.animate().translationY(0f).setDuration(200).start();
+                    }
+                    break;
+                default:
+            }
+            return true;
+        });
+        sheet.addView(sky, new LinearLayout.LayoutParams(-1, Ui.dp(this, 96)));
 
+        // the two sessions side by side: drag the cards or tap the symbol to go from one to the other
+        int pageW = dm.widthPixels - Ui.dp(this, 24);
+        android.widget.HorizontalScrollView[] pager = new android.widget.HorizontalScrollView[1];
+        WordTabs modes = new WordTabs(this, new int[]{BrowserIcon.GLOBE, BrowserIcon.INCOGNITO}, new String[]{"Normal", "Incognito"},
+                i -> pager[0].smoothScrollTo(i * pageW, 0));
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(side + Ui.dp(this, 4), Ui.dp(this, 8), side, Ui.dp(this, 10));
-        TextView count = Ui.label(this, "", 19, Ui.TEXT);
-        count.setGravity(Gravity.START);
-        count.setTypeface(Ui.medium());
-        head.addView(count, new LinearLayout.LayoutParams(0, -2, 1f));
-        View sweep = Ui.badge(this, "⌫", 36, 15, Ui.DIM, Ui.a(Ui.PANEL, 0x99));
+        head.addView(modes, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
+        boolean[] asList = {Store.flag(this, "tabs_list", false)};
+        Runnable[] render = new Runnable[1];
+        LookIcon look = new LookIcon(this);
+        Runnable nameLook = () -> look.set(asList[0] ? LookIcon.GRID : LookIcon.ROWS, asList[0] ? "Cards" : "List");
+        nameLook.run();
+        look.setOnClickListener(v -> {
+            asList[0] = !asList[0];
+            Store.setFlag(this, "tabs_list", asList[0]);
+            nameLook.run();
+            render[0].run();
+        });
+        Ui.press(look);
+        head.addView(look, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+        BrowserIcon sweep = new BrowserIcon(this, BrowserIcon.TRASH, Ui.TEXT);
+        sweep.setThin();
+        sweep.setContentDescription("Close all tabs");
         sweep.setOnClickListener(v -> {
             d.dismiss();
-            if (panelAnon[0]) {
-                quickWheel(Icons.MASK, "close the incognito ones", () -> {
-                    for (Tab x : new java.util.ArrayList<>(anonTabs)) {
-                        close(x);
-                    }
-                });
-            } else {
-                quickWheel(Icons.TRASH, "close all tabs", () -> {
-                    for (Tab x : new java.util.ArrayList<>(tabs)) {
-                        close(x);
-                    }
-                });
-            }
+            List<Tab> all = anon[0] ? anonTabs : tabs;
+            quickWheel(anon[0] ? Icons.MASK : Icons.TRASH, anon[0] ? "close the incognito ones" : "close all tabs", () -> {
+                for (Tab x : new java.util.ArrayList<>(all)) {
+                    close(x);
+                }
+            });
         });
         Ui.press(sweep);
-        LinearLayout.LayoutParams swp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
-        swp.rightMargin = Ui.dp(this, 8);
+        LinearLayout.LayoutParams swp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
+        swp.leftMargin = Ui.dp(this, 10);
         head.addView(sweep, swp);
-        TextView plus = Ui.label(this, "＋", 20, Ui.BAR);
-        android.graphics.drawable.GradientDrawable pg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.HONEY, Ui.BLUSH});
-        pg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        plus.setBackground(pg);
+        BrowserIcon plus = new BrowserIcon(this, BrowserIcon.ADD, Ui.TEXT);
+        plus.setThin();
+        plus.setContentDescription("New tab");
         plus.setOnClickListener(v -> {
             d.dismiss();
-            if (panelAnon[0]) {
+            if (anon[0]) {
                 newIncognito();
             } else {
                 newTab(HOME, true);
             }
         });
         Ui.press(plus);
-        head.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        sheet.addView(head);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
+        plp.leftMargin = Ui.dp(this, 10);
+        head.addView(plus, plp);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.setMargins(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 10));
+        sheet.addView(head, hp);
 
-        // Two sessions side by side: drag to the side (or tap the name) to go from one to the other.
-        FrameLayout modes = new FrameLayout(this);
-        modes.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 22)));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
-        mlp.setMargins(side, 0, side, Ui.dp(this, 10));
-        sheet.addView(modes, mlp);
-        int pageW = dm.widthPixels;
-        int pad4 = Ui.dp(this, 4);
-        int half = (pageW - side * 2 - pad4 * 2) / 2;
-        View thumb = new View(this);
-        android.graphics.drawable.GradientDrawable thumbBg = Ui.round(Ui.HONEY, Ui.dp(this, 18));
-        thumb.setBackground(thumbBg);
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(half, -1);
-        tp.setMargins(pad4, pad4, 0, pad4);
-        modes.addView(thumb, tp);
-        LinearLayout names = new LinearLayout(this);
-        names.setPadding(pad4, 0, pad4, 0);
-        modes.addView(names, new FrameLayout.LayoutParams(-1, -1));
-        TextView normPill = Ui.label(this, "", 13, Ui.TEXT);
-        normPill.setGravity(Gravity.CENTER);
-        TextView anonPill = Ui.label(this, "", 13, Ui.TEXT);
-        anonPill.setGravity(Gravity.CENTER);
-        names.addView(normPill, new LinearLayout.LayoutParams(0, -1, 1f));
-        names.addView(anonPill, new LinearLayout.LayoutParams(0, -1, 1f));
-
-        int cap = dm.heightPixels * 64 / 100;
+        int most = getResources().getConfiguration().screenWidthDp >= 480 ? 3 : 2;
+        int side = Ui.dp(this, 18), gap = Ui.dp(this, 12);
+        int cardW = (pageW - side * 2 - gap * (most - 1)) / most;
+        int shotH = cardW * 6 / 5;
+        java.util.function.IntSupplier rowHeight = () -> asList[0] ? Ui.dp(this, TabCard.LINE) : shotH + Ui.dp(this, TabCard.FOOT);
         LinearLayout[] pages = new LinearLayout[2];
         ScrollView[] scrolls = new ScrollView[2];
         LinearLayout track = new LinearLayout(this);
         for (int i = 0; i < 2; i++) {
             pages[i] = new LinearLayout(this);
             pages[i].setOrientation(LinearLayout.VERTICAL);
-            pages[i].setPadding(side, 0, side, Ui.dp(this, 14));
+            pages[i].setPadding(side, Ui.dp(this, 4), side, Ui.dp(this, 12));
             scrolls[i] = new ScrollView(this);
             scrolls[i].setOverScrollMode(View.OVER_SCROLL_NEVER);
             scrolls[i].setVerticalScrollBarEnabled(false);
+            scrolls[i].setVerticalFadingEdgeEnabled(true);
+            scrolls[i].setFadingEdgeLength(Ui.dp(this, 18));
             scrolls[i].addView(pages[i]);
             track.addView(scrolls[i], new LinearLayout.LayoutParams(pageW, -1));
         }
-
-        // the background is glass: lets the page show through and turns purple as you reach the incognito ones
-        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable();
-        glass.setCornerRadius(rr);
-        sheet.setBackground(glass);
-        java.util.function.Consumer<Float> tint = f -> {
-            glass.setColor(Ui.a(mix(Ui.BAR, 0xFF1D1424, f), 0xE4));
-            glass.setStroke(Ui.dp(this, 1), Ui.a(mix(Ui.TEXT, 0xFFB48EAD, f), 0x44));
-            thumb.setTranslationX(f * half);
-            thumbBg.setColor(mix(Ui.HONEY, 0xFFB48EAD, f));
-            normPill.setTextColor(mix(Ui.BAR, Ui.TEXT, f));
-            anonPill.setTextColor(mix(Ui.TEXT, 0xFF161017, f));
-        };
         Runnable title = () -> {
-            int n = (panelAnon[0] ? anonTabs : tabs).size();
-            count.setText(n + (panelAnon[0] ? (n == 1 ? " incognito tab" : " incognito tabs") : (n == 1 ? " tab" : " tabs")));
+            int n = (anon[0] ? anonTabs : tabs).size();
+            count.setText(anon[0] ? n == 0 ? "Incognito" : n + " incognito" : n + (n == 1 ? " tab" : " tabs"));
         };
         boolean[] flung = {false};
-        android.widget.HorizontalScrollView pager = new android.widget.HorizontalScrollView(this) {
-            private int tintStep = -1;
+        pager[0] = new android.widget.HorizontalScrollView(this) {
+            private boolean onCard;
 
-            private void snap(int to) {
-                smoothScrollTo(to * pageW, 0);
+            /** A finger that starts on a tab slides the tab; outside them, it changes session. */
+            @Override
+            public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    onCard = false;
+                    LinearLayout page = pages[anon[0] ? 1 : 0];
+                    int[] spot = new int[2];
+                    for (int i = 0; i < page.getChildCount(); i++) {
+                        if (page.getChildAt(i) instanceof LinearLayout) {
+                            LinearLayout row = (LinearLayout) page.getChildAt(i);
+                            for (int k = 0; k < row.getChildCount(); k++) {
+                                View v = row.getChildAt(k);
+                                v.getLocationOnScreen(spot);
+                                float x = e.getRawX() - spot[0], y = e.getRawY() - spot[1];
+                                onCard |= v instanceof TabCard && x >= 0 && y >= 0 && x < v.getWidth() && y < v.getHeight();
+                            }
+                        }
+                    }
+                }
+                return !onCard && super.onInterceptTouchEvent(e);
             }
 
             @Override
             public void fling(int velocity) {
                 flung[0] = true;
-                snap(velocity > 0 ? 1 : 0);
+                smoothScrollTo(velocity > 0 ? pageW : 0, 0);
             }
 
             @Override
@@ -4663,7 +4684,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 }
                 boolean used = super.onTouchEvent(e);
                 if ((action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) && !flung[0]) {
-                    snap(getScrollX() > pageW / 2 ? 1 : 0);
+                    smoothScrollTo(getScrollX() > pageW / 2 ? pageW : 0, 0);
                 }
                 return used;
             }
@@ -4672,205 +4693,195 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             protected void onScrollChanged(int x, int y, int oldX, int oldY) {
                 super.onScrollChanged(x, y, oldX, oldY);
                 float f = Math.max(0f, Math.min(1f, x / (float) pageW));
-                // The glass, the marker and the names only change in visible steps: before, every pixel of drag
-                // readjusted the background color and both texts, repainting the whole sheet.
-                int step = Math.round(f * 64f);
-                if (step != tintStep) {
-                    tintStep = step;
-                    tint.accept(step / 64f);
-                }
-                if (panelAnon[0] != f > 0.5f) {
-                    panelAnon[0] = f > 0.5f;
+                modes.place(f);
+                if (anon[0] != f > 0.5f) {
+                    anon[0] = f > 0.5f;
+                    modes.select(anon[0] ? 1 : 0);
                     title.run();
                 }
             }
         };
-        pager.setHorizontalScrollBarEnabled(false);
-        pager.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        pager.addView(track, new FrameLayout.LayoutParams(-2, -1));
-        sheet.addView(pager, new LinearLayout.LayoutParams(-1, 0));
+        pager[0].setHorizontalScrollBarEnabled(false);
+        pager[0].setOverScrollMode(View.OVER_SCROLL_NEVER);
+        pager[0].addView(track, new FrameLayout.LayoutParams(-2, -1));
+        sheet.addView(pager[0], new LinearLayout.LayoutParams(-1, 0));
 
-        Runnable[] render = new Runnable[1];
+        boolean[] arrived = {false};
         render[0] = () -> {
-            normPill.setText("Normal  " + tabs.size());
-            anonPill.setText("Incognito  " + anonTabs.size());
             title.run();
+            int cols = asList[0] ? 1 : most, rowH = rowHeight.getAsInt();
             // both pages have the same height, so the sheet doesn't jump when dragging
-            android.view.ViewGroup.LayoutParams vp = pager.getLayoutParams();
-            int want = Math.max(tabs.size(), anonTabs.size()) * Ui.dp(this, 84) + Ui.dp(this, 14);
-            vp.height = Math.min(cap, Math.max(Ui.dp(this, 260), want));
-            pager.setLayoutParams(vp);
-            for (int side01 = 0; side01 < 2; side01++) {
-                List<Tab> list = side01 == 1 ? anonTabs : tabs;
-                LinearLayout grid = pages[side01];
-                grid.removeAllViews();
+            int rows = (Math.max(tabs.size(), anonTabs.size()) + cols - 1) / cols;
+            android.view.ViewGroup.LayoutParams vp = pager[0].getLayoutParams();
+            vp.height = Math.min(dm.heightPixels * 56 / 100, Math.max(Ui.dp(this, 236), rows * rowH + Ui.dp(this, 16)));
+            pager[0].setLayoutParams(vp);
+            for (int i = 0; i < 2; i++) {
+                List<Tab> list = i == 1 ? anonTabs : tabs;
+                pages[i].removeAllViews();
                 if (list.isEmpty()) {
-                    LinearLayout empty = new LinearLayout(this);
-                    empty.setOrientation(LinearLayout.VERTICAL);
-                    empty.setGravity(Gravity.CENTER_HORIZONTAL);
-                    empty.setPadding(side, Ui.dp(this, 28), side, Ui.dp(this, 20));
-                    empty.addView(new Icons(this, Icons.MASK, 0xFFB48EAD), new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 38)));
-                    TextView et = Ui.label(this, "no incognito tabs", 16, Ui.TEXT);
-                    et.setGravity(Gravity.CENTER);
-                    et.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-                    empty.addView(et);
-                    TextView es = Ui.label(this, "no history, cookies or traces are kept", 12, Ui.DIM);
-                    es.setGravity(Gravity.CENTER);
-                    empty.addView(es);
-                    TextView open = Ui.label(this, "open incognito tab", 14, 0xFF161017);
-                    open.setGravity(Gravity.CENTER);
-                    open.setBackground(Ui.round(0xFFB48EAD, Ui.dp(this, 18)));
-                    open.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
-                    open.setOnClickListener(v -> {
-                        d.dismiss();
-                        newIncognito();
-                    });
-                    Ui.press(open);
-                    LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(-2, -2);
-                    olp.topMargin = Ui.dp(this, 16);
-                    empty.addView(open, olp);
-                    grid.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+                    pages[i].addView(noTabs(i == 1, d), new LinearLayout.LayoutParams(-1, -2));
                     continue;
                 }
-                for (Tab t : list) {
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 76));
-                    lp.bottomMargin = Ui.dp(this, 8);
-                    grid.addView(tabRow(t, () -> {
+                LinearLayout row = null;
+                for (int k = 0; k < list.size(); k++) {
+                    if (k % cols == 0) {
+                        row = new LinearLayout(this);
+                        row.setClipChildren(false);
+                        pages[i].addView(row, new LinearLayout.LayoutParams(-1, rowH));
+                    }
+                    Tab t = list.get(k);
+                    TabCard card = new TabCard(this, t, t == cur, cardW, asList[0] ? 0 : shotH, () -> {
                         d.dismiss();
                         select(t);
                     }, () -> {
                         close(t);
-                        if ((panelAnon[0] ? anonTabs : tabs).isEmpty()) {
+                        if ((t.incognito ? anonTabs : tabs).isEmpty()) {
                             d.dismiss();
                         } else {
                             render[0].run();
                         }
-                    }), lp);
+                    });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(asList[0] ? -1 : cardW, -1);
+                    lp.leftMargin = k % cols == 0 ? 0 : gap;
+                    row.addView(card, lp);
+                    if (!arrived[0] && Motion.moving()) {
+                        // on opening, one after the other
+                        card.setAlpha(0f);
+                        card.setTranslationY(Ui.dp(this, 26));
+                        card.animate().alpha(1f).translationY(0f).setStartDelay(40L + Math.min(k, 8) * 35L).setDuration(260).setInterpolator(DECEL2).start();
+                    }
                 }
             }
+            arrived[0] = true;
         };
-        normPill.setOnClickListener(v -> pager.smoothScrollTo(0, 0));
-        anonPill.setOnClickListener(v -> pager.smoothScrollTo(pageW, 0));
-        boolean startAnon = panelAnon[0];
-        tint.accept(startAnon ? 1f : 0f);
+        modes.place(startAnon ? 1f : 0f);
+        modes.select(startAnon ? 1 : 0);
         render[0].run();
 
-        root.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
+        root.addView(sheet, sp);
         d.setContentView(root);
         android.view.Window w = d.getWindow();
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
         Motion.window(w);
         w.setLayout(-1, -1);
         w.setWindowAnimations(0);
-        w.setDimAmount(0.3f);
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            // blurs what's behind the glass (devices that turn this off get just the transparency)
-            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-            android.view.WindowManager.LayoutParams wa = w.getAttributes();
-            wa.setBlurBehindRadius(Ui.dp(this, 18));
-            w.setAttributes(wa);
-        }
+        w.setDimAmount(0.55f);
         // the capture protection also applies to the thumbnails and names of this menu
         if (Shield.on(this, Shield.SECURE) && anyIncognito()) {
             w.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         }
         sheet.setTranslationY(dm.heightPixels / 2f);
         d.show();
-        pager.post(() -> {
-            pager.scrollTo(startAnon ? pageW : 0, 0);
-            int at = (startAnon ? anonTabs : tabs).indexOf(cur);
+        pager[0].post(() -> {
+            pager[0].scrollTo(startAnon ? pageW : 0, 0);
+            int at = (startAnon ? anonTabs : tabs).indexOf(cur) / (asList[0] ? 1 : most);
             if (at > 0) {
-                scrolls[startAnon ? 1 : 0].scrollTo(0, (at - 1) * Ui.dp(this, 84));
+                int rowH = rowHeight.getAsInt();
+                scrolls[startAnon ? 1 : 0].scrollTo(0, at * rowH - rowH / 3);
             }
         });
-        sheet.animate().translationY(0f).setDuration(160).setInterpolator(DECEL2);
+        sheet.animate().translationY(0f).setDuration(220).setInterpolator(DECEL2);
+        sky.rise();
     }
 
-    /** One row of the tab menu: thumbnail, title, site and close. */
-    private View tabRow(Tab t, Runnable select, Runnable close) {
-        boolean on = t == cur;
-        int accent = t.incognito ? 0xFFB48EAD : Ui.HONEY;
-        String host = t.url.startsWith("http") ? Tab.noWww(t.pageHost()) : "";
+    /** What to erase of a site: 0 cookies, 1 permissions, 2 its own settings. Nothing happens until the button is tapped. */
+    private void startOver(String site, java.util.function.IntConsumer pick) {
+        String[] notes = {"You'll be signed out of " + site, "Camera, microphone and location ask again", "This site goes back to the general settings"};
+        String[] does = {"Clear cookies", "Reset permissions", "Reset settings"};
+        int[] at = {1};
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        FrameLayout root = new FrameLayout(this);
+        root.setOnClickListener(v -> d.dismiss());
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setGravity(Gravity.CENTER_HORIZONTAL);
+        sheet.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.light() ? mix(Ui.BG, Ui.HONEY, 0.34f) : mix(Ui.DEEP, Ui.HONEY, 0.14f), MoonSky.ground()}));
+        Ui.clip(sheet, Ui.dp(this, 30));
+        sheet.setElevation(Ui.dp(this, 22));
+        sheet.setClickable(true);
+        sheet.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 22));
+        TextView head = Ui.label(this, "Start over", 26, Ui.TEXT);
+        head.setTypeface(Ui.serif());
+        head.setGravity(Gravity.CENTER);
+        sheet.addView(head);
+        TextView where = Ui.label(this, site, 13, Ui.DIM);
+        where.setGravity(Gravity.CENTER);
+        sheet.addView(where);
+        TextView note = Ui.label(this, notes[1], 14, Ui.DIM);
+        note.setGravity(Gravity.CENTER);
+        TextView go = Ui.label(this, does[1], 15, Ui.light() ? 0xFFFFFFFF : Ui.BG);
+        MoonDial dial = new MoonDial(this, new String[]{"Cookies", "Permissions", "Settings"}, 1, i -> {
+            at[0] = i;
+            note.setText(notes[i]);
+            go.setText(does[i]);
+        });
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 146));
+        dp.topMargin = Ui.dp(this, 8);
+        sheet.addView(dial, dp);
+        note.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), 0);
+        sheet.addView(note, new LinearLayout.LayoutParams(-1, -2));
+        go.setTypeface(Ui.medium());
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 22)));
+        go.setOnClickListener(v -> {
+            d.dismiss();
+            pick.accept(at[0]);
+        });
+        Ui.press(go);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(Ui.dp(this, 210), Ui.dp(this, 44));
+        gp.topMargin = Ui.dp(this, 16);
+        sheet.addView(go, gp);
 
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
-        android.graphics.drawable.GradientDrawable bg = Ui.round(on ? Ui.a(accent, 0x30) : Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 22));
-        row.setBackground(bg);
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
+        root.addView(sheet, sp);
+        d.setContentView(root);
+        android.view.Window win = d.getWindow();
+        win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        Motion.window(win);
+        win.setLayout(-1, -1);
+        win.setWindowAnimations(0);
+        win.setDimAmount(0.6f);
+        sheet.setTranslationY(Ui.dp(this, 300));
+        d.show();
+        sheet.animate().translationY(0f).setDuration(220).setInterpolator(DECEL2).start();
+    }
 
-        FrameLayout thumb = new FrameLayout(this);
-        thumb.setBackgroundColor(t.incognito ? 0xFF2E2234 : Ui.RAISED);
-        Ui.clip(thumb, Ui.dp(this, 16));
-        int box = Ui.dp(this, 60);
-        if (t.snap != null) {
-            // The page thumbnail, aligned by the top.
-            ImageView shot = new ImageView(this);
-            shot.setImageBitmap(t.snap);
-            shot.setScaleType(ImageView.ScaleType.MATRIX);
-            float scale = box / (float) Math.min(t.snap.getWidth(), t.snap.getHeight());
-            android.graphics.Matrix mx = new android.graphics.Matrix();
-            mx.setScale(scale, scale);
-            mx.postTranslate((box - t.snap.getWidth() * scale) / 2f, 0);
-            shot.setImageMatrix(mx);
-            thumb.addView(shot, new FrameLayout.LayoutParams(-1, -1));
-        } else if (t.incognito) {
-            thumb.addView(new Icons(this, Icons.MASK, 0xFFB48EAD), new FrameLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28), Gravity.CENTER));
-        } else {
-            ImageView shot = new ImageView(this);
-            if (Ui.THUMBS.length == 0) {
-                shot.setBackgroundColor(Ui.BAR);
+    /** What a session without tabs shows. */
+    private View noTabs(boolean anon, Dialog d) {
+        LinearLayout empty = new LinearLayout(this);
+        empty.setOrientation(LinearLayout.VERTICAL);
+        empty.setGravity(Gravity.CENTER_HORIZONTAL);
+        empty.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 14));
+        BrowserIcon mark = new BrowserIcon(this, anon ? BrowserIcon.INCOGNITO : BrowserIcon.GLOBE, Ui.HONEY);
+        mark.setThin();
+        empty.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        TextView head = Ui.label(this, anon ? "No incognito tabs" : "No open tabs", 22, Ui.TEXT);
+        head.setTypeface(Ui.serif());
+        head.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 2));
+        empty.addView(head);
+        empty.addView(Ui.label(this, anon ? "Nothing you do there is kept" : "Open one to start", 14, Ui.DIM));
+        TextView open = Ui.label(this, anon ? "Open incognito tab" : "Open a tab", 14, Ui.light() ? 0xFFFFFFFF : Ui.BG);
+        open.setTypeface(Ui.medium());
+        open.setGravity(Gravity.CENTER);
+        open.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 20)));
+        open.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 20), Ui.dp(this, 10));
+        open.setOnClickListener(v -> {
+            d.dismiss();
+            if (anon) {
+                newIncognito();
             } else {
-                shot.setImageResource(Ui.thumbAt(t.photo));
+                newTab(HOME, true);
             }
-            shot.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumb.addView(shot, new FrameLayout.LayoutParams(-1, -1));
-        }
-        row.addView(thumb, new LinearLayout.LayoutParams(box, box));
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
-        String name = !t.title.isEmpty() && !host.isEmpty() ? t.title : !host.isEmpty() ? host
-                : t.incognito ? "incognito tab" : "home";
-        TextView title = Ui.label(this, name, 15, Ui.TEXT);
-        title.setGravity(Gravity.START);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setTypeface(Ui.medium());
-        col.addView(title);
-        LinearLayout under = new LinearLayout(this);
-        under.setGravity(Gravity.CENTER_VERTICAL);
-        under.setPadding(0, Ui.dp(this, 4), 0, 0);
-        if (!host.isEmpty() && !t.incognito) {
-            ImageView fav = new ImageView(this);
-            fav.setVisibility(View.GONE);
-            fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14));
-            fp.rightMargin = Ui.dp(this, 6);
-            under.addView(fav, fp);
-            Favicons.into(this, host, fav, () -> {
-            });
-        }
-        TextView site = Ui.label(this, host.isEmpty() ? "home page" : host, 12, Ui.DIM);
-        site.setGravity(Gravity.START);
-        site.setSingleLine(true);
-        site.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        under.addView(site);
-        col.addView(under);
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        FrameLayout x = new FrameLayout(this);
-        x.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x14), Ui.dp(this, 17)));
-        x.addView(new Icons(this, Icons.CLOSE, Ui.a(Ui.TEXT, 0xCC)), new FrameLayout.LayoutParams(Ui.dp(this, 13), Ui.dp(this, 13), Gravity.CENTER));
-        x.setContentDescription("close the tab");
-        x.setOnClickListener(v -> close.run());
-        Ui.press(x);
-        row.addView(x, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
-
-        row.setContentDescription(name);
-        row.setOnClickListener(v -> select.run());
-        Ui.press(row);
-        return row;
+        });
+        Ui.press(open);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.topMargin = Ui.dp(this, 16);
+        empty.addView(open, lp);
+        return empty;
     }
 
     // Menu
@@ -6872,7 +6883,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         subhead(body, "start over");
         LinearLayout clean = group(body);
         clean.addView(pinLine("trash", "clear this site", "cookies, permissions or back to general",
-                () -> glassWheel("clear this site", new String[]{"cookies", "permissions", "nothing", "back to general"}, null, 2, i -> {
+                () -> startOver(site, i -> {
                     d.dismiss();
                     if (i == 0) {
                         t.clearSiteData(Tab.host(t.url));

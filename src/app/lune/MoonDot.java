@@ -12,6 +12,7 @@ import android.view.View;
 /** A theme shown as a small real moon: the night side is its background, the light its accent; the chosen one gets a ring. */
 final class MoonDot extends View {
     private static final int[] PHASES = {R.drawable.moon_0, R.drawable.moon_1, R.drawable.moon_2, R.drawable.moon_3, R.drawable.moon_4, R.drawable.moon_5};
+    private static final int[] THEME_PHASE = {1, 3, 5, 2, 0, 4};
     private static final Bitmap[] SMALL = new Bitmap[PHASES.length];
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -29,9 +30,9 @@ final class MoonDot extends View {
         r = radiusDp * dp;
     }
 
-    /** Each theme's phase: a crescent on the first, almost full on the last. */
+    /** Each theme's phase, in the order of the themes. */
     static int phaseOf(int theme) {
-        return 1 + theme * 2;
+        return THEME_PHASE[Math.max(0, Math.min(THEME_PHASE.length - 1, theme))];
     }
 
     /** The moon from a thin crescent (0) to almost full (5), in shades of gray to be tinted. */
