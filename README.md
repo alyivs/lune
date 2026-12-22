@@ -9,7 +9,7 @@
 <h3>(づ｡◕‿‿◕｡)づ ☾ hello, night owl!</h3>
 
 A tiny, cozy Android browser written in pure Java over WebView ♡<br>
-No Gradle, no Kotlin, and an APK of only about 1 MB. So smol! (ﾉ◕ヮ◕)ﾉ
+No Gradle, no Kotlin, and an APK of only about 1 MB.
 
 <br>
 
@@ -33,36 +33,35 @@ No Gradle, no Kotlin, and an APK of only about 1 MB. So smol! (ﾉ◕ヮ◕)ﾉ
 
 <a name="install"></a>
 
-## ☾ Install &nbsp;ヽ(・∀・)ﾉ
+## ☾ Install
 
 1. Download `lune.apk` from the [latest release](https://github.com/alyivs/lune-browser/releases/latest).
 2. Open it on a phone with Android 11 or newer and allow the installation.
-3. Enjoy your quiet night ٩(◕‿◕｡)۶
 
-When a new version comes out, an update button shows up beside the tabs, waving at you (＾▽＾)／
+When a new version comes out, an update button shows up beside the tabs
 
 <br>
 
 <a name="what-it-does"></a>
 
-## ✦ What it does &nbsp;(•̀ᴗ•́)و
+## ✦ What it does
 
 | | |
 |:--|:--|
-| **⌕ &nbsp;Browse** <br><sub>(・ω・)</sub> | Tiny tabs, incognito, a strip of favorites, history that knows which video you watched, desktop mode, full screen and a QR scanner |
-| **◈ &nbsp;Protect** <br><sub>(ง •̀_•́)ง</sub> | Blocks ads and trackers, with filter lists you can add. Cleans tracking out of copied links. Asks before a site uses the camera, microphone or location |
-| **⤓ &nbsp;Download** <br><sub>(っ˘ω˘ς)</sub> | Its own download engine, with a small notice that follows each file. Pick many images from a page at once, and choose the folder they go to |
-| **❡ &nbsp;Read** <br><sub>(￣ω￣)</sub> | A reader that leaves only the article, page translation, dark mode for any site and a CBZ comic reader |
-| **▷ &nbsp;Watch** <br><sub>(☆▽☆)</sub> | Full-screen player with gestures, and playback that goes on in the background |
-| **⌂ &nbsp;Know the site** <br><sub>(¬‿¬)</sub> | Extra buttons and pickers for sites such as X, Pinterest and Danbooru |
+| **⌕ &nbsp;Browse** | Tiny tabs, incognito, a strip of favorites, history that knows which video you watched, desktop mode, full screen and a QR scanner |
+| **◈ &nbsp;Protect** | Blocks ads and trackers, with filter lists you can add. Cleans tracking out of copied links. Asks before a site uses the camera, microphone or location |
+| **⤓ &nbsp;Download** | Its own download engine, with a small notice that follows each file. Pick many images from a page at once, and choose the folder they go to |
+| **❡ &nbsp;Read** | A reader that leaves only the article, page translation, dark mode for any site and a CBZ comic reader |
+| **▷ &nbsp;Watch** | Full-screen player with gestures, and playback that goes on in the background |
+| **⌂ &nbsp;Know the site** | Extra buttons and pickers for sites such as X, Pinterest and Danbooru |
 
 <br>
 
 <a name="make-it-yours"></a>
 
-## ◐ Make it yours &nbsp;(ﾉ´ヮ´)ﾉ
+## ◐ Make it yours
 
-Every choice is shown with the real thing, and the browser changes as you tap or drag across it. Dress it up however you like (｡♥‿♥｡)
+Every choice is shown with the real thing, and the browser changes as you tap or drag across it.
 
 | | |
 |:--|:--|
@@ -72,15 +71,15 @@ Every choice is shown with the real thing, and the browser changes as you tap or
 | **✧ &nbsp;Favorites strip** | moon ‧ phases ‧ mini ‧ capsule ‧ planets ‧ stars ‧ glass ‧ neon ‧ names ‧ words |
 | **⤓ &nbsp;Download notice** | hologram ‧ reactor ‧ console ‧ signal ‧ warp ‧ decoder |
 
-Prefer stillness? One switch turns every animation off (－ω－) zzZ
+Prefer stillness? One switch turns every animation off
 
 <br>
 
 <a name="build"></a>
 
-## ⌘ Build &nbsp;(⌐■_■)
+## ⌘ Build
 
-You need JDK 17 and the Android SDK with platform 35 and build-tools 35.0.0. Point `JAVA_HOME` and `ANDROID_HOME` at them, and you are ready to cook! (ﾉ◕ヮ◕)ﾉ ✧
+You need JDK 17 and the Android SDK with platform 35 and build-tools 35.0.0. Point `JAVA_HOME` and `ANDROID_HOME` at them
 
 ```bash
 git clone https://github.com/alyivs/lune-browser.git
@@ -98,7 +97,7 @@ cd lune-browser
 
 <br>
 
-If there is no `keystore.jks`, the script makes one and stores its random password in `keystore.pass`. Git ignores both files. Keep them safe (；・∀・): an app signed with another key cannot update the one already installed.
+If there is no `keystore.jks`, the script makes one and stores its random password in `keystore.pass`. Git ignores both files. Keep them safe: an app signed with another key cannot update the one already installed.
 
 </details>
 
@@ -140,9 +139,9 @@ All three are under Apache-2.0. The site icons in `res/drawable-nodpi/` belong t
 
 <a name="license"></a>
 
-## ❖ License &nbsp;(￣▽￣)ノ
+## ❖ License
 
-[GPL-3.0](LICENSE). Use it, study it, change it and share it under the same terms. Sharing is caring ♡(˘▽˘)っ
+[GPL-3.0](LICENSE). Use it, study it, change it and share it under the same terms.
 
 <br>
 
@@ -154,6 +153,6 @@ All three are under Apache-2.0. The site icons in `res/drawable-nodpi/` belong t
 
 <br>
 
-<sub>(￣o￣) . z Z &nbsp; good night, sweet dreams ☆彡</sub>
+<sub>(￣o￣) . z Z</sub>
 
 </div>
