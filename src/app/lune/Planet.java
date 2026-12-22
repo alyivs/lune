@@ -63,6 +63,14 @@ final class Planet extends View {
         tile = on;
     }
 
+    /** An icon that is only a black drawing, with nothing behind it. */
+    static boolean darkGlyph(Bitmap b) {
+        int[] l = lookOf(b);
+        float[] hsv = new float[3];
+        Color.colorToHSV(l[0], hsv);
+        return l[1] == 0 && hsv[2] < 0.25f;
+    }
+
     private static int[] lookOf(Bitmap b) {
         int[] hit = LOOKS.get(b);
         if (hit != null) {

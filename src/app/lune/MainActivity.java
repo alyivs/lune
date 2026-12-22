@@ -2112,7 +2112,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         iv.setBackground(Ui.round(Color.TRANSPARENT, size / 4));
         iv.setClipToOutline(true);
         f.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-        Favicons.into(this, host, iv, () -> t.setVisibility(View.GONE));
+        Favicons.into(this, host, iv, () -> {
+            t.setVisibility(View.GONE);
+            // a black drawing with no background would vanish on a dark theme
+            android.graphics.Bitmap b = Favicons.peek(host);
+            if (!Ui.light() && b != null && Planet.darkGlyph(b)) {
+                iv.setColorFilter(Ui.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+            }
+        });
         return f;
     }
 
@@ -3614,56 +3621,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     /** floating: a button over the bottom of the panel, or null. */
     private void livePick(String title, String[] titles, String[] notes, View[] screens, int current,
             java.util.function.IntConsumer pick, View floating) {
-        final Dialog from = settingsDialog;
-        final String cat = settingsCat;
-        final int scroll = from != null && settingsScroll != null ? settingsScroll.getScrollY() : 0;
-        if (from != null) {
-            from.dismiss();
-        }
-        // Choosing what hides on scroll needs the page: there, a touch outside scrolls it instead of closing.
-        boolean tryPage = title.startsWith("when scrolling");
-        // a tap outside leaves everything; going back or pulling down returns to the settings
-        boolean[] away = {false};
-        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar) {
-            @Override
-            public boolean onTouchEvent(android.view.MotionEvent e) {
-                View all = getWindow().getDecorView();
-                if (!tryPage && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
-                        && (e.getX() < 0 || e.getY() < 0 || e.getX() > all.getWidth() || e.getY() > all.getHeight())) {
-                    away[0] = true;
-                    dismiss();
-                    return true;
-                }
-                return super.onTouchEvent(e);
-            }
-        };
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable bg = Ui.round(MoonSky.ground(), Ui.dp(this, 28));
-        bg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x2A));
-        panel.setBackground(bg);
-        panel.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
-
         int side = Ui.dp(this, 22);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(side, 0, Ui.dp(this, 16), Ui.dp(this, 12));
-        // the handle: the panel goes away dragged down, or with a tap outside
-        View grab = new View(this);
-        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x38), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 4));
-        gl.gravity = Gravity.CENTER_HORIZONTAL;
-        gl.bottomMargin = Ui.dp(this, 10);
-        panel.addView(grab, gl);
-        TextView head = Ui.label(this, cap(title), 22, Ui.TEXT);
-        head.setGravity(Gravity.START);
-        head.setTypeface(Ui.serif());
-        top.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
-        if (floating != null) {
-            top.addView(floating, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
-        }
-        panel.addView(top);
-
         int n = screens.length;
         // two options have room for the words beside the drawing; more than that, the name goes below it
         boolean wide = n <= 2;
@@ -3724,18 +3682,71 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Ui.press(cell);
             line.addView(cell, slides ? new LinearLayout.LayoutParams(Ui.dp(this, tw + 50 - (flat ? 22 : 0)), -2) : new LinearLayout.LayoutParams(0, -2, 1f));
         }
+        View content;
         if (slides) {
             android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
             strip.setHorizontalScrollBarEnabled(false);
             strip.setHorizontalFadingEdgeEnabled(true);
             strip.setFadingEdgeLength(Ui.dp(this, 32));
             strip.addView(line);
-            panel.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+            content = strip;
             strip.post(() -> strip.scrollTo(Math.max(0, line.getChildAt(Math.max(0, current)).getLeft() - (strip.getWidth() - line.getChildAt(0).getWidth()) / 2), 0));
         } else {
-            panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
+            content = line;
         }
         paint.run();
+        liveSheet(title, floating, content, title.startsWith("when scrolling"), flat ? DownloadNotice::stopPreview : null);
+    }
+
+    /** Low panel that leaves the browser lit above it, to see the choice for real. tryPage: touches outside go to the page instead of closing. */
+    private void liveSheet(String title, View floating, View content, boolean tryPage, Runnable gone) {
+        final Dialog from = settingsDialog;
+        final String cat = settingsCat;
+        final int scroll = from != null && settingsScroll != null ? settingsScroll.getScrollY() : 0;
+        if (from != null) {
+            from.dismiss();
+        }
+        // a tap outside leaves everything; going back or pulling down returns to the settings
+        boolean[] away = {false};
+        Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar) {
+            @Override
+            public boolean onTouchEvent(android.view.MotionEvent e) {
+                View all = getWindow().getDecorView();
+                if (!tryPage && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                        && (e.getX() < 0 || e.getY() < 0 || e.getX() > all.getWidth() || e.getY() > all.getHeight())) {
+                    away[0] = true;
+                    dismiss();
+                    return true;
+                }
+                return super.onTouchEvent(e);
+            }
+        };
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = Ui.round(MoonSky.ground(), Ui.dp(this, 28));
+        bg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x2A));
+        panel.setBackground(bg);
+        panel.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 20));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        // the handle: the panel goes away dragged down, or with a tap outside
+        View grab = new View(this);
+        grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x38), Ui.dp(this, 2)));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 4));
+        gl.gravity = Gravity.CENTER_HORIZONTAL;
+        gl.bottomMargin = Ui.dp(this, 10);
+        panel.addView(grab, gl);
+        TextView head = Ui.label(this, cap(title), 22, Ui.TEXT);
+        head.setGravity(Gravity.START);
+        head.setTypeface(Ui.serif());
+        top.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (floating != null) {
+            top.addView(floating, new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46)));
+        }
+        panel.addView(top);
+        panel.addView(content, new LinearLayout.LayoutParams(-1, -2));
 
         FrameLayout over = new FrameLayout(this) {
             private float fromY;
@@ -3780,8 +3791,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         d.setContentView(over);
         d.setCanceledOnTouchOutside(false);
         d.setOnDismissListener(x -> {
-            if (flat) {
-                DownloadNotice.stopPreview();
+            if (gone != null) {
+                gone.run();
             }
             if (!away[0] && from != null && settingsDialog == null && !isFinishing()) {
                 settingsRestoreY = scroll;
@@ -3832,42 +3843,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     reskin(false);
                 }));
         return row;
-    }
-
-    private View stylePicker(boolean favs, String[] names, int selected, java.util.function.IntConsumer pick) {
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10));
-        for (int i = 0; i < names.length; i++) {
-            final int idx = i;
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            cell.setPadding(Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5));
-            boolean on = i == selected;
-            android.graphics.drawable.GradientDrawable g = Ui.round(on ? Ui.a(sectionColor, 0x33) : Ui.a(Ui.PANEL, 0x22), Ui.dp(this, 14));
-            g.setStroke(Ui.dp(this, on ? 2 : 1), on ? sectionColor : Ui.a(Ui.TEXT, 0x22));
-            cell.setBackground(g);
-            cell.addView(new StyleMock(this, favs, favs ? i : 1), new LinearLayout.LayoutParams(Ui.dp(this, 96), Ui.dp(this, 40)));
-            TextView t = Ui.label(this, names[i], 11, Ui.TEXT);
-            t.setTypeface(Ui.medium());
-            t.setPadding(0, Ui.dp(this, 3), 0, 0);
-            cell.addView(t);
-            cell.setOnClickListener(v -> {
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                if (idx != selected) {
-                    pick.accept(idx);
-                }
-            });
-            Ui.press(cell);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = Ui.dp(this, 8);
-            row.addView(cell, lp);
-        }
-        hs.addView(row);
-        return hs;
     }
 
     private boolean noticePreviewing;
@@ -4011,13 +3986,18 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return Tab.noWww(h);
     }
 
-    /** 0 mini (very small icons), 1 capsule (all together in a single pill). */
+    /** The looks of the favorites strip and how tall each one is. */
+    private static final String[] STRIPS = {"mini", "capsule", "planets", "stars", "glass", "neon", "names", "words", "moon", "phases"};
+    private static final int[] STRIP_H = {28, 32, 38, 38, 38, 36, 36, 30, 40, 40};
+    /** The order in the picker: the saved number of each look never changes. */
+    private static final int[] STRIP_ORDER = {8, 9, 0, 1, 2, 3, 4, 5, 6, 7};
+
     private int favLook() {
-        return Math.max(0, Math.min(StyleMock.FAVS.length - 1, Store.num(this, "favlook", 1)));
+        return Math.max(0, Math.min(STRIPS.length - 1, Store.num(this, "favlook", 1)));
     }
 
     private int quickH() {
-        return favLook() == 0 ? 28 : 32;
+        return STRIP_H[favLook()];
     }
 
     private int quickFavVer = -1;
@@ -4091,34 +4071,179 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         quickSig = "ok";
         quickLookDone = fs;
         quickFavDone = quickFavSig;
-        quickRow.removeAllViews();
-        // the capsule is a single translucent pill, with everything inside
-        if (fs == 1) {
+        fillQuick(quickRow, fv, fs, true);
+    }
+
+    /** Builds the strip in one of the looks; live: the icons open the sites (off in the samples of the picker). */
+    private void fillQuick(LinearLayout row, java.util.List<String[]> favs, int look, boolean live) {
+        row.removeAllViews();
+        row.setBackground(null);
+        int side = Ui.dp(this, 14), gap = Ui.dp(this, new int[]{10, 11, 2, 20, 7, 14, 6, 0, 17, 7}[look]);
+        if (look == 1) {
+            // the capsule is a single translucent pill, with everything inside
             android.graphics.drawable.GradientDrawable pill = Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 13));
             pill.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.HONEY, 0x55));
-            quickRow.setBackground(new android.graphics.drawable.InsetDrawable(pill, Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3)));
-        } else {
-            quickRow.setBackground(null);
+            row.setBackground(new android.graphics.drawable.InsetDrawable(pill, Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3)));
+            side = Ui.dp(this, 18);
+        } else if (look == 3 || look == 5 || look >= 8) {
+            row.setBackground(new StripArt(row, look == 3 ? StripArt.STARS : look == 5 ? StripArt.NEON : look == 8 ? StripArt.MOON : StripArt.PHASES));
         }
-        quickRow.setPadding(Ui.dp(this, fs == 1 ? 17 : 14), 0, Ui.dp(this, fs == 1 ? 7 : 4), 0);
-        for (String[] f : fv) {
+        // the moon takes the start of the strip
+        row.setPadding(look == 8 ? Ui.dp(this, StripArt.MOON_ROOM) : side, 0, side, 0);
+        // the stars go up and down, as in a constellation
+        int[] sway = {3, -5, 2, -3, 5, -4};
+        for (int i = 0; i < favs.size(); i++) {
+            String[] f = favs.get(i);
             String host = favHost(f[0]);
-            FrameLayout cell = new FrameLayout(this);
-            int d = Ui.dp(this, fs == 0 ? 18 : 17);
-            cell.addView(bareIcon(host, d), new FrameLayout.LayoutParams(-1, -1));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(d, d);
-            cell.setOnClickListener(v -> open(f[0]));
-            cell.setOnLongClickListener(v -> {
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                newTabHere(f[0], false);
-                toast("opened down in the background ✧");
-                return true;
-            });
+            View cell;
+            LinearLayout.LayoutParams lp;
+            if (look == 2) {
+                Planet planet = new Planet(this, 11);
+                String letter = host.isEmpty() ? "★" : host.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+                int tint = Palette.tileColor(host);
+                planet.set(Favicons.peek(host), letter, tint);
+                Favicons.ensure(this, host, () -> planet.set(Favicons.peek(host), letter, tint));
+                cell = planet;
+                lp = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34));
+            } else if (look == 6 || look == 7) {
+                LinearLayout words = new LinearLayout(this);
+                words.setGravity(Gravity.CENTER_VERTICAL);
+                TextView name = Ui.label(this, favName(f, 14), look == 6 ? 12 : 14, Ui.TEXT);
+                name.setSingleLine(true);
+                if (look == 6) {
+                    int d = Ui.dp(this, 15);
+                    words.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), Ui.dp(this, 13)));
+                    words.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 11), 0);
+                    words.addView(bareIcon(host, d), new LinearLayout.LayoutParams(d, d));
+                    name.setPadding(Ui.dp(this, 6), 0, 0, 0);
+                    words.addView(name);
+                } else {
+                    name.setTypeface(Ui.serif());
+                    if (i > 0) {
+                        View dot = new View(this);
+                        dot.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 2)));
+                        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(Ui.dp(this, 3), Ui.dp(this, 3));
+                        dp.leftMargin = dp.rightMargin = Ui.dp(this, 9);
+                        words.addView(dot, dp);
+                    }
+                    words.addView(name);
+                }
+                cell = words;
+                lp = new LinearLayout.LayoutParams(-2, Ui.dp(this, look == 6 ? 26 : 30));
+            } else {
+                int d = Ui.dp(this, new int[]{18, 17, 0, 17, 17, 18, 0, 0, 17, 14}[look]);
+                FrameLayout icon = new FrameLayout(this);
+                icon.addView(bareIcon(host, d), new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+                int box = look == 4 ? Ui.dp(this, 30) : look == 9 ? Ui.dp(this, 32) : d;
+                if (look == 4) {
+                    android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
+                            android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.a(Ui.TEXT, 0x30), Ui.a(Ui.TEXT, 0x0C)});
+                    glass.setCornerRadius(Ui.dp(this, 10));
+                    glass.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x38));
+                    icon.setBackground(glass);
+                }
+                cell = icon;
+                lp = new LinearLayout.LayoutParams(box, box);
+                if (look == 3) {
+                    cell.setTranslationY(Ui.dp(this, 1) * sway[i % sway.length]);
+                } else if (look == 5) {
+                    lp.bottomMargin = Ui.dp(this, 7);
+                }
+            }
+            if (live) {
+                cell.setOnClickListener(v -> open(f[0]));
+                cell.setOnLongClickListener(v -> {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    newTabHere(f[0], false);
+                    toast("opened down in the background ✧");
+                    return true;
+                });
+                Ui.press(cell);
+            }
             cell.setContentDescription(favName(f, 40));
-            Ui.press(cell);
-            lp.rightMargin = Ui.dp(this, fs == 0 ? 10 : 11);
-            quickRow.addView(cell, lp);
+            lp.rightMargin = i + 1 < favs.size() ? gap : 0;
+            row.addView(cell, lp);
         }
+    }
+
+    /** The strip's looks, each card with the person's own favorites in it; the real strip changes on tap. */
+    private void stripPicker() {
+        java.util.List<String[]> favs = new java.util.ArrayList<>(quickFavs());
+        if (favs.isEmpty()) {
+            for (String one : SEED_FAVS) {
+                String[] a = one.split("\\|", 2);
+                favs.add(new String[]{"https://" + a[0] + "/", a[1]});
+            }
+        }
+        if (favs.size() > 8) {
+            favs = favs.subList(0, 8);
+        }
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setPadding(Ui.dp(this, 17), 0, Ui.dp(this, 17), 0);
+        FrameLayout[] cards = new FrameLayout[STRIPS.length];
+        TextView[] names = new TextView[STRIPS.length];
+        Runnable paint = () -> {
+            for (int i = 0; i < cards.length; i++) {
+                boolean on = STRIP_ORDER[i] == favLook();
+                android.graphics.drawable.GradientDrawable face = Ui.round(MoonSky.mix(Ui.BAR, Ui.HONEY, on ? 0.14f : 0.03f), Ui.dp(this, 18));
+                face.setStroke(on ? Ui.dp(this, 2) : Math.max(1, Ui.dp(this, 1) / 2), on ? Ui.HONEY : Ui.a(Ui.TEXT, 0x24));
+                cards[i].setBackground(face);
+                names[i].setTextColor(on ? Ui.HONEY : Ui.DIM);
+                ((View) cards[i].getParent()).setSelected(on);
+            }
+        };
+        LinearLayout line = null;
+        for (int i = 0; i < STRIPS.length; i++) {
+            final int idx = STRIP_ORDER[i];
+            if (i % 2 == 0) {
+                line = new LinearLayout(this);
+                all.addView(line, new LinearLayout.LayoutParams(-1, -2));
+            }
+            LinearLayout cell = new LinearLayout(this) {
+                // the sample inside is only to look at
+                @Override
+                public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+                    return true;
+                }
+            };
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setPadding(Ui.dp(this, 5), Ui.dp(this, 4), Ui.dp(this, 5), Ui.dp(this, 6));
+            cell.setContentDescription(cap(STRIPS[idx]));
+            android.widget.HorizontalScrollView sample = new android.widget.HorizontalScrollView(this);
+            sample.setHorizontalScrollBarEnabled(false);
+            sample.setHorizontalFadingEdgeEnabled(true);
+            sample.setFadingEdgeLength(Ui.dp(this, 28));
+            sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            fillQuick(row, favs, idx, false);
+            sample.addView(row, new FrameLayout.LayoutParams(-2, -1));
+            FrameLayout card = new FrameLayout(this);
+            card.setPadding(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            card.addView(sample, new FrameLayout.LayoutParams(-2, Ui.dp(this, STRIP_H[idx]), Gravity.CENTER));
+            cards[i] = card;
+            cell.addView(card, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
+            names[i] = Ui.label(this, cap(STRIPS[idx]), 13, Ui.DIM);
+            names[i].setTypeface(Ui.medium());
+            names[i].setPadding(0, Ui.dp(this, 4), 0, 0);
+            cell.addView(names[i], new LinearLayout.LayoutParams(-1, -2));
+            cell.setOnClickListener(v -> {
+                if (idx == favLook()) {
+                    return;
+                }
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                Store.setNum(this, "favlook", idx);
+                quickSig = null;
+                updateQuick();
+                updateQuickHeight();
+                paint.run();
+            });
+            Ui.press(cell);
+            line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        paint.run();
+        liveSheet("strip style", null, all, false, null);
     }
 
     /** The little dot on the bar's downloads button. */
@@ -9310,7 +9435,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         toast("everything back to your default ✧");
     }
 
-    /** Favorites: the strip's switch (with the star) and three scrolling choices. */
+    /** Favorites: the strip's switch (with the star), where it sits, what the star does and how it looks. */
     private void favRows(LinearLayout box) {
         // the strip: the star (opens the list) sits right before the switch
         int n = Store.favCount(this);
@@ -9327,23 +9452,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             quickSig = null;
             updateQuick();
         }));
-        // the three choices scroll: drag the row sideways or tap to open the wheel
-        box.addView(favWheel(Icons.GRID, "where the strip sits", new String[]{"on top", "at the bottom"},
+        // two answers: a tap changes to the other one
+        box.addView(favSwap(Icons.GRID, "where the strip sits", new String[]{"on top", "at the bottom"},
                 Store.flag(this, "quickbottom", false) ? 1 : 0, i -> {
                     Store.setFlag(this, "quickbottom", i == 1);
                     reskin(false);
                 }));
-        box.addView(favWheel(Icons.STAR, "tap on the star", new String[]{"opens the strip", "favorites right away"},
+        box.addView(favSwap(Icons.STAR, "tap on the star", new String[]{"opens the strip", "favorites right away"},
                 Store.flag(this, "starquick", true) ? 0 : 1, i -> Store.setFlag(this, "starquick", i == 0)));
-        box.addView(favWheel(Icons.SPARK, "strip style", StyleMock.FAVS, favLook(), i -> {
-            Store.setNum(this, "favlook", i);
-            quickSig = null;
-            updateQuick();
-            updateQuickHeight();
-        }));
+        LinearLayout look = pickRow(roundMark(Icons.SPARK, Ui.HONEY), "strip style", STRIPS[favLook()]);
+        look.setOnClickListener(v -> stripPicker());
+        Ui.press(look);
+        box.addView(look);
     }
 
-    /** Changes only the favorites strip height (mini ⇄ capsule) without rebuilding the screen. */
+    /** Changes only the favorites strip height (each look has its own) without rebuilding the screen. */
     private void updateQuickHeight() {
         if (quickBar == null || quickBar.getLayoutParams() == null) {
             return;
@@ -9353,19 +9476,21 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         quickBar.setLayoutParams(lp);
     }
 
-    private View favWheel(int icon, String title, String[] names, int at, java.util.function.IntConsumer pick) {
-        FrameLayout mark = new FrameLayout(this);
-        mark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-        mark.addView(new Icons(this, icon, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        LinearLayout row = pickRow(mark, title, names[at]);
+    /** A row with only two answers: each tap changes to the other. */
+    private View favSwap(int icon, String title, String[] names, int at, java.util.function.IntConsumer pick) {
+        LinearLayout row = pickRow(roundMark(icon, Ui.HONEY), title, names[at]);
+        // nothing opens: no arrow
+        row.removeViewAt(row.getChildCount() - 1);
         TextView label = valueOf(row);
-        java.util.function.IntConsumer apply = i -> {
-            label.setText(names[i]);
-            pick.accept(i);
+        int[] now = {at};
+        row.setOnClickListener(v -> {
+            now[0] = 1 - now[0];
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            label.setText(names[now[0]]);
+            pick.accept(now[0]);
             quickSig = null;
-        };
-        row.setOnClickListener(v -> glassWheel(title, names, null, at, apply));
-        slideRow(row, label, names, at, apply);
+        });
+        Ui.press(row);
         return row;
     }
 
