@@ -170,6 +170,8 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         super.onCreate(b);
         applyOrientation();
         PageTranslator.lang = Store.trLang(this);
+        // a language saved by an older version that is no longer offered: back to the first one
+        PageTranslator.lang = TR_CODES[trIndex()];
         registerCel();
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.BG));
         getWindow().setStatusBarColor(Ui.BG);
@@ -5463,8 +5465,19 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.addView(body);
         sheet.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        int height = getResources().getDisplayMetrics().heightPixels * percent / 100;
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, height, Gravity.BOTTOM);
+        int height = getResources().getDisplayMetrics().heightPixels * (percent > 0 ? percent : 80) / 100;
+        boolean hug = false;
+        if (percent <= 0) {
+            // as tall as what is inside, up to 80% of the screen
+            sheet.measure(View.MeasureSpec.makeMeasureSpec(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 32), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            hug = sheet.getMeasuredHeight() <= height;
+            if (hug) {
+                height = sheet.getMeasuredHeight();
+                sv.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+            }
+        }
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, hug ? -2 : height, Gravity.BOTTOM);
         sp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 48));
         root.addView(sheet, sp);
         d.setContentView(root);
@@ -6346,10 +6359,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return g;
     }
 
-    private static final String[] TR_CODES = {"pt", "en", "es", "fr", "de", "it", "ja", "ko", "zh-CN", "ru", "ar", "hi", "tr", "nl", "pl", "id"};
-    private static final String[] TR_ENGLISH = {"Portuguese", "English", "Spanish", "French", "German", "Italian", "Japanese", "Korean", "Chinese", "Russian", "Arabic", "Hindi", "Turkish", "Dutch", "Polish", "Indonesian"};
-    private static final String[] TR_NATIVE = {"Português", "English", "Español", "Français", "Deutsch", "Italiano", "日本語", "한국어", "简体中文", "Русский", "العربية", "हिन्दी", "Türkçe", "Nederlands", "Polski", "Bahasa Indonesia"};
-    private static final String[] TR_GREETING = {"Olá!", "Hello!", "¡Hola!", "Bonjour!", "Hallo!", "Ciao!", "こんにちは!", "안녕하세요!", "你好!", "Привет!", "مرحبا!", "नमस्ते!", "Merhaba!", "Hallo!", "Cześć!", "Halo!"};
+    /** "pt" is Brazilian Portuguese for Google Translate (the European one is "pt-PT"). */
+    private static final String[] TR_CODES = {"pt", "en", "es", "it"};
+    private static final String[] TR_NATIVE = {"Português (Brasil)", "English", "Español", "Italiano"};
+    private static final String[] TR_GREETING = {"Olá!", "Hello!", "¡Hola!", "Ciao!"};
 
     private int trIndex() {
         for (int i = 0; i < TR_CODES.length; i++) {
@@ -6360,98 +6373,118 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return 0;
     }
 
+    /** Which language the page is showing in ("" for the original); "on" when translated without a note of the language. */
+    private static final String TR_STATE = "(function(){var t=window.__neonTr;return t&&t.on?(t.lang||'on'):''})()";
+
+    private static String trShown(String r) {
+        String s = r == null || "null".equals(r) ? "" : r.replace("\"", "");
+        return "on".equals(s) ? PageTranslator.lang : s;
+    }
+
+    private void trPick(String code) {
+        PageTranslator.lang = code;
+        Store.trLang(this, code);
+    }
+
+    /** Notes on the page the language it was translated into: the chosen one may change later, in another tab. */
+    private static String trNote() {
+        return "if(window.__neonTr)window.__neonTr.lang='" + PageTranslator.lang + "';";
+    }
+
     /**
-     * Automatic translation per site, kept to the least it can be: the language (in its own name), this site's switch,
-     * and one button that translates or goes back to the original. Sites already on follow as plain rows, swipe to remove.
+     * Translation: the four languages are the sheet, each one saying hello. A tap puts the page in that language, a tap on
+     * the lit one brings the original back. Below, whether this site always opens translated, and the other sites that do.
      */
     private void showAutoTranslate() {
+        Tab page = cur;
+        String here = page != null && page.url != null && page.url.startsWith("http") ? Tab.host(page.url) : "";
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(Ui.dp(this, 20), Ui.dp(this, 2), Ui.dp(this, 20), Ui.dp(this, 20));
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
+        body.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), Ui.dp(this, 14));
+        FrameLayout header = new FrameLayout(this);
         View grab = new View(this);
         grab.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams grabp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4));
-        grabp.gravity = Gravity.CENTER_HORIZONTAL;
-        grabp.bottomMargin = Ui.dp(this, 14);
+        FrameLayout.LayoutParams grabp = new FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        grabp.topMargin = Ui.dp(this, 10);
         header.addView(grab, grabp);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Ui.badge(this, "文", 40, 18, 0xFFFFFFFF, Ui.HONEY), new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        View spacer = new View(this);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
         FrameLayout wipe = new FrameLayout(this);
         Icons wipeIcon = new Icons(this, Icons.TRASH, Ui.DIM);
         wipeIcon.setAlpha(0.45f);
-        wipe.addView(wipeIcon, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.END | Gravity.CENTER_VERTICAL));
+        wipe.addView(wipeIcon, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
         wipe.setContentDescription("Clear cache");
         wipe.setOnClickListener(v -> {
             PageTranslator.clear();
             toast("Cache cleared");
         });
         Ui.press(wipe);
-        top.addView(wipe, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        header.addView(top);
-        String here = cur != null && cur.url != null && cur.url.startsWith("http") ? Tab.host(cur.url) : "";
+        FrameLayout.LayoutParams wipep = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.END);
+        wipep.rightMargin = Ui.dp(this, 14);
+        header.addView(wipe, wipep);
         java.util.TreeSet<String> sites = new java.util.TreeSet<>();
         Store.autoTranslateInto(this, sites);
         sites.remove(here);
-        // The language, in its own name. Slide to cycle, tap to preview.
-        int at = trIndex();
-        Runnable[] rebind = {null};
-        LinearLayout langRow = new LinearLayout(this);
-        langRow.setGravity(Gravity.CENTER_VERTICAL);
-        langRow.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        TextView langName = Ui.label(this, TR_NATIVE[at], 30, Ui.TEXT);
-        // LEFT, not START: Arabic would otherwise jump to the other side of the row
-        langName.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        langName.setTypeface(Ui.serif());
-        // Long names shrink, never cut. Needs maxLines (singleLine measures without a width limit) and a fixed height.
-        langName.setMaxLines(1);
-        langName.setAutoSizeTextTypeUniformWithConfiguration(12, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        langRow.addView(langName, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f));
-        langRow.addView(Ui.label(this, "›", 20, Ui.DIM));
-        java.util.function.IntConsumer langPick = i -> {
-            PageTranslator.lang = TR_CODES[i];
-            Store.trLang(this, TR_CODES[i]);
-            langName.setText(TR_NATIVE[i]);
-            langName.setTextColor(Ui.TEXT);
-            if (rebind[0] != null) {
-                rebind[0].run();
+        LangTile[] tiles = new LangTile[TR_CODES.length];
+        // What is lit always comes from the page itself, never from what was just tapped.
+        java.util.function.Consumer<Boolean> sync = animate -> {
+            if (here.isEmpty() || page.web == null) {
+                for (int i = 0; i < tiles.length; i++) {
+                    tiles[i].set(i == trIndex(), false, animate);
+                }
+                return;
             }
-            retranslate(cur);
+            page.web.evaluateJavascript(TR_STATE, r -> {
+                String shown = trShown(r);
+                for (int i = 0; i < tiles.length; i++) {
+                    tiles[i].set(i == trIndex(), TR_CODES[i].equals(shown), animate);
+                }
+            });
         };
-        View[] screens = new View[TR_CODES.length];
-        for (int i = 0; i < TR_CODES.length; i++) {
-            screens[i] = new LangCard(this, TR_GREETING[i], TR_CODES[i]);
-        }
-        langRow.setOnClickListener(v -> glassCards("language", TR_NATIVE, TR_ENGLISH, screens, trIndex(), i -> langPick.accept(i)));
-        rebind[0] = () -> slideRow(langRow, langName, TR_NATIVE, trIndex(), langPick);
-        rebind[0].run();
-        body.addView(langRow, new LinearLayout.LayoutParams(-1, -2));
-        if (!here.isEmpty() || !sites.isEmpty()) {
-            View rule1 = new View(this);
-            rule1.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
-            body.addView(rule1, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
-        }
-        // The button's word always comes from the page itself, never from what was just tapped.
-        TextView go = Ui.label(this, "Translate", 15, 0xFFFFFFFF);
-        Runnable sync = () -> {
-            if (cur != null && cur.web != null) {
-                cur.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)",
-                        r -> go.setText("true".equals(r) ? "Original" : "Translate"));
+        for (int i = 0; i < tiles.length; i += 2) {
+            LinearLayout pair = new LinearLayout(this);
+            for (int k = i; k < i + 2 && k < tiles.length; k++) {
+                String code = TR_CODES[k];
+                LangTile tile = new LangTile(this, TR_GREETING[k], TR_NATIVE[k]);
+                tiles[k] = tile;
+                tile.setOnClickListener(v -> {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    if (here.isEmpty() || page.web == null) {
+                        trPick(code);
+                        sync.accept(true);
+                        return;
+                    }
+                    page.web.evaluateJavascript(TR_STATE, r -> {
+                        String shown = trShown(r);
+                        if (!shown.isEmpty()) {
+                            translateOff(page);
+                        }
+                        if (!code.equals(shown)) {
+                            trPick(code);
+                            translateOn(page);
+                        }
+                        sync.accept(true);
+                    });
+                });
+                Ui.press(tile);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, Ui.dp(this, 124), 1f);
+                tp.leftMargin = k == i ? 0 : Ui.dp(this, 8);
+                pair.addView(tile, tp);
             }
-        };
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+            pp.topMargin = i == 0 ? 0 : Ui.dp(this, 8);
+            body.addView(pair, pp);
+        }
+        sync.accept(false);
         if (!here.isEmpty()) {
             boolean[] on = {Store.autoTranslateHas(this, here)};
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, Ui.dp(this, 15), 0, Ui.dp(this, 15));
-            TextView name = Ui.label(this, here, 15, Ui.TEXT);
+            row.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 6));
+            android.text.SpannableString say = new android.text.SpannableString("Always translate " + here);
+            say.setSpan(new android.text.style.ForegroundColorSpan(Ui.TEXT), say.length() - here.length(), say.length(), 0);
+            TextView name = Ui.label(this, "", 14, Ui.DIM);
+            name.setText(say);
             name.setGravity(Gravity.START);
-            name.setTypeface(Ui.medium());
+            name.setPadding(0, 0, Ui.dp(this, 12), 0);
             row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
             Ui.Toggle tg = new Ui.Toggle(this, on[0]);
             row.addView(tg, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 30)));
@@ -6459,43 +6492,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 on[0] = !on[0];
                 tg.set(on[0], true);
                 Store.autoTranslateSet(this, here, on[0]);
-                if (on[0] && cur != null) {
-                    translateOn(cur);
+                if (on[0]) {
+                    translateOn(page);
                 }
-                sync.run();
+                sync.accept(true);
             });
             Ui.press(row);
             body.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            View rule2 = new View(this);
-            rule2.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
-            body.addView(rule2, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1))));
-        }
-        // One button: translates, or goes back to the original when already translated. Without a page there is nothing to do.
-        if (!here.isEmpty()) {
-            go.setTypeface(Ui.medium());
-            android.graphics.drawable.GradientDrawable gg = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Ui.HONEY, Ui.BLUSH});
-            gg.setCornerRadius(Ui.dp(this, 26));
-            go.setBackground(gg);
-            go.setOnClickListener(v -> {
-                if (cur == null || cur.web == null) {
-                    return;
-                }
-                cur.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
-                    if ("true".equals(r)) {
-                        translateOff(cur);
-                    } else {
-                        translateOn(cur);
-                    }
-                    sync.run();
-                });
-            });
-            Ui.press(go);
-            LinearLayout.LayoutParams gop = new LinearLayout.LayoutParams(-1, Ui.dp(this, 52));
-            gop.topMargin = Ui.dp(this, 20);
-            gop.bottomMargin = sites.isEmpty() ? 0 : Ui.dp(this, 10);
-            body.addView(go, gop);
-            sync.run();
         }
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -6504,7 +6507,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             FrameLayout cell = new FrameLayout(this);
             LinearLayout r = new LinearLayout(this);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+            r.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
             TextView n = Ui.label(this, h, 15, Ui.TEXT);
             n.setGravity(Gravity.START);
             r.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -6513,7 +6516,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             View rule = new View(this);
             rule.setBackgroundColor(Ui.a(Ui.TEXT, 0x16));
             rule.setVisibility(list.getChildCount() == 0 ? View.INVISIBLE : View.VISIBLE);
-            cell.addView(rule, new FrameLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)), Gravity.TOP));
+            FrameLayout.LayoutParams rulep = new FrameLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1)), Gravity.TOP);
+            rulep.setMargins(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+            cell.addView(rule, rulep);
             float[] down = new float[2];
             boolean[] drag = {false};
             final int dragPx = Ui.dp(this, 10);
@@ -6567,7 +6572,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             });
             list.addView(cell, new LinearLayout.LayoutParams(-1, -2));
         }
-        floatingSheet(header, body, 64);
+        floatingSheet(header, body, 0);
     }
 
     /** Goes to the tab that is already on this site, or opens a new one. */
@@ -6589,26 +6594,13 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         t.web.evaluateJavascript("if(window.__neonTr&&window.__neonTr.on){" + Translate.JS + "}", null);
     }
 
-    /** New language: if the page was already translated, translates it again into that one. */
-    private void retranslate(Tab t) {
-        if (t == null || t.web == null) {
-            return;
-        }
-        t.web.evaluateJavascript("!!(window.__neonTr&&window.__neonTr.on)", r -> {
-            if ("true".equals(r)) {
-                translateOff(t);
-                translateOn(t);
-            }
-        });
-    }
-
     /** Turns translation on if it isn't on yet (the tap one toggles; this one never turns off). */
     void translateOn(Tab t) {
         if (t == null || t.web == null) {
             return;
         }
         PageTranslator.warm();
-        t.web.evaluateJavascript("if(!(window.__neonTr&&window.__neonTr.on)){" + Translate.JS + "}", null);
+        t.web.evaluateJavascript("if(!(window.__neonTr&&window.__neonTr.on)){" + Translate.JS + ";" + trNote() + "}", null);
     }
 
     /** Turns the page translation on or off. */
@@ -6619,6 +6611,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         PageTranslator.warm();
         t.web.evaluateJavascript(Translate.JS, r -> {
             if ("\"on\"".equals(r)) {
+                t.web.evaluateJavascript(trNote(), null);
                 toast("Translating — tap again for the original");
             } else if ("\"off\"".equals(r)) {
                 toast("Showing the original text");

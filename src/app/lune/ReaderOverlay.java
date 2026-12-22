@@ -21,7 +21,7 @@ import android.widget.TextView;
 
 /**
  * Reader mode: floating panel over the page, no buttons. Tap outside closes, pinch changes the
- * font size and tapping the title switches the theme (black, sepia, white).
+ * font size and tapping the title switches the theme (midnight, harvest, daylight, match app).
  */
 final class ReaderOverlay extends FrameLayout {
     interface Listener {
@@ -46,22 +46,78 @@ final class ReaderOverlay extends FrameLayout {
         void endQueue();
     }
 
-    /** Background, text, faint text, links. */
+    /** Background, text, faint text, links. The index is saved: only append, never reorder. */
     private static final String[][] THEMES = {
-            {"#000000", "#E9E9EC", "#85858F", ""},
-            {"#F4EAD5", "#3A2E21", "#86745D", "#A0522D"},
-            {"#FFFFFF", "#18181C", "#71717A", ""},
+            {"#10151F", "#D8DCE4", "#8790A0", "#E2C57C"},
+            {"#EFE4CC", "#33291D", "#6F604A", "#17605C"},
+            {"#F6F7F5", "#1D2125", "#62696F", "#2A4FB0"},
     };
-    private static final String[] THEME_NAMES = {"Black", "Sepia", "White"};
+    /** Last theme: no colors of its own, it follows the app's. */
+    private static final int MATCH_APP = 3;
+    static final int THEME_COUNT = 4;
+    private static final String[] THEME_NAMES = {"Midnight", "Harvest", "Daylight", "Match app"};
     private static final String THEME_NAMES_JS = "['" + String.join("','", THEME_NAMES) + "']";
-    /** Theme colours parsed once instead of on every panel paint/layout. */
-    private static final int[] THEME_BG = new int[THEMES.length];
-    private static final int[] THEME_FG = new int[THEMES.length];
-    static {
-        for (int i = 0; i < THEMES.length; i++) {
-            THEME_BG[i] = Color.parseColor(THEMES[i][0]);
-            THEME_FG[i] = Color.parseColor(THEMES[i][1]);
+
+    /** The only source of theme colors: page, card, queue chip and exports all read from here. */
+    private static String[] colors(int t) {
+        if (t != MATCH_APP) {
+            return THEMES[t];
         }
+        return new String[]{hex(Ui.BG), hex(Ui.TEXT), hex(legible(Ui.DIM)), hex(legible(Ui.HONEY))};
+    }
+
+    /** App colors made for icons can be too faint for text: moves them toward the text color up to 4.5:1. */
+    private static int legible(int color) {
+        int c = color;
+        for (int i = 1; i <= 20 && contrast(c, Ui.BG) < 4.5; i++) {
+            float k = i / 20f;
+            c = Color.rgb(Math.round(Color.red(color) + (Color.red(Ui.TEXT) - Color.red(color)) * k),
+                    Math.round(Color.green(color) + (Color.green(Ui.TEXT) - Color.green(color)) * k),
+                    Math.round(Color.blue(color) + (Color.blue(Ui.TEXT) - Color.blue(color)) * k));
+        }
+        return c;
+    }
+
+    private static double contrast(int a, int b) {
+        double x = Color.luminance(a), y = Color.luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static final String SERIF = "font-family:'Noto Serif',Georgia,serif;";
+    private static final String SANS = "font-family:'Google Sans',Roboto,system-ui,sans-serif;";
+    private static final String HAIRLINE = "1px solid color-mix(in srgb,var(--fg) 16%,transparent)";
+
+    private static String vars(String[] t) {
+        return "--bg:" + t[0] + ";--fg:" + t[1] + ";--sub:" + t[2] + ";--link:" + t[3] + ";";
+    }
+
+    /** The article's typography, shared by the reader and the saved page so they never drift apart. */
+    private static String typeCss(boolean sansBody) {
+        return "body{background:var(--bg);color:var(--fg);" + (sansBody ? SANS : SERIF)
+                + "font-size:1rem;line-height:" + (sansBody ? "1.62" : "1.7") + ";word-wrap:break-word;}"
+                + "main{max-width:640px;margin:0 auto;}"
+                // Running head: one quiet line over a hairline, like the top of a book page.
+                + ".host{" + SANS + "display:flex;align-items:center;font-size:max(.8rem,10px);line-height:1.4;color:var(--sub);"
+                + "min-height:40px;border-bottom:" + HAIRLINE + ";margin:0 0 1.9rem;}"
+                + ".src{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.src b{font-weight:600;color:var(--fg);}"
+                // The title is the page's one loud element: size does the work, not weight. The vw cap keeps big font sizes on a phone.
+                + "h1{" + SERIF + "font-size:min(2.1rem,9.6vw);font-weight:400;line-height:1.16;letter-spacing:-.018em;margin:0 0 1.5rem;"
+                + "text-wrap:balance;overflow-wrap:break-word;}"
+                + ".meta{" + SERIF + "font-style:italic;font-size:.92rem;line-height:1.5;color:var(--sub);margin:-.7rem 0 1.7rem;}"
+                + "p{margin:0 0 1.1em;}"
+                + "main>p:first-of-type:not(.go){font-size:1.12em;line-height:1.6;}"
+                + "h3{font-size:1.22rem;font-weight:700;line-height:1.3;letter-spacing:-.005em;margin:2em 0 .55em;overflow-wrap:anywhere;}"
+                + "b,strong{font-weight:700;}"
+                + "a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;"
+                + "text-decoration-color:color-mix(in srgb,var(--link) 45%,transparent);}"
+                // Headlines that lead to another article: link without underline, with an arrow; hairlines split a list of them.
+                + ".go a{color:var(--fg);text-decoration:none;}.go a:after{content:' \\2192';color:var(--link);}"
+                + ".go+.go{border-top:" + HAIRLINE + ";padding-top:1.1em;}"
+                + "figure{margin:1.9rem 0;}"
+                + "img{display:block;width:100%;height:auto!important;background:color-mix(in srgb,var(--sub) 15%,transparent);}"
+                + "figcaption{" + SANS + "font-size:.8rem;line-height:1.5;color:var(--sub);margin-top:10px;}"
+                + "blockquote{margin:1.9rem 0;padding:1.1rem 0;border-top:" + HAIRLINE + ";border-bottom:" + HAIRLINE + ";font-size:1.16rem;line-height:1.5;font-style:italic;}"
+                + "ul,ol{padding-left:1.3em;margin:0 0 1.25em;}li{margin:.5em 0;padding-left:.2em;}li::marker{color:var(--link);}";
     }
 
     private final Listener listener;
@@ -92,18 +148,18 @@ final class ReaderOverlay extends FrameLayout {
         // Queue symbol: tap goes to the next one, hold ends the queue.
         queueChip = new LinearLayout(context);
         queueChip.setGravity(Gravity.CENTER_VERTICAL);
-        queueChip.setPadding(dp(9), 0, dp(9), 0);
-        queueChip.setBackground(Palette.roundRect(Palette.alpha(Palette.accent, 0xE6), 0, 0, dp(14)));
-        queueChip.setElevation(dp(6));
+        queueChip.setPadding(dp(12), 0, dp(9), 0);
+        // Children draw in elevation order: it has to be above the card (18), but glass casts no shadow.
+        queueChip.setElevation(dp(19));
+        queueChip.setOutlineProvider(null);
         queueCount = new TextView(context);
         queueCount.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
-        queueCount.setTextColor(Palette.onAccent);
         queueCount.setTypeface(Ui.medium());
         queueChip.addView(queueCount);
-        BrowserIcon next = new BrowserIcon(context, BrowserIcon.FORWARD, Palette.onAccent);
+        queueArrow = new BrowserIcon(context, BrowserIcon.FORWARD, Palette.accent);
         LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(dp(14), dp(14));
         nextLp.leftMargin = dp(4);
-        queueChip.addView(next, nextLp);
+        queueChip.addView(queueArrow, nextLp);
         queueChip.setContentDescription("Next news in queue");
         queueChip.setOnClickListener(v -> {
             if (listener.hasNext()) {
@@ -130,6 +186,7 @@ final class ReaderOverlay extends FrameLayout {
     }
     private LinearLayout queueChip;
     private TextView queueCount;
+    private BrowserIcon queueArrow;
 
     /** Shows or hides the queue symbol, with the current position. */
     void refreshQueue() {
@@ -357,16 +414,12 @@ final class ReaderOverlay extends FrameLayout {
     /** Saves a self-contained, themed HTML copy of the reading in Downloads; opens in any browser, offline. */
     private void saveAsPage() {
         Context context = getContext();
-        String[] t = THEMES[theme()];
-        String link = t[3].isEmpty() ? hex(Palette.accent) : t[3];
+        String[] by = bylineParts();
         String doc = "<!doctype html><html lang='pt'><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'><title>" + esc(articleTitle) + "</title><style>"
-                + "body{margin:0;padding:32px 22px 56px;background:" + t[0] + ";color:" + t[1] + ";font:18px/1.8 Georgia,'Noto Serif',serif;}"
-                + "main{max-width:660px;margin:0 auto;}h1{font:800 1.8rem/1.2 system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 .6em;}"
-                + ".by{font:700 .7rem system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:" + link + ";margin-bottom:12px;}"
-                + "a{color:" + link + ";}img{max-width:100%;height:auto;border-radius:14px;}figure{margin:28px 0;}"
-                + "figcaption{font:.75rem system-ui,sans-serif;color:" + t[2] + ";}blockquote{margin:28px 0;padding-left:18px;border-left:3px solid " + link + ";font-style:italic;}"
-                + "</style></head><body><main><div class='by'>" + esc(bylineParts()[0] + (bylineParts()[2].isEmpty() ? "" : " · " + bylineParts()[2])) + "</div>"
+                + ":root{" + vars(colors(theme())) + "}html{font-size:18px;-webkit-text-size-adjust:100%;background:var(--bg);}"
+                + "body{margin:0;padding:16px 22px 56px;}" + typeCss(false)
+                + "</style></head><body><main>" + (by[0].isEmpty() ? "" : "<div class='host'>" + source(by) + "</div>")
                 + "<h1>" + esc(articleTitle) + "</h1>" + articleHtml + "</main></body></html>";
         String name = articleTitle.replaceAll("[\\\\/:*?\"<>|\\n]", " ").trim();
         if (name.isEmpty()) {
@@ -461,7 +514,7 @@ final class ReaderOverlay extends FrameLayout {
             // Only the reading, as it is on screen: theme background, text and photos, no frame or site name.
             Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(out);
-            c.drawColor(THEME_BG[theme()]);
+            c.drawColor(Color.parseColor(colors(theme())[0]));
             readerWeb.draw(c);
             Screenshots.IO.execute(() -> {
                 Uri saved = Screenshots.save(context, out, imageName());
@@ -518,12 +571,11 @@ final class ReaderOverlay extends FrameLayout {
         articleTitle = "";
         articleHtml = "";
         paintCard();
-        String[] t = THEMES[theme()];
-        String link = t[3].isEmpty() ? hex(Palette.accent) : t[3];
+        String[] t = colors(theme());
         String doc = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>"
                 + "html,body{margin:0;height:100%;background:" + t[0] + ";}"
                 + "body{display:flex;align-items:center;justify-content:center;}"
-                + "i{width:10px;height:10px;border-radius:5px;background:" + link + ";margin:0 5px;animation:p 1s ease-in-out infinite;}"
+                + "i{width:10px;height:10px;border-radius:5px;background:" + t[3] + ";margin:0 5px;animation:p 1s ease-in-out infinite;}"
                 + "i:nth-child(2){animation-delay:.15s}i:nth-child(3){animation-delay:.3s}"
                 + "@keyframes p{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}"
                 + "</style></head><body><i></i><i></i><i></i></body></html>";
@@ -611,84 +663,70 @@ final class ReaderOverlay extends FrameLayout {
     }
 
     private int theme() {
-        return Math.max(0, Math.min(THEMES.length - 1, Store.readerTheme(getContext())));
+        return Math.max(0, Math.min(THEME_COUNT - 1, Store.readerTheme(getContext())));
     }
 
+    /** Paints the native pieces that sit around the page with the page's own colors. */
     private void paintCard() {
-        int t = theme();
-        card.setBackground(Palette.roundRect(THEME_BG[t], Palette.alpha(THEME_FG[t], 0x1A), Math.max(1, dp(1)), dp(26)));
+        String[] t = colors(theme());
+        int paper = Color.parseColor(t[0]), ink = Color.parseColor(t[1]), link = Color.parseColor(t[3]);
+        card.setBackground(Palette.roundRect(paper, Palette.alpha(ink, 0x1A), Math.max(1, dp(1)), dp(26)));
+        queueChip.setBackground(Palette.roundRect(Palette.alpha(paper, 0xEB), Palette.alpha(ink, 0x29), Math.max(1, dp(1)), dp(14)));
+        queueCount.setTextColor(link);
+        queueArrow.setColor(link);
     }
 
     private static String hex(int c) {
         return String.format("#%06X", 0xFFFFFF & c);
     }
 
-    /** Prefix (CSS/head up to the grip) and suffix (end + JS) of the reader HTML are cached per configuration. */
+    /** Prefix (CSS/head up to the article) and suffix (end + JS) of the reader HTML are cached per configuration. */
     private static String htmlPrefixKey = "", htmlPrefix = "";
     private static String htmlTailKey = "", htmlTail = "";
 
     private void renderHtml() {
         paintCard();
         int fontPx = Store.readerFontSize(getContext());
-        String accent = hex(Palette.accent);
+        // "Match app" depends on the app theme, so its resolved colors are part of the key.
+        String match = vars(colors(MATCH_APP));
         String[] by = bylineParts();
-        String prefixKey = theme() + "|" + fontPx + "|" + Store.readerSans(getContext()) + "|" + accent;
+        String prefixKey = theme() + "|" + fontPx + "|" + Store.readerSans(getContext()) + "|" + match;
         if (!prefixKey.equals(htmlPrefixKey)) {
             htmlPrefixKey = prefixKey;
-            boolean sansFont = Store.readerSans(getContext());
             StringBuilder vars = new StringBuilder();
-            for (int i = 0; i < THEMES.length; i++) {
-                String[] t = THEMES[i];
-                String link = t[3].isEmpty() ? accent : t[3];
-                vars.append("html.t").append(i).append("{--bg:").append(t[0]).append(";--fg:").append(t[1])
-                        .append(";--sub:").append(t[2]).append(";--link:").append(link).append(";}");
+            for (int i = 0; i < THEME_COUNT; i++) {
+                vars.append("html.t").append(i).append("{").append(i == MATCH_APP ? match : vars(colors(i))).append("}");
             }
-            String sans = "font-family:'Google Sans',Roboto,system-ui,sans-serif;";
-            String names = THEME_NAMES_JS;
             htmlPrefix = "<!doctype html><html lang='pt' class='t" + theme() + "'><head>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>"
                 + "<style>" + vars
                 + "html{-webkit-text-size-adjust:100%;background:var(--bg);font-size:" + fontPx + "px;}"
-                + "html.fade,html.fade *{transition:background-color .3s,color .3s;}"
-                + "body{margin:0;padding:8px 20px 22px;background:var(--bg);color:var(--fg);"
-                + (sansFont ? "font-family:'Google Sans',Roboto,system-ui,sans-serif;" : "font-family:'Noto Serif',Georgia,serif;")
-                + "font-size:1rem;line-height:1.65;"
-                + "word-wrap:break-word;hyphens:manual;-webkit-hyphens:manual;"
-                + "-webkit-tap-highlight-color:transparent;touch-action:pan-y;}"
+                + "html.fade,html.fade *{transition:background-color .3s,color .3s,border-color .3s;}"
+                + "body{margin:0;padding:8px 22px 48px;-webkit-tap-highlight-color:transparent;touch-action:pan-y;}"
+                + typeCss(Store.readerSans(getContext()))
+                + "main{transform-origin:50% 0;}"
                 + "::selection{background:color-mix(in srgb,var(--link) 30%,transparent);}"
-                + "main{max-width:640px;margin:0 auto;transform-origin:50% 0;}"
+                + "h1{cursor:pointer;}h3{hyphens:auto;-webkit-hyphens:auto;}"
+                + ".host{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}"
+                // Photos run to the edges of the panel.
+                + "figure{margin-left:-22px;margin-right:-22px;}figcaption{margin-left:22px;margin-right:22px;}"
                 // What is far from the screen is not drawn until it gets close.
                 + "main>p,main>figure,main>ul,main>ol,main>blockquote,main>h3{content-visibility:auto;contain-intrinsic-size:auto 160px;}"
-                + ".grip{width:38px;height:4px;border-radius:2px;background:var(--sub);opacity:.35;margin:0 auto 18px;}"
-                + "html.shot main>*{content-visibility:visible!important;}html.shot .grip,html.shot #tr{display:none;}html.shot .end{visibility:hidden;}"
-                + "#op{display:inline-block;margin:-4px 0 -4px 6px;padding:5px 6px;opacity:.45;vertical-align:-1px;}html.shot #op{display:none;}#tr{display:inline-block;margin:-3px 0 -3px 8px;padding:5px 11px;border-radius:99px;font-size:.66rem;font-weight:600;letter-spacing:.02em;color:var(--fg);background:none;border:1px solid color-mix(in srgb,var(--fg) 22%,transparent);opacity:.85;vertical-align:1px;}#tr.on{opacity:1;color:#fff;background:linear-gradient(120deg,var(--link),color-mix(in srgb,var(--link) 55%,var(--fg)));border-color:transparent;}"
-                + ".meta{" + sans + "font-size:.78rem;opacity:.6;margin:-6px 0 24px;line-height:1.5;}"
-                + ".host{" + sans + "font-size:.6rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--link);margin-bottom:10px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}"
-                + "h1{" + sans + "font-size:.98rem;font-weight:700;line-height:1.3;letter-spacing:0;margin:0 0 12px;cursor:pointer;text-wrap:pretty;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;}"
-                + "h1:after{content:'';display:block;width:24px;height:2px;border-radius:1px;background:var(--link);margin-top:10px;}"
-                + "main>p:first-of-type{font-size:1.04em;}"
-                + "h3{" + sans + "font-size:.86rem;font-weight:700;line-height:1.35;margin:1.8em 0 .5em;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;}"
-                + "p{margin:0 0 1.05em;}"
-                // Headlines that lead to another article: link without underline, with an arrow.
-                + ".go a{color:var(--fg);text-decoration:none;}"
-                + ".go a:after{content:' \\2192';color:var(--link);}"
-                + "b,strong{font-weight:700;}"
-                + "a{color:var(--link);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;"
-                + "text-decoration-color:color-mix(in srgb,var(--link) 45%,transparent);}"
-                + "figure{margin:22px -6px;}"
-                + "img{display:block;width:100%;height:auto!important;border-radius:18px;background:color-mix(in srgb,var(--sub) 15%,transparent);}"
-                + "figcaption{" + sans + "font-size:.72rem;line-height:1.5;color:var(--sub);margin:10px 8px 0;}"
-                + "blockquote{margin:22px 0;padding:0 0 0 16px;border-left:2px solid var(--link);font-size:1.04em;font-style:italic;}"
-                + "ul,ol{padding-left:1.3em;margin:0 0 1.25em;}li{margin:.5em 0;padding-left:.2em;}li::marker{color:var(--link);}"
-                + ".end{width:6px;height:6px;border-radius:3px;background:var(--link);margin:22px auto 0;opacity:.7;}"
-                + ".toast{" + sans + "position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);opacity:0;"
-                + "padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.28);background:var(--fg);color:var(--bg);"
+                + "html.shot main>*{content-visibility:visible!important;}html.shot .grip,html.shot #tr{display:none;}html.shot .end{visibility:hidden;}html.shot #op{display:none;}"
+                + "#tr{flex:none;margin-left:10px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;line-height:1.4;color:var(--fg);"
+                + "border:1px solid color-mix(in srgb,var(--fg) 22%,transparent);opacity:.85;}"
+                + "#tr.on{opacity:1;color:var(--bg);background:linear-gradient(120deg,var(--link),color-mix(in srgb,var(--link) 55%,var(--fg)));border-color:transparent;}"
+                + "#op{flex:none;display:flex;margin:0 -8px 0 4px;padding:10px 8px;}"
+                // The end of the text: a small crescent moon.
+                + ".end{width:12px;height:12px;border-radius:50%;box-shadow:inset 3.5px -1.5px 0 0 var(--link);margin:2.4rem auto 0;}"
+                + ".toast{" + SANS + "position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);opacity:0;"
+                + "padding:7px 15px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap;color:var(--fg);"
+                + "background:color-mix(in srgb,var(--fg) 7%,var(--bg));border:" + HAIRLINE + ";"
                 + "pointer-events:none;transition:opacity .2s,transform .2s;}"
-                + ".toast.on{opacity:.92;transform:translate(-50%,0);}"
-                + "#bar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--link);transform-origin:0 0;"
+                + ".toast.on{opacity:1;transform:translate(-50%,0);}"
+                + "#bar{position:fixed;top:0;left:0;right:0;height:2px;background:var(--link);transform-origin:0 0;"
                 + "transform:scaleX(0);will-change:transform;z-index:9;}"
-                + "</style></head><body><main>"
-                + "<div class='grip'></div>";
+                + "</style></head><body><main>";
         }
         boolean auto = autoTranslate;
         boolean pinch = Store.readerPinch(getContext());
@@ -740,7 +778,7 @@ final class ReaderOverlay extends FrameLayout {
                 + "</body></html>";
         }
         String doc = htmlPrefix
-                + (articleByline.isEmpty() ? "" : "<div class='host' id='host'>" + esc(by[0] + (by[2].isEmpty() ? "" : "  ·  " + by[2])) + "<span id='tr'></span><span id='op' aria-label='Open page'><svg viewBox='0 0 24 24' width='11' height='11' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/></svg></span></div>")
+                + (articleByline.isEmpty() ? "" : "<div class='host' id='host'>" + source(by) + "<span id='tr'></span><span id='op' aria-label='Open page'><svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'/></svg></span></div>")
                 + "<h1 id='t'>" + esc(articleTitle) + "</h1>"
                 + (by[1].isEmpty() ? "" : "<div class='meta'>" + esc(by[1]) + "</div>")
                 + articleHtml
@@ -749,6 +787,11 @@ final class ReaderOverlay extends FrameLayout {
             createWeb();
         }
         readerWeb.loadDataWithBaseURL(null, doc, "text/html", "utf-8", null);
+    }
+
+    /** Site and date of the running head. */
+    private static String source(String[] by) {
+        return "<span class='src'><b>" + esc(by[0]) + "</b>" + (by[2].isEmpty() ? "" : " · " + esc(by[2])) + "</span>";
     }
 
     private static String esc(String s) {

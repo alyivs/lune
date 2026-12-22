@@ -1111,10 +1111,10 @@ final class Store {
     }
 
     static int readerTheme(Context c) {
-        return Math.max(0, Math.min(2, num(c, "reader_theme", 0)));
+        return Math.max(0, Math.min(ReaderOverlay.THEME_COUNT - 1, num(c, "reader_theme", 0)));
     }
 
     static void setReaderTheme(Context c, int t) {
-        setNum(c, "reader_theme", Math.max(0, Math.min(2, t)));
+        setNum(c, "reader_theme", Math.max(0, Math.min(ReaderOverlay.THEME_COUNT - 1, t)));
     }
 }
