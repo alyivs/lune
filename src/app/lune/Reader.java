@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -56,15 +57,19 @@ final class Reader {
     /** News-list detection: many headline links and few long paragraphs means this page is a cover, not an article. */
     private static final String HEADLINES_JS = """
                 (function(){
-                var seen={},out=[],longp=0;
+                var seen={},used={},out=[],longp=0;
+                function pic(a){for(var e=a,i=0;e&&i<7&&e!==document.body;e=e.parentElement,i++){var ims=e.querySelectorAll('img');if(!ims.length)continue;if(ims.length>2)return '';
+                for(var k=0;k<ims.length;k++){var m=ims[k],w=m.offsetWidth||0;if(w&&w<90)continue;var s=m.currentSrc||m.src||'';if(!/^https?:/.test(s))s=m.getAttribute('data-src')||'';
+                if(/^https?:/.test(s)&&!used[s]){used[s]=1;return s;}}return '';}return '';}
                 document.querySelectorAll('p').forEach(function(p){var tx=(p.innerText||p.textContent||'').trim();if(tx.length>200)longp++;});
                 document.querySelectorAll('a[href]').forEach(function(a){
                 if(out.length>=40)return;
+                if(!a.getClientRects().length||a.closest('nav,footer,[role=navigation],[class*=menu i],[id*=menu i]'))return;
                 var tx=(a.innerText||a.textContent||'').replace(/\\s+/g,' ').trim();
                 if(tx.length<25||tx.length>220)return;
                 var u=a.href;if(!/^https?:/.test(u))return;
-                try{var p=new URL(u);if(p.hostname!==location.hostname)return;if(/\\/(tag|author|user|login|register|search|category|section|topic|channel|videos|photos)\\//i.test(p.pathname))return;}catch(e){return;}
-                if(seen[u])return;seen[u]=1;out.push([tx,u]);});
+                try{var p=new URL(u);if(p.hostname!==location.hostname)return;if(/\\/(tag|author|user|login|register|search|category|section|topic|channel|videos?|photos)\\//i.test(p.pathname))return;}catch(e){return;}
+                if(seen[u])return;seen[u]=1;out.push([tx,u,pic(a)]);});
                 return JSON.stringify({items:out.slice(0,30),longp:longp});
                 })();
                 """;
@@ -85,6 +90,7 @@ final class Reader {
     /** Low memory hook (called by Favicons.trim()): the parsed article is derived data and is parsed again on demand. */
     static void trim() {
         CACHE.evictAll();
+        PHOTO_CACHE.evictAll();
     }
 
     static final class Article {
@@ -311,48 +317,103 @@ final class Reader {
             }
             java.util.List<String> titles = new java.util.ArrayList<>();
             java.util.List<String> urls = new java.util.ArrayList<>();
+            java.util.List<String> pics = new java.util.ArrayList<>();
             for (int i = 0; i < items.length(); i++) {
                 JSONArray it = items.optJSONArray(i);
                 if (it != null && it.length() >= 2) {
                     titles.add(it.optString(0));
                     urls.add(it.optString(1));
+                    pics.add(it.optString(2));
                 }
             }
             if (titles.size() < 6) {
                 return false;
             }
-            MAIN.post(() -> showHeadlines(act, tab, titles, urls));
+            MAIN.post(() -> showHeadlines(act, tab, titles, urls, pics));
             return true;
         } catch (Exception e) {
             return false;
         }
     }
 
-    private static void showHeadlines(MainActivity act, Tab tab, java.util.List<String> titles, java.util.List<String> urls) {
+    /** The cover: same paper as the reader, a lead story with its photo and the others with a thumbnail. */
+    private static void showHeadlines(MainActivity act, Tab tab, java.util.List<String> titles, java.util.List<String> urls, java.util.List<String> pics) {
+        int[] ink = ReaderOverlay.paper(act);
+        int bg = ink[0], fg = ink[1], sub = ink[2];
+        int side = Ui.dp(act, 22);
         Dialog d = new Dialog(act, android.R.style.Theme_Translucent_NoTitleBar);
-        LinearLayout col = new LinearLayout(act);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setBackground(Ui.round(Ui.BAR, Ui.dp(act, 20)));
-        col.setPadding(Ui.dp(act, 18), Ui.dp(act, 16), Ui.dp(act, 18), Ui.dp(act, 12));
-        TextView h = Ui.label(act, "Top stories", 17, Ui.TEXT);
+        FrameLayout root = new FrameLayout(act);
+        root.setBackgroundColor(0x73000000);
+        root.setOnClickListener(v -> d.dismiss());
+
+        LinearLayout card = new LinearLayout(act);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setClickable(true);
+        card.setBackground(Palette.roundRect(bg, Ui.a(fg, 0x1A), Math.max(1, Ui.dp(act, 1)), Ui.dp(act, 26)));
+        card.setClipToOutline(true);
+        card.setElevation(Ui.dp(act, 18));
+
+        LinearLayout head = new LinearLayout(act);
+        head.setGravity(Gravity.BOTTOM);
+        head.setPadding(side, Ui.dp(act, 18), side, Ui.dp(act, 12));
+        TextView h = Ui.label(act, "Top stories", 26, fg);
+        h.setTypeface(Ui.serif());
         h.setGravity(Gravity.START);
-        h.setTypeface(Ui.medium());
-        col.addView(h);
+        head.addView(h, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView site = Ui.label(act, Tab.noWww(Tab.host(urls.get(0))), 12, sub);
+        site.setPadding(Ui.dp(act, 12), 0, 0, Ui.dp(act, 5));
+        head.addView(site);
+        card.addView(head);
+        card.addView(hairline(act, fg), hairlineLp(act, side));
+
         ScrollView sv = new ScrollView(act);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         LinearLayout list = new LinearLayout(act);
         list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, 0, 0, Ui.dp(act, 20));
+        String ua = tab == null ? null : tab.userAgent();
         for (int i = 0; i < titles.size(); i++) {
-            if (i > 0) {
-                View div = new View(act);
-                div.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x12), 0));
-                list.addView(div, new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(act, 1))));
+            boolean lead = i == 0;
+            if (!lead) {
+                list.addView(hairline(act, fg), hairlineLp(act, side));
             }
-            TextView row = Ui.label(act, titles.get(i), 15, Ui.TEXT);
-            row.setGravity(Gravity.START);
-            row.setTypeface(Ui.medium());
-            row.setMaxLines(2);
-            row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.setPadding(0, Ui.dp(act, 11), 0, Ui.dp(act, 11));
+            String pic = pics.get(i);
+            LinearLayout row = new LinearLayout(act);
+            row.setOrientation(lead ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            row.setGravity(lead ? Gravity.START : Gravity.CENTER_VERTICAL);
+            row.setPadding(side, Ui.dp(act, lead ? 16 : 14), side, Ui.dp(act, lead ? 18 : 14));
+            TextView t = Ui.label(act, titles.get(i), lead ? 23 : 16, fg);
+            t.setTypeface(Ui.serif());
+            t.setGravity(Gravity.START);
+            t.setLineSpacing(0, lead ? 1.08f : 1.14f);
+            t.setMaxLines(4);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            android.widget.ImageView photo = null;
+            if (!pic.isEmpty()) {
+                photo = new android.widget.ImageView(act);
+                photo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                photo.setBackground(Ui.round(Ui.a(fg, 0x14), Ui.dp(act, lead ? 14 : 10)));
+                photo.setClipToOutline(true);
+            }
+            if (lead) {
+                if (photo != null) {
+                    LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, Ui.dp(act, 190));
+                    pl.bottomMargin = Ui.dp(act, 14);
+                    row.addView(photo, pl);
+                }
+                row.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            } else {
+                row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+                if (photo != null) {
+                    LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(Ui.dp(act, 92), Ui.dp(act, 68));
+                    pl.leftMargin = Ui.dp(act, 16);
+                    row.addView(photo, pl);
+                }
+            }
+            if (photo != null) {
+                loadPhoto(photo, pic, ua, urls.get(i), Ui.dp(act, lead ? 520 : 92));
+            }
             final int idx = i;
             row.setOnClickListener(v -> {
                 d.dismiss();
@@ -361,18 +422,78 @@ final class Reader {
             Ui.press(row);
             list.addView(row);
         }
-        sv.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        svLp.topMargin = Ui.dp(act, 8);
-        col.addView(sv, svLp);
-        d.setContentView(col);
+        sv.addView(list, new android.view.ViewGroup.LayoutParams(-1, -2));
+        card.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // Same place and size as the reader that opens from it.
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, (int) (act.getResources().getDisplayMetrics().heightPixels * 0.74f), Gravity.BOTTOM);
+        cp.setMargins(Ui.dp(act, 12), 0, Ui.dp(act, 12), Ui.dp(act, 16));
+        root.addView(card, cp);
+        d.setContentView(root);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(-1, Ui.dp(act, 480));
-            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(-1, -1);
             w.setWindowAnimations(0);
+            w.setDimAmount(0f);
         }
         d.show();
+        root.setAlpha(0f);
+        card.setTranslationY(Ui.dp(act, 70));
+        root.animate().alpha(1f).setDuration(110L).start();
+        card.animate().translationY(0f).setDuration(150L).setInterpolator(Palette.EASE_OUT).start();
+    }
+
+    private static View hairline(MainActivity act, int fg) {
+        View line = new View(act);
+        line.setBackgroundColor(Ui.a(fg, 0x29));
+        return line;
+    }
+
+    private static LinearLayout.LayoutParams hairlineLp(MainActivity act, int side) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(act, 1) / 2));
+        lp.setMargins(side, 0, side, 0);
+        return lp;
+    }
+
+    private static final java.util.concurrent.ExecutorService PHOTOS = java.util.concurrent.Executors.newFixedThreadPool(3);
+    private static final android.util.LruCache<String, android.graphics.Bitmap> PHOTO_CACHE = new android.util.LruCache<>(32);
+
+    /** Photo of the cover, decoded near the size it is shown at; without one, its space goes away. */
+    private static void loadPhoto(android.widget.ImageView into, String src, String ua, String page, int wantPx) {
+        String key = wantPx + "|" + src;
+        android.graphics.Bitmap hit = PHOTO_CACHE.get(key);
+        if (hit != null) {
+            into.setImageBitmap(hit);
+            return;
+        }
+        PHOTOS.execute(() -> {
+            android.graphics.Bitmap bmp = null;
+            try {
+                byte[] data = PageFetch.fetch(src, ua, page, android.webkit.CookieManager.getInstance(), 4_000_000);
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                int sample = 1;
+                while (o.outWidth / (sample * 2) >= wantPx) {
+                    sample *= 2;
+                }
+                o.inJustDecodeBounds = false;
+                o.inSampleSize = sample;
+                bmp = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            } catch (Exception | OutOfMemoryError ignored) {
+            }
+            android.graphics.Bitmap done = bmp;
+            if (done != null) {
+                PHOTO_CACHE.put(key, done);
+            }
+            MAIN.post(() -> {
+                if (done == null) {
+                    into.setVisibility(View.GONE);
+                } else {
+                    into.setImageBitmap(done);
+                }
+            });
+        });
     }
 }

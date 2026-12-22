@@ -501,13 +501,25 @@ final class Tab {
     private static String classesFor(int mask) {
         // Mask bits mean "the feature is OFF" (see pagerMask): the "no..." class is present exactly then.
         return "(function(c){if(!c)return;c.toggle('nm-nopager'," + ((mask & 1) != 0) + ");c.toggle('nm-noswipe',"
-                + ((mask & 2) != 0) + ");c.toggle('nm-nolinks'," + ((mask & 4) != 0) + ");})(document.documentElement&&document.documentElement.classList)";
+                + ((mask & 2) != 0) + ");c.toggle('nm-nolinks'," + ((mask & 4) != 0) + ");var s=document.documentElement.style;s.setProperty('--nm-bg','" + rgb(Ui.BAR) + "');s.setProperty('--nm-fg','" + rgb(Ui.TEXT)
+                + "');s.setProperty('--nm-ac','" + rgb(Ui.HONEY) + "');s.setProperty('--nm-on','" + rgb(Ui.BG)
+                + "');})(document.documentElement&&document.documentElement.classList)";
+    }
+
+    private static String rgb(int c) {
+        return (c >> 16 & 255) + "," + (c >> 8 & 255) + "," + (c & 255);
     }
 
     /** Common page (with ads to hide): notices + pager + classes in one single ready text. */
     private static final String[] ADS_PAGER_JS = new String[8];
+    /** App theme the texts above were built with: they carry its colors. */
+    private static int adsPagerTheme = -1;
 
     private static String adsPager(int mask) {
+        if (adsPagerTheme != Ui.theme) {
+            adsPagerTheme = Ui.theme;
+            java.util.Arrays.fill(ADS_PAGER_JS, null);
+        }
         String hit = ADS_PAGER_JS[mask];
         if (hit != null) {
             return hit;
@@ -1504,6 +1516,10 @@ queue.push(document.documentElement);flush();
 
         @Override
         public void onPermissionRequest(android.webkit.PermissionRequest request) {
+            if (Shield.on(act, Shield.PERM)) {
+                request.deny();
+                return;
+            }
             act.prompts.askMedia(request, incognito);
         }
 
@@ -1514,6 +1530,10 @@ queue.push(document.documentElement);flush();
 
         @Override
         public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+            if (Shield.on(act, Shield.PERM)) {
+                callback.invoke(origin, false, false);
+                return;
+            }
             act.prompts.askLocation(origin, callback, incognito);
         }
 

@@ -12,7 +12,7 @@ final class Icons extends View {
     static final int CLOSE = 0, CHECK = 1, TRASH = 2, COOKIE = 3, SHIELD = 4, MOON = 5, DOWNLOAD = 6, SHARE = 7,
             FIND = 8, UNDO = 9, DESKTOP = 10, BROOM = 11, COPY = 12, ALERT = 13, LIST = 14, FEED = 15, STAR = 16, STAR_ON = 17, MASK = 18, LOCK = 19, OPEN = 20,
             BARTOP = 21, BARBOT = 22, TABS = 23, HOME = 24, KEY = 25, CLOCK = 26, BOLT = 27, GLOBE = 28, EYE = 29, SLIDERS = 30, SUN = 31, LINK = 32,
-            HEART = 33, SPARK = 34, GRID = 35, BELL = 36, TEXTSIZE = 37, MIC = 38, PIN = 39, BAN = 40, PERSON = 41, NEWTAB = 42;
+            HEART = 33, SPARK = 34, GRID = 35, BELL = 36, TEXTSIZE = 37, MIC = 38, PIN = 39, BAN = 40, PERSON = 41, NEWTAB = 42, BACK = 43;
 
     /** Which icon represents a little letter/symbol used before; -1 if none. */
     static int forGlyph(String g) {
@@ -76,6 +76,12 @@ final class Icons extends View {
         fill.setColor(color);
     }
 
+    void setColor(int color) {
+        stroke.setColor(color);
+        fill.setColor(color);
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         float s = Math.min(getWidth(), getHeight());
@@ -90,6 +96,12 @@ final class Icons extends View {
                 path.lineTo(s * 0.7f, s * 0.7f);
                 path.moveTo(s * 0.7f, s * 0.3f);
                 path.lineTo(s * 0.3f, s * 0.7f);
+                canvas.drawPath(path, stroke);
+                break;
+            case BACK:
+                path.moveTo(s * 0.6f, s * 0.22f);
+                path.lineTo(s * 0.32f, s * 0.5f);
+                path.lineTo(s * 0.6f, s * 0.78f);
                 canvas.drawPath(path, stroke);
                 break;
             case CHECK:

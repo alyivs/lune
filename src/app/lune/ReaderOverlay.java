@@ -66,6 +66,12 @@ final class ReaderOverlay extends FrameLayout {
         return new String[]{hex(Ui.BG), hex(Ui.TEXT), hex(legible(Ui.DIM)), hex(legible(Ui.HONEY))};
     }
 
+    /** Background, text, faint text and link of the chosen theme, for the cover list. */
+    static int[] paper(Context context) {
+        String[] t = colors(Store.readerTheme(context));
+        return new int[]{Color.parseColor(t[0]), Color.parseColor(t[1]), Color.parseColor(t[2]), Color.parseColor(t[3])};
+    }
+
     /** App colors made for icons can be too faint for text: moves them toward the text color up to 4.5:1. */
     private static int legible(int color) {
         int c = color;

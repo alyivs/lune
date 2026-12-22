@@ -14,16 +14,16 @@ import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
- * Address bar surfaces, one geometry for all six styles: a 24dp-radius capsule whose
+ * Address bar surfaces, one geometry for all six styles: a 40dp-tall capsule whose
  * decoration lives only at the edges, never across the address text band.
- * 0 quiet (bare pill), 1 aurora (colour at the ends), 2 midnight (dark sky, small moon),
+ * 0 quiet (bare pill), 1 aurora (soft light behind the site icon, gradient hairline), 2 midnight (dark sky, small moon),
  * 3 frost (pale glass, frost glow in one corner), 4 dusk (last warm glow below the edge),
  * 5 orbit (one orbit arc along the bottom with a small moon on it).
  */
 final class BarSkin extends Drawable {
     /** Stars kept outside the text band: x as a fraction of width, y in dp from the top. */
     private static final float[][] STARS = {
-            {0.14f, 7f}, {0.34f, 7f}, {0.56f, 7f}, {0.74f, 7f}, {0.30f, 41f}, {0.62f, 41f}};
+            {0.14f, 7f}, {0.34f, 7f}, {0.56f, 7f}, {0.74f, 7f}, {0.30f, 33f}, {0.62f, 33f}};
     private final int mode;
     private final float round;
     private final float dp;
@@ -34,6 +34,7 @@ final class BarSkin extends Drawable {
     private boolean built;
     private LinearGradient bgGrad;
     private RadialGradient glowGrad;
+    private LinearGradient edgeGrad;
     private LinearGradient orbitGrad;
     private LinearGradient moonGrad;
     private int gL, gT, gR, gB, gTheme = -1;
@@ -65,9 +66,14 @@ final class BarSkin extends Drawable {
         moonGrad = null;
         switch (mode) {
             case 1:
-                bgGrad = new LinearGradient(b.left, 0, b.right, 0,
-                        new int[]{blend(Ui.BAR, Ui.HONEY, 0.28f), Ui.BAR, Ui.BAR, blend(Ui.BAR, Ui.BLUSH, 0.22f)},
-                        new float[]{0f, 0.22f, 0.78f, 1f}, Shader.TileMode.CLAMP);
+                int base = blend(Ui.BAR, Ui.TEXT, 0.05f);
+                bgGrad = new LinearGradient(0, b.top, 0, b.bottom, new int[]{base, base}, null, Shader.TileMode.CLAMP);
+                // light fading out from the site icon, never reaching the address
+                glowGrad = new RadialGradient(b.left + b.height() * 0.5f, b.exactCenterY(), b.height() * 2.6f,
+                        new int[]{Ui.a(Ui.HONEY, 0x40), Ui.a(Ui.HONEY, 0x16), Ui.a(Ui.HONEY, 0)}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+                edgeGrad = new LinearGradient(b.left, 0, b.right, 0,
+                        new int[]{Ui.a(Ui.HONEY, 0xB0), Ui.a(Ui.TEXT, 0x1C), Ui.a(Ui.TEXT, 0x1C), Ui.a(Ui.BLUSH, 0x80)},
+                        new float[]{0f, 0.4f, 0.7f, 1f}, Shader.TileMode.CLAMP);
                 break;
             case 2:
                 bgGrad = new LinearGradient(0, b.top, 0, b.bottom,
@@ -129,6 +135,7 @@ final class BarSkin extends Drawable {
         ensureGrads(b);
         c.save();
         c.clipPath(shape);
+        p.setColor(0xFF000000);
         p.setShader(bgGrad);
         c.drawRect(b, p);
         p.setShader(null);
@@ -139,7 +146,7 @@ final class BarSkin extends Drawable {
             }
             p.setColor(Ui.a(Ui.BLUSH, 0xD9));
             c.drawPath(moonPath, p);
-        } else if (mode == 3 || mode == 4) {
+        } else if (mode == 1 || mode == 3 || mode == 4) {
             if (glowGrad != null) {
                 p.setShader(glowGrad);
                 c.drawRect(b, p);
@@ -147,7 +154,7 @@ final class BarSkin extends Drawable {
             }
         } else if (mode == 5) {
             float cx = b.centerX(), cy = b.centerY();
-            float rx = b.width() * 0.46f, ry = 36 * dp;
+            float rx = b.width() * 0.46f, ry = b.height() * 0.78f;
             c.save();
             c.clipRect(b.left, b.bottom - 11 * dp, b.right, b.bottom);
             p.setStyle(Paint.Style.STROKE);
@@ -161,12 +168,15 @@ final class BarSkin extends Drawable {
             c.drawCircle(mx, my, 4 * dp, p);
             p.setShader(null);
             c.restore();
-        } else if (mode == 0) {
-            float inset = 0.5f * dp;
+        }
+        if (mode <= 1) {
+            float inset = 0.5f * Math.max(dp, 1f);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1f * dp, 1f));
-            p.setColor(Ui.a(Ui.TEXT, 0x1A));
-            c.drawRoundRect(new RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset), round, round, p);
+            p.setStrokeWidth(Math.max(dp, 1f));
+            p.setColor(mode == 1 ? 0xFF000000 : Ui.a(Ui.TEXT, 0x1A));
+            p.setShader(mode == 1 ? edgeGrad : null);
+            c.drawRoundRect(new RectF(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset), round - inset, round - inset, p);
+            p.setShader(null);
             p.setStyle(Paint.Style.FILL);
         }
         c.restore();

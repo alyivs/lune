@@ -679,7 +679,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             c.setGravity(Gravity.CENTER);
             c.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
             c.setOnClickListener(v -> {
-                Store.setNum(this, "dl_tag8", idx);
+                Store.setNum(this, "dl_tag9", idx);
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                 paintLook.run();
                 noticeStage.post(() -> DownloadNotice.preview(this, noticeStage));
@@ -943,7 +943,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             FrameLayout mockTop = new FrameLayout(this);
             LinearLayout mtRow = new LinearLayout(this);
             mtRow.setGravity(Gravity.CENTER_VERTICAL);
-            mtRow.addView(Ui.avatar(this, 36), new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+            mtRow.addView(Ui.avatar(this, 28), new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
             mtRow.addView(new Icons(this, Icons.LOCK, Ui.HONEY), new LinearLayout.LayoutParams(Ui.dp(this, 17), Ui.dp(this, 17)));
             TextView mtTxt = Ui.label(this, "Search or type an address", 11, Ui.TEXT);
             mtTxt.setGravity(Gravity.START);
@@ -953,7 +953,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             mtRow.addView(new Icons(this, Icons.STAR, Ui.TEXT), new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
             mtRow.addView(new Icons(this, Icons.TABS, Ui.TEXT), new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
             mockTop.addView(mtRow, new FrameLayout.LayoutParams(-1, -1));
-            chromePrev.addView(mockTop, new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+            chromePrev.addView(mockTop, new LinearLayout.LayoutParams(-1, Ui.dp(this, BAR_DP)));
             paintBar(mockTop);
             boolean tabnames = Store.flag(this, "tabnames", false);
             boolean tabphoto = Store.tabPhoto(this);
@@ -1218,9 +1218,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         paintBar(bar);
         // The bar is already painted on creation: mark the state so applyBar() doesn't build another identical background right after.
         barSig = "n|" + Ui.theme + "|" + barLook() + "|" + (Store.simple(this) ? "s" : "n") + "|" + (Ui.light() ? "l" : "d");
-        topWrap.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        topWrap.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, BAR_DP)));
 
-        me = Ui.avatar(this, 36);
+        me = Ui.avatar(this, 28);
         // Tap: goes to the next tab (and wraps back to the first after the last). Hold: changes the profile photo.
         me.setOnClickListener(v -> {
             List<Tab> live = tabList();
@@ -1238,7 +1238,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             updateSiteIcon();
             return true;
         });
-        bar.addView(me, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        bar.addView(me, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
         if (Store.simple(this)) {
             me.setVisibility(View.GONE);
         }
@@ -1246,7 +1246,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         anonIcon = new BrowserIcon(this, BrowserIcon.INCOGNITO, 0xFFD9B8F0);
         anonIcon.setContentDescription("incognito tab");
         anonIcon.setVisibility(View.GONE);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
         alp.leftMargin = Ui.dp(this, 4);
         bar.addView(anonIcon, alp);
 
@@ -1265,10 +1265,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             address.setHint(hint);
         }
         addressHint = address.getHintTextColors();
-        address.setTextSize(15);
+        address.setTextSize(14);
         address.setTypeface(Ui.medium());
         address.setBackground(null);
-        address.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
+        address.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         address.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         address.setSelectAllOnFocus(true);
@@ -1425,23 +1425,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Ui.press(starBtn);
         // Downloads at hand: tap opens the list, hold opens history. A little dot lights up while something downloads.
         dlBarBtn = new FrameLayout(this);
-        BrowserIcon dlBarIcon = new BrowserIcon(this, BrowserIcon.DOWNLOAD, Ui.a(Ui.TEXT, 0xE0));
+        BrowserIcon dlBarIcon = new BrowserIcon(this, BrowserIcon.DOWNLOAD, Ui.a(Ui.TEXT, 0xB8));
         dlBarIcon.setThin();
-        dlBarBtn.addView(dlBarIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        dlBarBtn.addView(dlBarIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         dlBarDot = new View(this);
         dlBarDot.setBackground(Ui.round(Ui.PINK, Ui.dp(this, 3)));
         dlBarDot.setVisibility(View.GONE);
         FrameLayout.LayoutParams ddp = new FrameLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7), Gravity.TOP | Gravity.END);
-        ddp.setMargins(0, Ui.dp(this, 12), Ui.dp(this, 3), 0);
+        ddp.setMargins(0, Ui.dp(this, 8), Ui.dp(this, 4), 0);
         dlBarBtn.addView(dlBarDot, ddp);
         dlBarBtn.setOnClickListener(v -> Library.show(this, 2));
         Ui.press(dlBarBtn);
         updateStar();
         // Gallery to download several images from the page, at hand next to the star and downloads.
         imagesBtn = new FrameLayout(this);
-        BrowserIcon imagesIcon = new BrowserIcon(this, BrowserIcon.IMAGES, Ui.a(Ui.TEXT, 0xE0));
+        BrowserIcon imagesIcon = new BrowserIcon(this, BrowserIcon.IMAGES, Ui.a(Ui.TEXT, 0xB8));
         imagesIcon.setThin();
-        imagesBtn.addView(imagesIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        imagesBtn.addView(imagesIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         imagesBtn.setContentDescription("download images");
         imagesBtn.setVisibility(View.GONE);
         imagesBtn.setOnClickListener(v -> {
@@ -1452,9 +1452,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Ui.press(imagesBtn);
         // QR reader next to the star, always at hand.
         FrameLayout qrBtn = new FrameLayout(this);
-        BrowserIcon qrIcon = new BrowserIcon(this, BrowserIcon.QR, Ui.a(Ui.TEXT, 0xE0));
+        BrowserIcon qrIcon = new BrowserIcon(this, BrowserIcon.QR, Ui.a(Ui.TEXT, 0xB8));
         qrIcon.setThin();
-        qrBtn.addView(qrIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        qrBtn.addView(qrIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         qrBtn.setContentDescription("read QR");
         qrBtn.setOnClickListener(v -> scanQr());
         Ui.press(qrBtn);
@@ -1463,7 +1463,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         // Undo arrow (not a circle): reopens the last closed tab, and doesn't reload anything.
         BrowserIcon undoIcon = new BrowserIcon(this, BrowserIcon.UNDO, Ui.HONEY);
         undoIcon.setThin();
-        undoBtn.addView(undoIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        undoBtn.addView(undoIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         undoBtn.setVisibility(View.GONE);
         undoBtn.setContentDescription("reopen the closed tab");
         undoBtn.setOnClickListener(v -> {
@@ -1476,9 +1476,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         Ui.press(undoBtn);
         // ↻ reload the current page.
         FrameLayout reloadBtn = new FrameLayout(this);
-        BrowserIcon reloadIcon = new BrowserIcon(this, BrowserIcon.RELOAD, Ui.a(Ui.TEXT, 0xE0));
+        BrowserIcon reloadIcon = new BrowserIcon(this, BrowserIcon.RELOAD, Ui.a(Ui.TEXT, 0xB8));
         reloadIcon.setThin();
-        reloadBtn.addView(reloadIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        reloadBtn.addView(reloadIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         reloadBtn.setContentDescription("reload");
         reloadBtn.setOnClickListener(v -> reloadCurrent());
         Ui.press(reloadBtn);
@@ -2948,12 +2948,20 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             if (cur != null && host.equals(Tab.noWww(cur.pageHost()))) {
                 me.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 me.setBackground(iconTile(Favicons.peek(host)));
-                me.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+                me.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
             }
         });
     }
 
+    /** The preview in the recent apps is off. */
+    private boolean veiled;
+
     private void updateBook() {
+        boolean veil = Shield.on(this, Shield.RECENT);
+        if (veil != veiled && android.os.Build.VERSION.SDK_INT >= 33) {
+            veiled = veil;
+            setRecentsScreenshotEnabled(!veil);
+        }
         boolean sec = Shield.on(this, Shield.SECURE) && anyIncognito();
         if (sec != secured) {
             secured = sec;
@@ -3330,7 +3338,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             int d = Ui.dp(this, 6 + at * 4);
             dot.setLayoutParams(new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
             chip.setContentDescription("button size: " + PIN_SIZE_NAMES[at]);
-            chip.setOnClickListener(v -> glassWheel(Icons.GRID, "button size", PIN_SIZE_NAMES, null, at, i -> {
+            chip.setOnClickListener(v -> glassWheel("button size", PIN_SIZE_NAMES, null, at, i -> {
                 Store.setNum(this, "pin_size", i);
                 sizePinButtons();
                 paint[0].run();
@@ -3494,7 +3502,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         int[] icons = {BrowserIcon.RELOAD, BrowserIcon.UNDO, BrowserIcon.STAR, BrowserIcon.QR, BrowserIcon.IMAGES, BrowserIcon.DOWNLOAD};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 12));
+        box.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 12));
         LinearLayout row = new LinearLayout(this);
         FrameLayout[] cells = new FrameLayout[TOP_KEYS.length];
         FrameLayout last = new FrameLayout(this);
@@ -3508,11 +3516,11 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 FrameLayout cell = cells[i];
                 cell.removeAllViews();
                 FrameLayout dot = new FrameLayout(this);
-                dot.setBackground(Ui.round(on ? Ui.a(Ui.HONEY, 0x4D) : Ui.a(Ui.TEXT, 0x10), Ui.dp(this, 21)));
-                BrowserIcon icon = new BrowserIcon(this, icons[i], Ui.a(Ui.TEXT, on ? 0xF0 : 0x50));
+                dot.setBackground(Ui.round(on ? Ui.a(Ui.HONEY, 0x30) : 0, Ui.dp(this, 23)));
+                BrowserIcon icon = new BrowserIcon(this, icons[i], on ? Ui.HONEY : Ui.a(Ui.TEXT, 0x66));
                 icon.setThin();
                 dot.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
-                cell.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42), Gravity.CENTER));
+                cell.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46), Gravity.CENTER));
                 cell.setContentDescription(names[i] + (on ? ", shown" : ", hidden"));
             }
             boolean every = true;
@@ -3578,7 +3586,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 card.hiding((i & 1) != 0, (i & 2) != 0);
                 screens[i] = card;
             }
-            glassCards("when scrolling the page", java.util.Arrays.copyOf(titles, count), notes, screens, at, i -> {
+            livePick("when scrolling the page", java.util.Arrays.copyOf(titles, count), notes, screens, at, i -> {
                 Store.setNum(this, "hidemode", i);
                 hideModeCache = -1;
                 showBar();
@@ -3589,9 +3597,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Four screen arrangements, drawn in miniature: pick by looking (address on top or bottom, with or without the button bar). */
     /** An enlarged screen thumbnail: drawn at its size and stretched in the stroke, without blurring. */
-    private android.graphics.drawable.Drawable screenDrawing(View view, float zoom) {
-        int w = Ui.dp(this, 58);
-        int h = Ui.dp(this, 96);
+    private android.graphics.drawable.Drawable screenDrawing(View view, int wide, int tall, float zoom) {
+        int w = Ui.dp(this, wide);
+        int h = Ui.dp(this, tall);
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, w, h);
         android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(Math.round(w * zoom), Math.round(h * zoom), android.graphics.Bitmap.Config.ARGB_8888);
@@ -3601,243 +3609,156 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
     }
 
-    /** Photo from the last carousel, and whether the next one is the same one reopening. */
-    private int cardsPhoto;
-    private boolean cardsAgain;
-
     /**
-     * Choice with big screens, sliding sideways. The middle one is the marked one: where you stop counts, and the panel stays open;
-     * tapping one on the side brings it to the middle, tapping the middle one (or outside) closes.
+     * Choice seen live: the settings step aside and a low panel stays over the browser, with the options side by side.
+     * Tapping one applies it right away; the page above keeps answering to touch, to try it out. Done (or back) returns to the settings.
      */
-    private void glassCards(String title, String[] titles, String[] notes, View[] screens, int current,
+    private void livePick(String title, String[] titles, String[] notes, View[] screens, int current,
             java.util.function.IntConsumer pick) {
+        livePick(title, titles, notes, screens, current, pick, null);
+    }
+
+    /** floating: a button over the bottom of the panel, or null. */
+    private void livePick(String title, String[] titles, String[] notes, View[] screens, int current,
+            java.util.function.IntConsumer pick, View floating) {
+        final Dialog from = settingsDialog;
+        final String cat = settingsCat;
+        final int scroll = from != null && settingsScroll != null ? settingsScroll.getScrollY() : 0;
+        if (from != null) {
+            from.dismiss();
+        }
         Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
-        FrameLayout root = new FrameLayout(this);
-        root.setOnClickListener(v -> d.dismiss());
-        int r = Ui.dp(this, 36);
-        int wide = Ui.dp(this, 320);
-        int slot = Ui.dp(this, 148);
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER_HORIZONTAL);
-        android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF000000 | mix(Ui.glassTop(), Ui.ACCENT, 0.14f), 0xFF000000 | Ui.glassBottom()});
-        glass.setCornerRadius(r);
-        glass.setStroke(Ui.dp(this, 1), 0x30FFFFFF);
-        card.setBackground(glass);
-        Ui.clip(card, r);
-        card.setClickable(true);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = Ui.round(MoonSky.ground(), Ui.dp(this, 28));
+        bg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x2A));
+        panel.setBackground(bg);
+        panel.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, floating == null ? 18 : 76));
 
-        // the photo, darkening down to the title
-        FrameLayout hero = new FrameLayout(this);
-        boolean again = cardsAgain;
-        cardsAgain = false;
-        if (!again) {
-            cardsPhoto = Ui.PHOTOS.length == 0 ? 0 : new java.util.Random().nextInt(Ui.PHOTOS.length);
-        }
-        hero.setBackground(Ui.backdrop(this, Ui.photoAt(cardsPhoto), 0));
-        TextView head = Ui.label(this, title, 21, 0xFFFFFFFF);
-        head.setTypeface(Ui.serifBold());
-        head.setShadowLayer(Ui.dp(this, 8), 0, Ui.dp(this, 1), 0xFF000000);
-        hero.addView(head, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        head.setPadding(0, 0, 0, Ui.dp(this, 6));
-        card.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, 92)));
+        int side = Ui.dp(this, 22);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(side, 0, Ui.dp(this, 16), Ui.dp(this, 12));
+        TextView head = Ui.label(this, cap(title), 22, Ui.TEXT);
+        head.setGravity(Gravity.START);
+        head.setTypeface(Ui.serif());
+        top.addView(head, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView done = Ui.label(this, "Done", 14, Ui.light() ? 0xFFFFFFFF : Ui.BG);
+        done.setTypeface(Ui.medium());
+        done.setBackground(Ui.round(Ui.HONEY, Ui.dp(this, 18)));
+        done.setGravity(Gravity.CENTER);
+        done.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
+        done.setOnClickListener(v -> d.dismiss());
+        Ui.press(done);
+        top.addView(done, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
+        panel.addView(top);
 
-        android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
-        strip.setHorizontalScrollBarEnabled(false);
-        strip.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout line = new LinearLayout(this);
-        line.setClipChildren(false);
-        line.setPadding((wide - slot) / 2, 0, (wide - slot) / 2, 0);
-        // endless: the same screens repeated, starting at the middle copy
         int n = screens.length;
-        int copies = 15;
-        FrameLayout[] frames = new FrameLayout[n * copies];
-        int start = n * (copies / 2) + Math.max(0, current);
-        android.graphics.drawable.Drawable[] drawings = new android.graphics.drawable.Drawable[n];
+        // two options have room for the words beside the drawing; more than that, the name goes below it
+        boolean wide = n <= 2;
+        boolean slides = n > 4;
+        // notices lie down; the screens stand
+        boolean flat = screens[0] instanceof NoticeCard;
+        int tw = flat ? 176 : 81, th = flat ? 52 : 134;
+        LinearLayout line = new LinearLayout(this);
+        line.setPadding(side - Ui.dp(this, 4), 0, side - Ui.dp(this, 4), 0);
+        FrameLayout[] frames = new FrameLayout[n];
+        TextView[] names = new TextView[n];
+        int[] at = {current};
+        Runnable paint = () -> {
+            for (int i = 0; i < n; i++) {
+                boolean on = i == at[0];
+                android.graphics.drawable.GradientDrawable ring = Ui.round(0, Ui.dp(this, 18));
+                if (on) {
+                    ring.setStroke(Ui.dp(this, 2), Ui.HONEY);
+                }
+                frames[i].setBackground(ring);
+                names[i].setTextColor(on ? Ui.HONEY : Ui.TEXT);
+                ((View) frames[i].getParent()).setSelected(on);
+            }
+        };
         for (int i = 0; i < n; i++) {
-            drawings[i] = screenDrawing(screens[i], 2.0f);
-        }
-        for (int i = 0; i < frames.length; i++) {
-            final int k = i;
-            FrameLayout cell = new FrameLayout(this);
+            final int idx = i;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            cell.setGravity(wide ? Gravity.CENTER_VERTICAL : Gravity.CENTER_HORIZONTAL);
+            cell.setContentDescription(titles[i]);
             FrameLayout frame = new FrameLayout(this);
             ImageView image = new ImageView(this);
-            image.setImageDrawable(drawings[i % n].getConstantState().newDrawable());
-            image.setContentDescription(titles[i % n]);
-            frame.addView(image, new FrameLayout.LayoutParams(Ui.dp(this, 116), Ui.dp(this, 192), Gravity.CENTER));
-            cell.addView(frame, new FrameLayout.LayoutParams(Ui.dp(this, 132), Ui.dp(this, 208), Gravity.CENTER));
+            image.setImageDrawable(flat ? screenDrawing(screens[i], tw, th, 1f) : screenDrawing(screens[i], 58, 96, 1.6f));
+            frame.addView(image, new FrameLayout.LayoutParams(Ui.dp(this, tw), Ui.dp(this, th), Gravity.CENTER));
+            cell.addView(frame, new LinearLayout.LayoutParams(Ui.dp(this, tw + (flat ? 16 : 10)), Ui.dp(this, th + (flat ? 16 : 10))));
             frames[i] = frame;
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            words.setPadding(Ui.dp(this, wide ? 12 : 4), Ui.dp(this, wide ? 0 : 8), Ui.dp(this, 4), 0);
+            names[i] = Ui.label(this, cap(titles[i]), 14, Ui.TEXT);
+            names[i].setTypeface(Ui.medium());
+            words.addView(names[i], new LinearLayout.LayoutParams(-1, -2));
+            TextView note = Ui.label(this, cap(notes[i]), 12, Ui.DIM);
+            note.setPadding(0, Ui.dp(this, 2), 0, 0);
+            words.addView(note, new LinearLayout.LayoutParams(-1, -2));
+            names[i].setGravity(wide ? Gravity.START : Gravity.CENTER);
+            note.setGravity(wide ? Gravity.START : Gravity.CENTER);
+            cell.addView(words, wide ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
             cell.setOnClickListener(v -> {
-                if (Math.abs(strip.getScrollX() - k * slot) > 2) {
-                    strip.smoothScrollTo(k * slot, 0);
+                if (at[0] == idx) {
                     return;
                 }
-                d.dismiss();
-                if (k % n != current) {
-                    pick.accept(k % n);
-                    cardsAgain = true;
-                    glassCards(title, titles, notes, screens, k % n, pick);
-                }
+                at[0] = idx;
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                paint.run();
+                pick.accept(idx);
             });
-            line.addView(cell, new LinearLayout.LayoutParams(slot, Ui.dp(this, 224)));
+            Ui.press(cell);
+            line.addView(cell, slides ? new LinearLayout.LayoutParams(Ui.dp(this, tw + 50 - (flat ? 22 : 0)), -2) : new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        strip.addView(line);
-        card.addView(strip, new LinearLayout.LayoutParams(-1, -2));
-
-        TextView name = Ui.label(this, "", 18, 0xFFFFFFFF);
-        name.setTypeface(Ui.medium());
-        card.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView note = Ui.label(this, "", 13, 0x99FFFFFF);
-        card.addView(note, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout dots = new LinearLayout(this);
-        dots.setGravity(Gravity.CENTER);
-        dots.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 18));
-        View[] dot = new View[n];
-        for (int i = 0; i < dot.length; i++) {
-            dot[i] = new View(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 6), Ui.dp(this, 6));
-            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
-            dots.addView(dot[i], lp);
+        if (slides) {
+            android.widget.HorizontalScrollView strip = new android.widget.HorizontalScrollView(this);
+            strip.setHorizontalScrollBarEnabled(false);
+            strip.setHorizontalFadingEdgeEnabled(true);
+            strip.setFadingEdgeLength(Ui.dp(this, 32));
+            strip.addView(line);
+            panel.addView(strip, new LinearLayout.LayoutParams(-1, -2));
+            strip.post(() -> strip.scrollTo(Math.max(0, line.getChildAt(Math.max(0, current)).getLeft() - (strip.getWidth() - line.getChildAt(0).getWidth()) / 2), 0));
+        } else {
+            panel.addView(line, new LinearLayout.LayoutParams(-1, -2));
         }
-        card.addView(dots, new LinearLayout.LayoutParams(-1, -2));
+        paint.run();
 
-        final float[] lastFar = new float[frames.length];
-        java.util.Arrays.fill(lastFar, -1f);
-        final int ringRadius = Ui.dp(this, 22);
-        final int ringStroke = Ui.dp(this, 2);
-        int[] middle = {-1};
-        Runnable paint = () -> {
-            float at = strip.getScrollX() / (float) slot;
-            // Frames already at the far scale/alpha keep them: only the ones around the middle change while sliding.
-            for (int i = 0; i < frames.length; i++) {
-                float far = Math.min(1f, Math.abs(i - at));
-                if (far == lastFar[i]) {
-                    continue;
-                }
-                lastFar[i] = far;
-                frames[i].setScaleX(1f - 0.18f * far);
-                frames[i].setScaleY(1f - 0.18f * far);
-                frames[i].setAlpha(1f - 0.6f * far);
-            }
-            int near = Math.max(0, Math.min(frames.length - 1, Math.round(at)));
-            if (near == middle[0]) {
-                return;
-            }
-            int prev = middle[0];
-            if (prev >= 0) {
-                strip.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            }
-            middle[0] = near;
-            name.setText(titles[near % n]);
-            note.setText(notes[near % n]);
-            if (prev < 0) {
-                for (int i = 0; i < frames.length; i++) {
-                    android.graphics.drawable.GradientDrawable ring = Ui.round(i == near ? Ui.a(Ui.HONEY, 0x26) : Color.TRANSPARENT, ringRadius);
-                    if (i == near) {
-                        ring.setStroke(ringStroke, Ui.HONEY);
-                    }
-                    frames[i].setBackground(ring);
-                }
-                for (int i = 0; i < n; i++) {
-                    boolean on = i == near % n;
-                    dot[i].setBackground(Ui.round(on ? Ui.HONEY : 0x40FFFFFF, Ui.dp(this, 3)));
-                    dot[i].getLayoutParams().width = Ui.dp(this, on ? 18 : 6);
-                    dot[i].requestLayout();
-                }
-            } else {
-                // Only the old middle (loses the ring) and the new one (gains it) change.
-                for (int k = 0; k < 2; k++) {
-                    int idx = k == 0 ? prev : near;
-                    android.graphics.drawable.GradientDrawable ring = Ui.round(idx == near ? Ui.a(Ui.HONEY, 0x26) : Color.TRANSPARENT, ringRadius);
-                    if (idx == near) {
-                        ring.setStroke(ringStroke, Ui.HONEY);
-                    }
-                    frames[idx].setBackground(ring);
-                }
-                for (int k = 0; k < 2; k++) {
-                    int di = (k == 0 ? prev : near) % n;
-                    boolean on = di == near % n;
-                    dot[di].setBackground(Ui.round(on ? Ui.HONEY : 0x40FFFFFF, Ui.dp(this, 3)));
-                    dot[di].getLayoutParams().width = Ui.dp(this, on ? 18 : 6);
-                    dot[di].requestLayout();
-                }
-            }
-        };
-
-        // stopped sliding: snaps to the middle and, if it changed, it counts
-        boolean[] touching = {false};
-        int[] last = {-1};
-        Runnable[] settle = new Runnable[1];
-        settle[0] = () -> {
-            if (touching[0] || !d.isShowing()) {
-                return;
-            }
-            int x = strip.getScrollX();
-            if (x != last[0]) {
-                last[0] = x;
-                strip.postDelayed(settle[0], 60);
-                return;
-            }
-            int near = Math.max(0, Math.min(frames.length - 1, Math.round(x / (float) slot)));
-            if (Math.abs(x - near * slot) > 2) {
-                strip.smoothScrollTo(near * slot, 0);
-                strip.postDelayed(settle[0], 60);
-            } else if (near % n == current) {
-                // stopped on the one that already counts: goes back to the middle copy, without anyone seeing
-                if (near != start) {
-                    strip.scrollTo(start * slot, 0);
-                }
-            } else if (near != start) {
-                // a moment to see the picked one in the middle before closing
-                strip.postDelayed(() -> {
-                    if (d.isShowing() && !touching[0] && strip.getScrollX() == x) {
-                        d.dismiss();
-                        pick.accept(near % n);
-                        cardsAgain = true;
-                        glassCards(title, titles, notes, screens, near % n, pick);
-                    }
-                }, 220);
-            }
-        };
-        strip.setOnTouchListener((v, e) -> {
-            int action = e.getActionMasked();
-            touching[0] = action != android.view.MotionEvent.ACTION_UP && action != android.view.MotionEvent.ACTION_CANCEL;
-            strip.removeCallbacks(settle[0]);
-            if (!touching[0]) {
-                last[0] = -1;
-                strip.postDelayed(settle[0], 60);
-            }
-            return false;
-        });
-        strip.setOnScrollChangeListener((v, x, y, ox, oy) -> {
-            paint.run();
-            strip.removeCallbacks(settle[0]);
-            if (!touching[0]) {
-                strip.postDelayed(settle[0], 60);
+        if (floating == null) {
+            d.setContentView(panel);
+        } else {
+            FrameLayout over = new FrameLayout(this);
+            over.addView(panel, new FrameLayout.LayoutParams(-1, -2));
+            FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-2, Ui.dp(this, 44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            fl.bottomMargin = Ui.dp(this, 16);
+            over.addView(floating, fl);
+            d.setContentView(over);
+        }
+        d.setCanceledOnTouchOutside(false);
+        d.setOnDismissListener(x -> {
+            if (from != null && settingsDialog == null && !isFinishing()) {
+                settingsRestoreY = scroll;
+                showSettings(cat);
             }
         });
-
-        root.addView(card, new FrameLayout.LayoutParams(wide, -2, Gravity.CENTER));
-        d.setContentView(root);
         android.view.Window win = d.getWindow();
         win.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        win.setLayout(-1, -1);
+        // only as big as the panel and without dimming: the browser stays lit and usable, bottom buttons included
+        win.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+        win.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        win.setGravity(Gravity.BOTTOM);
+        win.setLayout(getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24), -2);
+        android.view.WindowManager.LayoutParams at0 = win.getAttributes();
+        // above the button bar and, when it is there, the favorites strip
+        at0.y = Ui.dp(this, Store.flag(this, "quickbar", true) && Store.flag(this, "quickbottom", false) ? 108 : 68);
+        win.setAttributes(at0);
         win.setWindowAnimations(0);
-        win.setDimAmount(0.72f);
         d.show();
-        strip.post(() -> {
-            strip.scrollTo(start * slot, 0);
-            paint.run();
-        });
-        if (again) {
-            return;
-        }
-        card.setAlpha(0f);
-        card.setTranslationY(Ui.dp(this, 28));
-        card.animate().alpha(1f).translationY(0).setDuration(140)
-                .setInterpolator(DECEL1).start();
+        panel.setAlpha(0f);
+        panel.setTranslationY(Ui.dp(this, 28));
+        panel.animate().alpha(1f).translationY(0).setDuration(140).setInterpolator(DECEL1).start();
     }
 
     /** The two ready-made layouts; to build another there's "build your own screen". */
@@ -3856,7 +3777,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Store.setFlag(this, "navbar", i == 0);
             reskin(false);
         });
-        row.setOnClickListener(v -> glassCards("layout", names, new String[]{"buttons at the bottom", "everything at the address"},
+        row.setOnClickListener(v -> livePick("layout", names, new String[]{"buttons at the bottom", "everything at the address"},
                 new View[]{new LayoutCard(this, false, true), new LayoutCard(this, false, false)}, custom ? -1 : at, i -> {
                     Store.setFlag(this, "addrbottom", false);
                     Store.setFlag(this, "navbar", i == 0);
@@ -3904,57 +3825,74 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private boolean noticePreviewing;
 
     /** The download notice format, inside settings: a live stage, the thumbnails and how long it stays. */
+    /** Floating button that turns the notice's animations on and off, replaying it right away to compare. */
+    private View motionButton() {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 20), 0);
+        b.setElevation(Ui.dp(this, 8));
+        Icons star = new Icons(this, Icons.SPARK, Ui.TEXT);
+        b.addView(star, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView say = Ui.label(this, "", 14, Ui.TEXT);
+        say.setTypeface(Ui.medium());
+        say.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        b.addView(say);
+        Runnable paint = () -> {
+            boolean on = Store.flag(this, "dl_motion", true);
+            int ink = on ? Ui.light() ? 0xFFFFFFFF : Ui.BG : Ui.TEXT;
+            b.setBackground(Ui.round(on ? Ui.HONEY : mix(MoonSky.ground(), Ui.TEXT, 0.14f), Ui.dp(this, 22)));
+            star.setColor(ink);
+            say.setTextColor(ink);
+            say.setText(on ? "Animations on" : "Animations off");
+            b.setSelected(on);
+        };
+        paint.run();
+        b.setOnClickListener(v -> {
+            boolean on = !Store.flag(this, "dl_motion", true);
+            Store.setFlag(this, "dl_motion", on);
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+            paint.run();
+            if (on) {
+                star.setRotation(0f);
+                star.animate().rotation(180f).setDuration(500).setInterpolator(DECEL2).start();
+            }
+            DownloadNotice.preview(this, page);
+        });
+        Ui.press(b);
+        return b;
+    }
+
     private void noticePicker(LinearLayout box) {
         FrameLayout stage = new FrameLayout(this);
-        stage.setBackground(Ui.backdrop(this, Ui.randomPhoto(), 0, 200));
-        Ui.clip(stage, Ui.dp(this, 18));
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 150));
-        sp.setMargins(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), 0);
+        stage.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 22)));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 84));
+        sp.setMargins(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         box.addView(stage, sp);
         Runnable[] mark = new Runnable[1];
         int at = DownloadNotice.look(this);
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-        badge.addView(new Icons(this, Icons.DOWNLOAD, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        LinearLayout look = pickRow(badge, "notice style", DownloadNotice.LOOKS[at]);
-        look.setOnClickListener(v -> glassCards("download notice", DownloadNotice.LOOKS,
-                new String[]{"one line: percent and a thin progress line", "aurora ribbons that brighten as it downloads", "futuristic neon panel", "glass panels and a segmented progress", "a moon that fills as it downloads",
-                        "a sitting cat; a paw slides along the bar", "a small moon orbiting over the picture", "an eclipse that reveals the light"},
-                new View[]{new NoticeCard(this, 0), new NoticeCard(this, 1), new NoticeCard(this, 2), new NoticeCard(this, 3), new NoticeCard(this, 4),
-                        new NoticeCard(this, 5), new NoticeCard(this, 6), new NoticeCard(this, 7)}, at, i -> {
-                    Store.setNum(this, "dl_tag8", i);
-                    valueOf(look).setText(DownloadNotice.LOOKS[i]);
-                    if (mark[0] != null) {
-                        mark[0].run();
-                    }
-                }));
-        slideRow(look, valueOf(look), DownloadNotice.LOOKS, at, i -> {
-            Store.setNum(this, "dl_tag8", i);
+        LinearLayout look = pickRow(roundMark(Icons.DOWNLOAD, Ui.HONEY), "notice style", DownloadNotice.LOOKS[at]);
+        java.util.function.IntConsumer lookPick = i -> {
+            Store.setNum(this, "dl_tag9", i);
             valueOf(look).setText(DownloadNotice.LOOKS[i]);
+        };
+        look.setOnClickListener(v -> {
+            View[] cards = new View[DownloadNotice.LOOKS.length];
+            for (int i = 0; i < cards.length; i++) {
+                cards[i] = new NoticeCard(this, i);
+            }
+            // the real notice plays over the page while choosing
+            livePick("download notice", DownloadNotice.LOOKS, SceneNotice.NOTES, cards, DownloadNotice.look(this), i -> {
+                lookPick.accept(i);
+                DownloadNotice.preview(this, page);
+            }, motionButton());
+            ui.post(() -> DownloadNotice.preview(this, page));
+        });
+        slideRow(look, valueOf(look), DownloadNotice.LOOKS, at, i -> {
+            lookPick.accept(i);
             if (mark[0] != null) {
                 mark[0].run();
             }
         });
-        // tapping the badge icon cycles to the next notice style (the row itself still opens the picker)
-        badge.setClickable(true);
-        badge.setContentDescription("Next notice style");
-        badge.setOnClickListener(v -> {
-            int nxt = (DownloadNotice.look(this) + 1) % DownloadNotice.LOOKS.length;
-            Store.setNum(this, "dl_tag8", nxt);
-            valueOf(look).setText(DownloadNotice.LOOKS[nxt]);
-            if (mark[0] != null) {
-                mark[0].run();
-            }
-            slideRow(look, valueOf(look), DownloadNotice.LOOKS, nxt, i -> {
-                Store.setNum(this, "dl_tag8", i);
-                valueOf(look).setText(DownloadNotice.LOOKS[i]);
-                if (mark[0] != null) {
-                    mark[0].run();
-                }
-            });
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-        });
-        Ui.press(badge);
         box.addView(look);
         FrameLayout howMark = new FrameLayout(this);
         howMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
@@ -3969,7 +3907,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             }
         };
         slideRow(howRow, valueOf(howRow), stays, Store.noticeStay(this), howPick);
-        howRow.setOnClickListener(v -> glassWheel(Icons.CLOCK, "how long it stays on screen", stays, null, Store.noticeStay(this), i -> {
+        howRow.setOnClickListener(v -> glassWheel("how long it stays on screen", stays, null, Store.noticeStay(this), i -> {
             howPick.accept(i);
             slideRow(howRow, valueOf(howRow), stays, i, howPick);
         }));
@@ -4165,12 +4103,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         lockBtn.setVisibility(View.VISIBLE);
         lockBtn.removeAllViews();
         lockBtn.addView(new Icons(this, secure ? Icons.LOCK : Icons.OPEN, secure ? Ui.ACCENT : 0xFFFF7A8A),
-                new FrameLayout.LayoutParams(Ui.dp(this, 17), Ui.dp(this, 17), Gravity.CENTER));
+                new FrameLayout.LayoutParams(Ui.dp(this, 15), Ui.dp(this, 15), Gravity.CENTER));
         if (custom) {
             View dot = new View(this);
             dot.setBackground(Ui.round(Ui.PINK, Ui.dp(this, 3)));
             FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(Ui.dp(this, 6), Ui.dp(this, 6), Gravity.TOP | Gravity.END);
-            dp.setMargins(0, Ui.dp(this, 12), Ui.dp(this, 2), 0);
+            dp.setMargins(0, Ui.dp(this, 9), Ui.dp(this, 3), 0);
             lockBtn.addView(dot, dp);
         }
     }
@@ -4193,9 +4131,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         starFavVerShown = favVer;
         boolean fav = web && Store.isFav(this, cur.url);
         starBtn.removeAllViews();
-        BrowserIcon starIcon = new BrowserIcon(this, BrowserIcon.STAR, fav ? Ui.HONEY : Ui.a(web ? Ui.TEXT : Ui.DIM, web ? 0xE0 : 0xFF));
+        BrowserIcon starIcon = new BrowserIcon(this, BrowserIcon.STAR, fav ? Ui.HONEY : Ui.a(web ? Ui.TEXT : Ui.DIM, web ? 0xB8 : 0xFF));
         starIcon.setThin();
-        starBtn.addView(starIcon, new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        starBtn.addView(starIcon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
     }
 
     /** Shows or hides the favorites strip (the same key as "build your own screen"). */
@@ -4268,14 +4206,16 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (anon) {
             android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
             g.setColor(0xFF161017);
-            g.setCornerRadius(Ui.dp(this, 26));
-            g.setStroke(Ui.dp(this, 2), 0xFFB48EAD);
+            g.setCornerRadius(Ui.dp(this, BAR_DP / 2));
+            g.setStroke(Ui.dp(this, 1), 0xFFB48EAD);
             topBar.setBackground(g);
         } else {
             paintBar(topBar);
         }
     }
 
+    /** Height of the address bar. */
+    private static final int BAR_DP = 40;
     private static final String[] BAR_NAMES = {"quiet", "aurora", "midnight", "frost", "dusk", "orbit"};
 
     /** 0 quiet, 1 aurora, 2 midnight, 3 frost, 4 dusk, 5 orbit. Simple mode is always quiet. */
@@ -4285,12 +4225,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     private void paintBar(View bar) {
         int look = barLook();
-        bar.setBackground(new BarSkin(look, Ui.dp(this, 24), getResources().getDisplayMetrics().density));
+        bar.setBackground(new BarSkin(look, Ui.dp(this, BAR_DP / 2), getResources().getDisplayMetrics().density));
         bar.setElevation(0);
         bar.setOutlineAmbientShadowColor(Ui.BAR);
         bar.setOutlineSpotShadowColor(Ui.BAR);
         bar.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        bar.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 6), 0);
+        bar.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         if (topWrap != null) {
             topWrap.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
         }
@@ -4309,7 +4249,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             barSig = "";
             applyBar();
         });
-        row.setOnClickListener(v -> glassCards("top bar", BAR_NAMES, new String[]{"barely there pill, hairline edge", "colour at the ends, calm centre", "dark sky, crescent in the corner", "pale glass, frost at the corner", "last warm glow, low corner", "one orbit arc along the bottom"},
+        row.setOnClickListener(v -> livePick("top bar", BAR_NAMES, new String[]{"barely there pill, hairline edge", "colour at the ends, calm centre", "dark sky, crescent in the corner", "pale glass, frost at the corner", "last warm glow, low corner", "one orbit arc along the bottom"},
                 new View[]{new BarCard(this, 0), new BarCard(this, 1), new BarCard(this, 2), new BarCard(this, 3), new BarCard(this, 4), new BarCard(this, 5)}, at, i -> {
                     Store.setNum(this, "topbar", i);
                     valueOf(row).setText(BAR_NAMES[i]);
@@ -6047,173 +5987,159 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private void showShield() {
         Runnable[] show = new Runnable[1];
         LinearLayout body = openSheet("shield ♡", "nobody messes with you in here", 86, show);
-        fillShield(body, null);
+        fillShield(body);
         cute = false;
         show[0].run();
     }
 
     /** The whole shield, open: master card, scoreboard and each protection in its own group. Serves the sheet and the settings. */
-    private float shieldFrom;
-
-    /** The shield levels in a scrolling row: each card has a fuller shield; the lit one is the current one. */
     private View shieldLevels(Runnable refresh) {
         int at = Shield.level(this);
-        float now = Shield.count(this) / (float) Shield.KEYS.length;
-        float[] full = {0f, 0.35f, 0.68f, 1f};
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        hs.setHorizontalFadingEdgeEnabled(true);
-        hs.setFadingEdgeLength(Ui.dp(this, 28));
-        LinearLayout row = new LinearLayout(this);
-        row.setPadding(Ui.dp(this, 2), Ui.dp(this, 4), Ui.dp(this, 2), Ui.dp(this, 6));
-        View[] lit = new View[1];
-        // whoever mixed it by hand gets a card of their own, up front
-        for (int i = at < 0 ? -1 : 0; i < Shield.LEVELS.length; i++) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout line = new LinearLayout(this);
+        for (int i = 0; i < Shield.LEVELS.length; i++) {
             final int level = i;
             boolean on = i == at;
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 14));
-            card.setScaleX(on ? 1f : 0.93f);
-            card.setScaleY(on ? 1f : 0.93f);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    on ? new int[]{mix(Ui.HONEY, 0xFFFFFFFF, 0.22f), Ui.HONEY, Ui.PINK} : new int[]{Ui.a(Ui.HONEY, 0x26), Ui.a(Ui.HONEY, 0x08)});
-            g.setCornerRadius(Ui.dp(this, 32));
-            g.setStroke(Ui.dp(this, on ? 2 : 1), on ? Ui.a(0xFFFFFFFF, 0xB0) : Ui.a(Ui.HONEY, 0x38));
-            card.setBackground(g);
-            ShieldArt art = on ? new ShieldArt(this, Ui.BAR, Ui.a(Ui.BAR, 0xCC), Ui.PINK) : new ShieldArt(this, Ui.HONEY, Ui.PINK, Ui.TEXT);
-            float to = i < 0 ? now : full[i];
-            art.set(on ? shieldFrom : to, to);
-            if (on) {
-                shieldFrom = to;
-                lit[0] = card;
-            }
-            FrameLayout halo = new FrameLayout(this);
-            android.graphics.drawable.GradientDrawable glow = new android.graphics.drawable.GradientDrawable();
-            glow.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            glow.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-            glow.setGradientRadius(Ui.dp(this, 46));
-            glow.setColors(new int[]{Ui.a(on ? 0xFFFFFFFF : Ui.HONEY, on ? 0x90 : 0x50), Ui.a(on ? 0xFFFFFFFF : Ui.HONEY, 0)});
-            halo.setBackground(glow);
-            halo.addView(art, new FrameLayout.LayoutParams(Ui.dp(this, 62), Ui.dp(this, 74), Gravity.CENTER));
-            card.addView(halo, new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 88)));
-            TextView t = Ui.label(this, i < 0 ? "your way" : Shield.LEVELS[i], 16, on ? Ui.BAR : Ui.TEXT);
+            LinearLayout stop = new LinearLayout(this);
+            stop.setOrientation(LinearLayout.VERTICAL);
+            stop.addView(new MoonStop(this, i, at), new LinearLayout.LayoutParams(-1, Ui.dp(this, 100)));
+            TextView t = Ui.label(this, cap(Shield.LEVELS[i]), 14, on ? Ui.HONEY : Ui.DIM);
             t.setGravity(Gravity.CENTER);
-            t.setSingleLine(true);
             t.setTypeface(Ui.medium());
-            t.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 7));
-            card.addView(t);
-            // the level's strength in little dots
-            LinearLayout pips = new LinearLayout(this);
-            pips.setGravity(Gravity.CENTER);
-            int strength = i < 0 ? Math.round(now * Shield.LEVELS.length) : i + 1;
-            for (int k = 0; k < Shield.LEVELS.length; k++) {
-                View pip = new View(this);
-                pip.setBackground(Ui.round(k < strength ? (on ? Ui.BAR : Ui.HONEY) : Ui.a(on ? Ui.BAR : Ui.TEXT, 0x30), Ui.dp(this, 3)));
-                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(Ui.dp(this, k < strength ? 10 : 6), Ui.dp(this, 6));
-                pl.leftMargin = k == 0 ? 0 : Ui.dp(this, 3);
-                pips.addView(pip, pl);
-            }
-            card.addView(pips);
-            card.setSelected(on);
-            if (!on) {
-                card.setOnClickListener(v -> {
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
-                    Shield.setLevel(this, level);
-                    for (Tab x : allTabs()) {
-                        x.applyShield();
-                    }
-                    updateBook();
-                    refresh.run();
-                });
-                Ui.press(card);
-            }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 124), -2);
-            lp.rightMargin = i == Shield.LEVELS.length - 1 ? 0 : Ui.dp(this, 10);
-            row.addView(card, lp);
+            stop.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            stop.setContentDescription(Shield.LEVELS[i] + " protection");
+            stop.setSelected(on);
+            stop.setOnClickListener(v -> {
+                if (on) {
+                    return;
+                }
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+                Shield.setLevel(this, level);
+                for (Tab x : allTabs()) {
+                    x.applyShield();
+                }
+                updateBook();
+                refresh.run();
+            });
+            line.addView(stop, new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        hs.addView(row);
-        hs.post(() -> {
-            if (lit[0] != null) {
-                hs.scrollTo(Math.max(0, lit[0].getLeft() - (hs.getWidth() - lit[0].getWidth()) / 2), 0);
-            }
-        });
-        return hs;
+        box.addView(line, new LinearLayout.LayoutParams(-1, -2));
+        String[] say = {"Loose protection", "Light protection", "Strong protection", "Maximum protection"};
+        TextView head = Ui.label(this, at < 0 ? "Your own mix" : say[at], 24, Ui.TEXT);
+        head.setTypeface(Ui.serif());
+        head.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 4));
+        box.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US);
+        TextView facts = Ui.label(this, Shield.count(this) + " of " + Shield.KEYS.length + " protections on\n"
+                + nf.format(Store.blockedTotal(this)) + " ads and trackers blocked, " + nf.format(Threats.size()) + " scam sites known", 13, Ui.DIM);
+        facts.setLineSpacing(Ui.dp(this, 3), 1f);
+        box.addView(facts, new LinearLayout.LayoutParams(-1, -2));
+        return box;
     }
 
-    private void fillShield(LinearLayout box, java.util.function.Consumer<LinearLayout> middle) {
+    /** The whole privacy screen: the level on top and the protections by what they protect. */
+    private void fillShield(LinearLayout box) {
         box.removeAllViews();
-        cute = true;
         sectionColor = colorOf("protection");
-        // Only this header (levels + scoreboard) changes when you flip the switches; the rest of the screen stays as is.
+        // Only this header changes when you flip a switch; a new level rebuilds the switches too.
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        Runnable[] refreshRef = new Runnable[1];
-        refreshRef[0] = () -> {
+        Runnable paint = () -> {
             header.removeAllViews();
-            header.addView(shieldLevels(refreshRef[0]), new LinearLayout.LayoutParams(-1, -2));
-            LinearLayout score = new LinearLayout(this);
-            score.setGravity(Gravity.CENTER_VERTICAL);
-            score.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
-            android.graphics.drawable.GradientDrawable sb = Ui.round(Ui.a(Ui.HONEY, 0x14), Ui.dp(this, 26));
-            sb.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.HONEY, 0x48));
-            score.setBackground(sb);
-            score.addView(statHalf(String.valueOf(Store.blockedTotal(this)), "blocked ♡"), new LinearLayout.LayoutParams(0, -2, 1f));
-            View split = new View(this);
-            split.setBackgroundColor(Ui.a(Ui.TEXT, 0x22));
-            score.addView(split, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(this, 1)), Ui.dp(this, 30)));
-            score.addView(statHalf(String.valueOf(Threats.size()), "scams on the blocklist"), new LinearLayout.LayoutParams(0, -2, 1f));
-            LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(-1, -2);
-            scp.topMargin = Ui.dp(this, 8);
-            header.addView(score, scp);
+            header.addView(shieldLevels(() -> fillShield(box)), new LinearLayout.LayoutParams(-1, -2));
         };
-        refreshRef[0].run();
+        paint.run();
         box.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        if (middle != null) {
-            middle.accept(box);
-        }
 
-        String[][] groups = {{"traces", "0", "3"}, {"connection", "3", "5"}, {"identity", "5", "7"}, {"locks", "9", "11"}, {"fingerprint", "11", "15"}};
-        for (String[] gr : groups) {
-            subhead(box, gr[0]);
-            LinearLayout g = group(box);
-            for (int i = Integer.parseInt(gr[1]); i < Integer.parseInt(gr[2]); i++) {
-                final String key = Shield.KEYS[i];
-                g.addView(toggleRow(Shield.ICONS[i], Shield.NAMES[i], null, Shield.on(this, key), on -> {
-                    Shield.set(this, key, on);
-                    if (key.equals(Shield.LOCK) && on && !getSystemService(android.app.KeyguardManager.class).isDeviceSecure()) {
-                        toast("this device has no fingerprint or password, there's nothing to lock ✧");
-                    }
-                    for (Tab x : allTabs()) {
-                        x.applyShield();
-                    }
-                    updateBook();
-                    // only the top header changes; the rest of the screen is not rebuilt
-                    ui.post(refreshRef[0]);
-                }));
+        subhead(box, "ads and trackers");
+        LinearLayout ads = group(box);
+        ads.addView(toggleRow("☂", "block ads", "removes ads and the scripts behind them", Store.ads(this), on -> Store.ads(this, on)));
+        LinearLayout filters = pickRow(roundMark(Icons.BAN, Ui.HONEY), "filter lists", filtersOn());
+        filters.setOnClickListener(v -> showFilters(() -> valueOf(filters).setText(filtersOn())));
+        ads.addView(filters);
+        ads.addView(toggleRow("i:link", "clean links", "removes tracking codes from addresses", Store.flag(this, "clean", true), on -> Store.setFlag(this, "clean", on)));
+        shieldRows(ads, paint, Shield.THIRD, Shield.PING, Shield.REFERRER, Shield.GPC, Shield.CONSENT);
+
+        subhead(box, "connection");
+        LinearLayout net = group(box);
+        net.addView(toggleRow("!", "warn about dangerous sites", "scams and viruses, checked on the phone", Store.dangerSites(this), on -> {
+            Store.dangerSites(this, on);
+            if (on) {
+                Threats.refresh(this);
             }
-        }
-        subhead(box, "time zone");
-        LinearLayout zoneGroup = group(box);
-        zoneGroup.addView(zoneRow());
+        }));
+        shieldRows(net, paint, Shield.HTTPS, Shield.MIXED, Shield.LAN, Shield.WEBRTC);
+
+        subhead(box, "what sites learn about you");
+        LinearLayout self = group(box);
+        shieldRows(self, paint, Shield.PERM, Shield.SENSOR, Shield.FINGER, Shield.WEBGL, Shield.NAME);
+        self.addView(zoneRow());
+
+        subhead(box, "on this phone");
+        LinearLayout here = group(box);
+        shieldRows(here, paint, Shield.LOCK, Shield.RECENT, Shield.SECURE);
+        here.addView(toggleRow("❁", "forget everything on exit", "cookies and history; signs you out of every site",
+                Shield.on(this, Shield.WIPE) && Shield.on(this, Shield.HIST), on -> {
+                    Shield.set(this, Shield.WIPE, on);
+                    Shield.set(this, Shield.HIST, on);
+                    ui.post(paint);
+                }));
+
+        subhead(box, "clear now");
+        box.addView(clearButtons(), new LinearLayout.LayoutParams(-1, -2));
     }
 
-    /** Half of the shield scoreboard: the big number and what it counts. */
-    private View statHalf(String number, String label) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setGravity(Gravity.CENTER);
-        TextView n = Ui.label(this, number, 24, Ui.HONEY);
-        n.setGravity(Gravity.CENTER);
-        n.setTypeface(Ui.sansLight());
-        TextView l = Ui.label(this, label, 10, Ui.DIM);
-        l.setGravity(Gravity.CENTER);
-        c.addView(n);
-        c.addView(l);
-        return c;
+    private void shieldRows(LinearLayout g, Runnable changed, String... keys) {
+        for (String key : keys) {
+            if (key.equals(Shield.RECENT) && android.os.Build.VERSION.SDK_INT < 33) {
+                continue;
+            }
+            String[] say = Shield.TEXTS[java.util.Arrays.asList(Shield.KEYS).indexOf(key)];
+            g.addView(toggleRow(say[0], say[1], say[2], Shield.on(this, key), on -> {
+                Shield.set(this, key, on);
+                if (key.equals(Shield.LOCK) && on && !getSystemService(android.app.KeyguardManager.class).isDeviceSecure()) {
+                    toast("this device has no fingerprint or password, there's nothing to lock ✧");
+                }
+                for (Tab x : allTabs()) {
+                    x.applyShield();
+                }
+                updateBook();
+                ui.post(changed);
+            }));
+        }
+    }
+
+    /** What can be erased right away, one button each; all but the cache ask first. */
+    private View clearButtons() {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, Ui.dp(this, 8), 0, 0);
+        String[] icons = {"i:clock", "i:cookie", "❁", "⌫"};
+        String[] names = {"History", "Cookies", "Cache", "Everything"};
+        Runnable[] runs = {
+                () -> historyWheel(this::clearHistoryPart),
+                () -> sassyConfirm("i:cookie", "eat the cookies?", "the accounts go away, except those of sites with keep login. then don't cry on the password screen.",
+                        "eat them all", "leave the cookies", () -> {
+                            Logins.wipe(this);
+                            toast("cookies devoured ✧");
+                            reloadCurrent();
+                        }),
+                () -> {
+                    clearPageCache();
+                    toast("cache cleared ✧");
+                },
+                this::confirmClear,
+        };
+        for (int i = 0; i < names.length; i++) {
+            final Runnable run = runs[i];
+            LinearLayout b = cleanTile(icons[i], names[i], Ui.HONEY);
+            b.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x1C), Ui.dp(this, 20)));
+            b.setOnClickListener(v -> run.run());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 8);
+            row.addView(b, lp);
+        }
+        return row;
     }
 
     private View statCard(String glyph, String number, String label, int color) {
@@ -7002,7 +6928,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         siteSection(body, "clear");
         LinearLayout clean = pinLineBox();
         clean.addView(pinLine("trash", "clear this site", "cookies, permissions or back to general",
-                () -> glassWheel(Icons.TRASH, "clear this site", new String[]{"cookies", "permissions", "nothing", "back to general"}, null, 2, i -> {
+                () -> glassWheel("clear this site", new String[]{"cookies", "permissions", "nothing", "back to general"}, null, 2, i -> {
                     d.dismiss();
                     if (i == 0) {
                         t.clearSiteData(Tab.host(t.url));
@@ -7377,37 +7303,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Footer button: icon on top, name below. The highlighted one has a very light copper background. */
 
-    /** The theme dot: its background with the main color around it. */
-    private android.graphics.drawable.Drawable themeDot(int i) {
-        int[] c = Ui.palette(i);
-        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{c[0], c[0], c[4], c[6]});
-        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        dot.setStroke(Ui.dp(this, 1), 0x66FFFFFF);
-        return dot;
-    }
-
     private View themeRow() {
-        View mark = new View(this);
-        mark.setBackground(themeDot(Ui.theme));
-        LinearLayout row = pickRow(mark, "theme", Ui.THEME_NAMES[Ui.theme]);
-        row.setOnClickListener(v -> themeWheel());
-        slideRow(row, valueOf(row), Ui.THEME_NAMES, Ui.theme, this::applyTheme);
-        return row;
-    }
-
-    /** Stays open so you can try one theme after another; leave by tapping outside or on the chosen one. */
-    private void themeWheel() {
-        android.graphics.drawable.Drawable[] dots = new android.graphics.drawable.Drawable[Ui.THEME_NAMES.length];
-        for (int i = 0; i < dots.length; i++) {
-            dots[i] = themeDot(i);
+        LinearLayout moons = new LinearLayout(this);
+        moons.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        for (int i = 0; i < Ui.THEME_NAMES.length; i++) {
+            boolean chosen = i == Store.theme(this);
+            View moon = themeMoon(i);
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.addView(moon, new LinearLayout.LayoutParams(-1, Ui.dp(this, 58)));
+            TextView name = Ui.label(this, cap(Ui.THEME_NAMES[i]), 12, chosen ? Ui.TEXT : Ui.DIM);
+            name.setSingleLine(true);
+            cell.addView(name);
+            cell.setOnClickListener(v -> moon.performClick());
+            moons.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
         }
-        // No title on the theme wheel: the dots say it all, and the word over the glass looked ghosted.
-        glassWheel(-1, "", Ui.THEME_NAMES, dots, Ui.theme, i -> {
-            // applying rebuilds the settings; the choice reopens on top of them, already with the new colors
-            applyTheme(i);
-            themeWheel();
-        });
+        return moons;
     }
 
     private void applyTheme(int idx) {
@@ -7487,18 +7399,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
         int rr = Ui.dp(this, 30);
-        int pad = Ui.dp(this, 14);
+        int pad = Ui.dp(this, sub0 ? 24 : 18);
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setClickable(true);
         sheet.setElevation(Ui.dp(this, 20));
         if (sub0) {
-            // Subscreen of the new menu: floating sheet with the same gradient as the menu, and back goes to the menu.
-            android.graphics.drawable.GradientDrawable sg = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{mix(Ui.BAR, Ui.ACCENT, 0.24f), mix(Ui.BG, Ui.ACCENT, 0.06f)});
-            sg.setCornerRadius(Ui.dp(this, 32));
-            sg.setStroke(Ui.dp(this, 1), Ui.a(Ui.ACCENT, 0x44));
-            sheet.setBackground(sg);
+            // Subscreen of the new menu: the same floating sheet, under a lower sky.
+            sheet.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
             sheet.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         } else {
             sheet.setBackgroundColor(Ui.BAR);
@@ -7510,31 +7418,36 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             });
         }
         sheet.setClipToOutline(true);
-        FrameLayout hero = new FrameLayout(this);
-        // clean header: no photo, just the title, the summary and the round buttons
+        final MoonSky sky = sub0 ? new MoonSky(this, false) : null;
+        FrameLayout hero = sub0 ? sky : new FrameLayout(this);
 
         View handle = new View(this);
         handle.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x66), Ui.dp(this, 2)));
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 4), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         hp.topMargin = Ui.dp(this, 9);
-        hero.addView(handle, hp);
-        TextView backTo = Ui.label(this, sub0 ? "‹" : "‹ settings", sub0 ? 24 : 13, Ui.TEXT);
-        backTo.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
-        backTo.setBackground(Ui.round(sub0 ? Ui.a(Ui.TEXT, 0x1A) : Ui.a(Ui.PANEL, 0x99), Ui.dp(this, sub0 ? 20 : 15)));
-        backTo.setOnClickListener(v -> {
-            d.dismiss();
-            showSettings();
-        });
-        Ui.press(backTo);
-        FrameLayout.LayoutParams btp = sub0 ? new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER_VERTICAL | Gravity.START)
-                : new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
-        if (sub0) {
-            btp.setMargins(Ui.dp(this, 12), Ui.dp(this, 6), 0, 0);
-            backTo.setPadding(0, 0, 0, Ui.dp(this, 3));
-        } else {
-            btp.setMargins(0, Ui.dp(this, 16), Ui.dp(this, 14), 0);
+        if (!sub0) {
+            hero.addView(handle, hp);
         }
-        if (cat != null) {
+        if (sub0) {
+            View back = settingsHomeIcon(Icons.BACK, "back", () -> {
+                d.dismiss();
+                showSettingsHome();
+            });
+            FrameLayout.LayoutParams btp = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.TOP | Gravity.START);
+            // the symbol lines up with the title below, not with its touch area
+            btp.setMargins(pad - Ui.dp(this, 12), Ui.dp(this, 8), 0, 0);
+            hero.addView(back, btp);
+        } else if (cat != null) {
+            TextView backTo = Ui.label(this, "‹ settings", 13, Ui.TEXT);
+            backTo.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+            backTo.setBackground(Ui.round(Ui.a(Ui.PANEL, 0x99), Ui.dp(this, 15)));
+            backTo.setOnClickListener(v -> {
+                d.dismiss();
+                showSettings();
+            });
+            Ui.press(backTo);
+            FrameLayout.LayoutParams btp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+            btp.setMargins(0, Ui.dp(this, 16), Ui.dp(this, 14), 0);
             hero.addView(backTo, btp);
         }
         // Little ball to go to the new menu or the old one.
@@ -7554,9 +7467,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 return key == android.view.KeyEvent.KEYCODE_BACK;
             });
         }
-        TextView title = Ui.label(this, cat == null ? "Settings" : cat, 26, Ui.TEXT);
+        TextView title = Ui.label(this, cat == null ? "Settings" : cap(cat), sub0 ? 30 : 28, Ui.TEXT);
         title.setGravity(Gravity.START);
-        title.setTypeface(Ui.medium());
+        title.setTypeface(Ui.serif());
         TextView sub = Ui.label(this, sub0 ? "" : cat != null ? "what starts on or off" : "shield " + Shield.count(this) + " of " + Shield.KEYS.length + " · theme " + Ui.THEME_NAMES[Store.theme(this)] + " · " + Store.favs(this).size() + " favorites", 12, Ui.DIM);
         sub.setGravity(Gravity.START);
         LinearLayout words = new LinearLayout(this);
@@ -7565,40 +7478,33 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         words.addView(sub);
         if (sub0) {
             sub.setVisibility(View.GONE);
-            title.setText(cat.substring(0, 1).toUpperCase() + cat.substring(1));
-            title.setTypeface(Ui.medium());
         }
-        FrameLayout.LayoutParams wp = sub0 ? new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL | Gravity.START)
-                : new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        if (sub0) {
-            wp.setMargins(Ui.dp(this, 62), Ui.dp(this, 6), 0, 0);
-        } else {
-            wp.setMargins(pad + Ui.dp(this, 6), 0, 0, Ui.dp(this, 10));
-        }
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        wp.setMargins(pad, 0, 0, Ui.dp(this, sub0 ? 8 : 10));
         hero.addView(words, wp);
         if ("appearance".equals(cat)) {
-            TextView reset = Ui.label(this, "↺", 20, Ui.HONEY);
-            reset.setGravity(Gravity.CENTER);
-            reset.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x1A), Ui.dp(this, 20)));
-            reset.setContentDescription("back to default");
-            reset.setOnClickListener(v -> {
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+            View reset = settingsHomeIcon(Icons.UNDO, "back to default", () -> {
+                hero.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
                 restoreMyDefault();
             });
-            Ui.press(reset);
-            FrameLayout.LayoutParams rsp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40),
-                    (sub0 ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM) | Gravity.END);
-            rsp.setMargins(0, sub0 ? Ui.dp(this, 6) : 0, Ui.dp(this, 12), sub0 ? 0 : Ui.dp(this, 10));
+            FrameLayout.LayoutParams rsp = new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.TOP | Gravity.START);
+            rsp.setMargins(pad + Ui.dp(this, 32), Ui.dp(this, 8), 0, 0);
             hero.addView(reset, rsp);
         }
-        sheet.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, sub0 ? 60 : 84)));
+        sheet.addView(hero, new LinearLayout.LayoutParams(-1, Ui.dp(this, sub0 ? 104 : 84)));
 
         settingsTextCache = new java.util.HashMap<>();
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(pad, 0, pad, Ui.dp(this, 24));
         ScrollView sv = new ScrollView(this);
-        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // no bar and no hard cut: the rows fade into the sky, and the moon drifts along with the scroll
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setVerticalFadingEdgeEnabled(true);
+        sv.setFadingEdgeLength(Ui.dp(this, 28));
+        if (sub0) {
+            sv.setOnScrollChangeListener((v, x, y, ox, oy) -> sky.shift(-Math.min(Ui.dp(this, 26), y * 0.12f)));
+        }
         sv.addView(body);
         android.widget.HorizontalScrollView jumpScroll = new android.widget.HorizontalScrollView(this);
         jumpScroll.setHorizontalScrollBarEnabled(false);
@@ -7662,16 +7568,44 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             return;
         }
         if (wantApp) {
-        section(body, "appearance", "theme, bar and favorites");
-        sectionColor = colorOf("bar");
-        subhead(body, "layout");
-        LinearLayout layG = group(body);
-        layG.addView(layoutRow());
+        if (cat == null) {
+            section(body, "appearance", "theme, bar and favorites");
+        }
+        sectionColor = colorOf("theme");
+        subhead(body, "theme");
+        LinearLayout themeG = group(body);
+        themeG.addView(themeRow());
+        themeG.addView(toggleRow("☾", "dark everywhere", "darkens pages that have no dark mode; each site can change its own", Store.dark(this), on -> {
+            Store.dark(this, on);
+            for (Tab x : allTabs()) {
+                x.applyDark();
+            }
+        }));
 
-        subhead(body, "when scrolling");
-        LinearLayout hideG = group(body);
-        hideG.addView(hideRow());
-        hideG.addView(topButtonsRow());
+        sectionColor = colorOf("bar");
+        subhead(body, "bars and menu");
+        LinearLayout barG = group(body);
+        barG.addView(layoutRow());
+        barG.addView(hideRow());
+        barG.addView(barRow());
+        FrameLayout menuMark = new FrameLayout(this);
+        menuMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
+        menuMark.addView(new Icons(this, Icons.LIST, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
+        String[] menuNames = {"New menu", "Old menu"};
+        int menuAt = Store.flag(this, "menu_classic", true) ? 1 : 0;
+        LinearLayout menuRow = pickRow(menuMark, "Three-dot menu", menuNames[menuAt]);
+        java.util.function.IntConsumer menuPickAction = i -> {
+            Store.setFlag(this, "menu_classic", i == 1);
+            valueOf(menuRow).setText(menuNames[i]);
+        };
+        menuRow.setOnClickListener(v -> livePick("three-dot menu", menuNames,
+                new String[]{"switches and shortcuts in cards", "icon row and a plain list"},
+                new View[]{new MenuCard(this, 0), new MenuCard(this, 1)}, menuAt, menuPickAction));
+        slideRow(menuRow, valueOf(menuRow), menuNames, menuAt, menuPickAction);
+        barG.addView(menuRow);
+
+        subhead(body, "buttons in the address bar");
+        group(body).addView(topButtonsRow());
 
         subhead(body, "tabs");
         LinearLayout tabG = group(body);
@@ -7692,7 +7626,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             valueOf(tsRow).setText(tabStyleNames[i]);
             reskin(false);
         };
-        tsRow.setOnClickListener(v -> glassCards("tab style", tabStyleNames,
+        tsRow.setOnClickListener(v -> livePick("tab style", tabStyleNames,
                 new String[]{"small icons in a row", "big cards with the page photo"},
                 new View[]{new TabStyleCard(this, 0), new TabStyleCard(this, 1)}, tsAt, tsPick));
         slideRow(tsRow, valueOf(tsRow), tabStyleNames, tsAt, tsPick);
@@ -7705,44 +7639,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         }));
 
         subhead(body, "favorites");
-        LinearLayout favG = group(body);
-        favG.addView(favRows());
+        favRows(group(body));
 
-        sectionColor = colorOf("theme");
-        LinearLayout themeG = group(body);
-        themeG.addView(themeRow());
-        themeG.addView(toggleRow("☾", "dark everywhere", "darkens pages that have no dark mode; each site can change its own", Store.dark(this), on -> {
-            Store.dark(this, on);
-            for (Tab x : allTabs()) {
-                x.applyDark();
-            }
-        }));
-
-        // How I want the bar, the favorites and the download notice: each with a thumbnail, and they stay here, without closing settings.
-        sectionColor = colorOf("theme");
-        subhead(body, "top bar");
-        LinearLayout barPick = group(body);
-        barPick.addView(barRow());
-        subhead(body, "three-dot menu");
-        LinearLayout menuPick = group(body);
-        FrameLayout menuMark = new FrameLayout(this);
-        menuMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-        menuMark.addView(new Icons(this, Icons.LIST, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        String[] menuNames = {"New menu", "Old menu"};
-        int menuAt = Store.flag(this, "menu_classic", true) ? 1 : 0;
-        LinearLayout menuRow = pickRow(menuMark, "Three-dot menu", menuNames[menuAt]);
-        java.util.function.IntConsumer menuPickAction = i -> {
-            Store.setFlag(this, "menu_classic", i == 1);
-            valueOf(menuRow).setText(menuNames[i]);
-        };
-        menuRow.setOnClickListener(v -> glassCards("three-dot menu", menuNames,
-                new String[]{"switches and shortcuts in cards", "icon row and a plain list"},
-                new View[]{new MenuCard(this, 0), new MenuCard(this, 1)}, menuAt, menuPickAction));
-        slideRow(menuRow, valueOf(menuRow), menuNames, menuAt, menuPickAction);
-        menuPick.addView(menuRow);
         subhead(body, "download notice");
-        LinearLayout noticePick = group(body);
-        noticePicker(noticePick);
+        noticePicker(group(body));
         }
 
         if (wantNav) {
@@ -7763,29 +7663,29 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
         subhead(body, "tabs");
         group(body).addView(clipRow());
-        tilePair(body, switchTile("i:tabs", "reopen on return", Store.flag(this, "restore", true), on -> Store.setFlag(this, "restore", on)),
-                switchTile("❐", "warn about duplicates", Smart.on(this, Smart.REUSE), on -> Smart.set(this, Smart.REUSE, on)));
+        switches(body, switchRow("i:tabs", "reopen on return", Store.flag(this, "restore", true), on -> Store.setFlag(this, "restore", on)),
+                switchRow("❐", "warn about duplicates", Smart.on(this, Smart.REUSE), on -> Smart.set(this, Smart.REUSE, on)));
 
         subhead(body, "switching pages");
-        tilePair(body, switchTile("‹", "‹ › buttons", Store.flag(this, "pager_buttons", true), on -> {
+        switches(body, switchRow("‹", "‹ › buttons", Store.flag(this, "pager_buttons", true), on -> {
             Store.setFlag(this, "pager_buttons", on);
             pages.run();
-        }), switchTile("⇆", "drag sideways", Store.flag(this, "swipe_pages", true), on -> {
+        }), switchRow("⇆", "drag sideways", Store.flag(this, "swipe_pages", true), on -> {
             Store.setFlag(this, "swipe_pages", on);
             pages.run();
         }));
 
         subhead(body, "videos and downloads");
         group(body).addView(folderRow());
-        tilePair(body, switchTile("▶", "own player", Store.flag(this, "player_overlay", true), on -> Store.setFlag(this, "player_overlay", on)),
-                switchTile("i:link", "copy link", Store.flag(this, "media_links", true), on -> {
+        switches(body, switchRow("▶", "own player", Store.flag(this, "player_overlay", true), on -> Store.setFlag(this, "player_overlay", on)),
+                switchRow("i:link", "copy link", Store.flag(this, "media_links", true), on -> {
                     Store.setFlag(this, "media_links", on);
                     pages.run();
                 }));
 
         subhead(body, "extras");
-        tilePair(body, switchTile("i:spark", "count in the address", Smart.on(this, Smart.CALC), on -> Smart.set(this, Smart.CALC, on)),
-                switchTile("i:sun", "screen always on", Store.flag(this, "keepon", false), on -> {
+        switches(body, switchRow("i:spark", "count in the address", Smart.on(this, Smart.CALC), on -> Smart.set(this, Smart.CALC, on)),
+                switchRow("i:sun", "screen always on", Store.flag(this, "keepon", false), on -> {
                     Store.setFlag(this, "keepon", on);
                     keepOn();
                 }));
@@ -7803,29 +7703,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         LinearLayout shieldBox = new LinearLayout(this);
         shieldBox.setOrientation(LinearLayout.VERTICAL);
         body.addView(shieldBox, new LinearLayout.LayoutParams(-1, -2));
-        fillShield(shieldBox, b -> {
-            subhead(b, "scams and ads");
-            LinearLayout safe = group(b);
-            safe.addView(toggleRow("!", "warn about scams and viruses", null, Store.dangerSites(this), on -> {
-                Store.dangerSites(this, on);
-                if (on) {
-                    Threats.refresh(this);
-                }
-            }));
-            safe.addView(toggleRow("☂", "ads? leaked", null, Store.ads(this), on -> Store.ads(this, on)));
-            // the riskiest one comes right here, separate and off from the factory
-            subhead(b, "the riskiest");
-            LinearLayout risky = group(b);
-            risky.addView(toggleRow("❁", "clear everything on exit", null,
-                    Shield.on(this, Shield.WIPE) && Shield.on(this, Shield.HIST), on -> {
-                        Shield.set(this, Shield.WIPE, on);
-                        Shield.set(this, Shield.HIST, on);
-                    }));
-        });
-        // 2) clean link and the cleaning right away
-        sectionColor = colorOf("protection");
-        subhead(body, "link and cleaning");
-        linkAndClean(group(body));
+        fillShield(shieldBox);
         }
 
         if (wantSites) {
@@ -7948,7 +7826,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             child.setVisibility(cat == null || cat.equals(owner) ? View.VISIBLE : View.GONE);
         }
         };
-        int height = getResources().getDisplayMetrics().heightPixels * (sub0 ? 70 : 82) / 100;
+        int height = getResources().getDisplayMetrics().heightPixels * (sub0 ? 80 : 82) / 100;
         FrameLayout.LayoutParams shp = new FrameLayout.LayoutParams(-1, height, Gravity.BOTTOM);
         // with the keyboard open the window shrinks: the sheet shrinks along, and the magnifier search stays in view
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -8023,44 +7901,28 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Time zone row: shows the chosen one; tapping opens the wheel. */
     private View zoneRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 10), Ui.dp(this, 11), Ui.dp(this, 12), Ui.dp(this, 11));
+        FrameLayout box = new FrameLayout(this);
         Runnable[] paint = new Runnable[1];
         paint[0] = () -> {
             int at = Shield.zone(this);
-            row.removeAllViews();
-            ImageView flag = new ImageView(this);
-            flag.setImageDrawable(flagDisc(ZONE_FLAGS[at]));
-            row.addView(flag, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-            LinearLayout words = new LinearLayout(this);
-            words.setGravity(Gravity.CENTER_VERTICAL);
-            words.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-            TextView name = Ui.label(this, zoneName(at), 15, Ui.TEXT);
-            name.setGravity(Gravity.START);
-            name.setTypeface(Ui.medium());
-            words.addView(name);
-            TextView when = Ui.label(this, zoneClock(at), 14, Ui.DIM);
-            when.setPadding(Ui.dp(this, 8), 0, 0, 0);
-            when.setGravity(Gravity.START);
-            words.addView(when);
-            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            row.addView(Ui.label(this, "›", 20, Ui.DIM));
             String[] zones = new String[Shield.ZONES.length];
             for (int i = 0; i < zones.length; i++) {
                 zones[i] = zoneName(i);
             }
-            slideRow(row, name, zones, at, i -> {
+            box.removeAllViews();
+            LinearLayout row = pickRow(roundMark(Icons.CLOCK, Ui.HONEY), "time zone sites see", zones[at] + ", " + zoneClock(at));
+            row.setOnClickListener(v -> pickZone(paint[0]));
+            slideRow(row, valueOf(row), zones, at, i -> {
                 Shield.setZone(this, i);
                 for (Tab x : allTabs()) {
                     x.applyShield();
                 }
                 paint[0].run();
             });
+            box.addView(row);
         };
         paint[0].run();
-        row.setOnClickListener(v -> pickZone(paint[0]));
-        return row;
+        return box;
     }
 
     private void pickZone(Runnable chosen) {
@@ -8070,7 +7932,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             names[i] = zoneName(i) + "  ·  " + zoneClock(i);
             icons[i] = flagDisc(ZONE_FLAGS[i]);
         }
-        glassWheel(Icons.CLOCK, "what time the sites see", names, icons, Shield.zone(this), i -> {
+        glassWheel("what time the sites see", names, icons, Shield.zone(this), i -> {
             Shield.setZone(this, i);
             for (Tab x : allTabs()) {
                 x.applyShield();
@@ -8146,29 +8008,56 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** The current option's text inside a pickRow row. */
     private static TextView valueOf(LinearLayout row) {
-        return (TextView) ((LinearLayout) row.getChildAt(1)).getChildAt(1);
+        return (TextView) row.getChildAt(2);
     }
 
-    /** Settings row like the time zone one: drawing, the name, the current value and the arrow. */
+    /** Settings row: a plain symbol, the name and, on the right, the current value and the arrow. */
     private LinearLayout pickRow(View mark, String title, String value) {
+        LinearLayout row = settingRow(mark, title, null);
+        TextView now = Ui.label(this, value, 14, Ui.HONEY);
+        now.setGravity(Gravity.END);
+        now.setSingleLine(true);
+        now.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        now.setMaxWidth(Ui.dp(this, 190));
+        row.addView(now);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14));
+        ap.leftMargin = Ui.dp(this, 8);
+        Icons arrow = new Icons(this, Icons.BACK, Ui.DIM);
+        arrow.setScaleX(-1f);
+        row.addView(arrow, ap);
+        return row;
+    }
+
+    /** What every settings row starts with: the symbol in the theme's color, without a badge, and the words. */
+    private LinearLayout settingRow(View mark, String title, String note) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        row.setMinimumHeight(Ui.dp(this, 56));
-        row.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        row.setMinimumHeight(Ui.dp(this, 60));
+        if (mark instanceof FrameLayout && ((FrameLayout) mark).getChildCount() == 1) {
+            mark.setBackground(null);
+            View symbol = ((FrameLayout) mark).getChildAt(0);
+            if (symbol instanceof Icons) {
+                ((Icons) symbol).setColor(Ui.HONEY);
+                symbol.setLayoutParams(new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+            } else if (symbol instanceof TextView) {
+                ((TextView) symbol).setTextColor(Ui.HONEY);
+            }
+        }
+        row.addView(mark, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
-        TextView name = Ui.label(this, title, 15, Ui.TEXT);
+        words.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+        TextView name = Ui.label(this, cap(title), 16, Ui.TEXT);
         name.setGravity(Gravity.START);
-        name.setTypeface(Ui.medium());
         words.addView(name);
-        TextView now = Ui.label(this, value, 12, Ui.DIM);
-        now.setGravity(Gravity.START);
-        now.setTypeface(Ui.sansLight());
-        words.addView(now);
+        if (note != null) {
+            TextView n = Ui.label(this, cap(note), 13, Ui.DIM);
+            n.setGravity(Gravity.START);
+            n.setPadding(0, Ui.dp(this, 2), 0, 0);
+            words.addView(n);
+        }
         row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.label(this, "›", 20, Ui.DIM));
         Ui.press(row);
         return row;
     }
@@ -8194,7 +8083,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                     icons[i] = b == null ? new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
                             : new android.graphics.drawable.BitmapDrawable(getResources(), b);
                 }
-                glassWheel(Icons.FIND, "search engine", ENGINE_NAMES, icons, engineIndex(), i -> {
+                glassWheel("search engine", ENGINE_NAMES, icons, engineIndex(), i -> {
                     Store.setNum(this, "engine", i);
                     paint[0].run();
                 });
@@ -8231,7 +8120,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             mark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
             mark.addView(new Icons(this, Icons.TEXTSIZE, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
             LinearLayout row = pickRow(mark, "page size", names[at]);
-            row.setOnClickListener(v -> glassWheel(Icons.TEXTSIZE, "page size", names, null, at, i -> {
+            row.setOnClickListener(v -> glassWheel("page size", names, null, at, i -> {
                 Store.setNum(this, "textzoom", zooms[i]);
                 for (Tab x : allTabs()) {
                     if (x.web != null) {
@@ -8267,7 +8156,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             mark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
             mark.addView(new BrowserIcon(this, BrowserIcon.ROTATE, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
             LinearLayout row = pickRow(mark, "screen orientation", names[at]);
-            row.setOnClickListener(v -> glassWheel(BrowserIcon.ROTATE, "screen orientation", names, null, at, i -> {
+            row.setOnClickListener(v -> glassWheel("screen orientation", names, null, at, i -> {
                 Store.setOrient(this, i);
                 applyOrientation();
                 paint[0].run();
@@ -8284,125 +8173,36 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return box;
     }
 
-    /** Button that lights up and goes out in place of a switch. */
-    private View switchTile(String icon, String name, boolean now, java.util.function.Consumer<Boolean> change) {
-        LinearLayout tile = cleanTile(icon, name, Ui.HONEY);
-        boolean[] on = {now};
-        litTile(tile, Ui.HONEY, now);
-        tile.setOnClickListener(v -> {
-            on[0] = !on[0];
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            litTile(tile, Ui.HONEY, on[0]);
-            change.accept(on[0]);
-        });
-        return tile;
-    }
-
-    private void tilePair(LinearLayout body, View left, View right) {
-        LinearLayout row = new LinearLayout(this);
-        row.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1f);
-        rp.leftMargin = Ui.dp(this, 8);
-        row.addView(right, rp);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = Ui.dp(this, 8);
-        body.addView(row, lp);
+    /** Two switches that go together, one per line. */
+    private void switches(LinearLayout body, View first, View second) {
+        LinearLayout g = group(body);
+        g.addView(first);
+        g.addView(second);
     }
 
     /**
      * Pick on the wheel, now in a sheet in the lock's style: seal, title and a smooth wheel (no photo and no 3D).
      * Scrolling and letting go on an option already counts and closes; tapping the one already there (or outside) just closes.
      */
-    private void glassWheel(int seal, String description, String[] names, android.graphics.drawable.Drawable[] icons,
+    private void glassWheel(String description, String[] names, android.graphics.drawable.Drawable[] icons,
             int current, java.util.function.IntConsumer pick) {
         Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
-        int rr = Ui.dp(this, 30);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        // Empty description (the theme wheel): no title word. The panel is solid on every wheel (no glass).
-        boolean bare = description == null || description.isEmpty();
-        panel.setBackground(Ui.round(Ui.BAR, rr));
+        panel.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
         panel.setClipToOutline(true);
         panel.setElevation(Ui.dp(this, 16));
         panel.setClickable(true);
-        panel.setContentDescription(bare ? "theme" : description);
-
-        View grab = new View(this);
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(Ui.ACCENT, 0x99), Ui.a(Ui.PINK, 0x88)});
-        gd.setCornerRadius(Ui.dp(this, 2));
-        grab.setBackground(gd);
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 4));
-        gp.gravity = Gravity.CENTER_HORIZONTAL;
-        gp.topMargin = Ui.dp(this, 11);
-        panel.addView(grab, gp);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        if (seal >= 0) {
-            FrameLayout halo = new FrameLayout(this);
-            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                    new int[]{Ui.a(Ui.ACCENT, 0x30), Ui.a(Ui.PINK, 0x18)});
-            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            ring.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.ACCENT, 0x50));
-            halo.setBackground(ring);
-            FrameLayout badge = new FrameLayout(this);
-            android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{Ui.ACCENT, Ui.PINK});
-            face.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            face.setStroke(Math.max(1, Ui.dp(this, 1)), Ui.a(Ui.TEXT, 0x30));
-            badge.setBackground(face);
-            badge.setElevation(Ui.dp(this, 3));
-            badge.addView(new Icons(this, seal, Ui.BG), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-            halo.addView(badge, new FrameLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42), Gravity.CENTER));
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56));
-            bp.rightMargin = Ui.dp(this, 12);
-            head.addView(halo, bp);
-        }
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        if (!bare) {
-            TextView title = Ui.label(this, description, 18, Ui.TEXT);
-            title.setGravity(Gravity.START);
-            title.setSingleLine(true);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            title.setTypeface(Ui.medium());
-            title.setLetterSpacing(0.01f);
-            texts.addView(title, new LinearLayout.LayoutParams(-2, -2));
-        }
-        head.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
-        FrameLayout close = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable cbg = Ui.round(Ui.a(Ui.TEXT, 0x0A), Ui.dp(this, 17));
-        cbg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x24));
-        close.setBackground(cbg);
-        close.setContentDescription("close");
-        close.addView(new Icons(this, Icons.CLOSE, Ui.DIM), new FrameLayout.LayoutParams(Ui.dp(this, 15), Ui.dp(this, 15), Gravity.CENTER));
-        close.setOnClickListener(v -> d.dismiss());
-        Ui.press(close);
-        head.addView(close, new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
-        panel.addView(head, new LinearLayout.LayoutParams(-1, -2));
-
-        View hair = new View(this);
-        hair.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(Ui.ACCENT, 0x00), Ui.a(Ui.ACCENT, 0x50), Ui.a(Ui.PINK, 0x40), Ui.a(Ui.PINK, 0x00)}));
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
-        hp.setMargins(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
-        panel.addView(hair, hp);
+        panel.setContentDescription(description);
+        TextView title = Ui.label(this, cap(description), 26, Ui.TEXT);
+        title.setGravity(Gravity.START);
+        title.setTypeface(Ui.serif());
+        title.setPadding(Ui.dp(this, 24), Ui.dp(this, 20), Ui.dp(this, 24), Ui.dp(this, 6));
+        panel.addView(title, new LinearLayout.LayoutParams(-1, -2));
 
         int rows = Math.min(5, names.length | 1);
-        int topTint = mix(Ui.BAR, Ui.ACCENT, 0.07f);
-        FrameLayout box = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable wbg = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topTint, Ui.BAR});
-        wbg.setCornerRadius(Ui.dp(this, 22));
-        wbg.setStroke(Math.max(1, Ui.dp(this, 1) / 2), Ui.a(Ui.TEXT, 0x14));
-        box.setBackground(wbg);
         WheelView wheel = new WheelView(this, names, current, 48, rows, 16.5f, false);
         wheel.setSoft(Ui.ACCENT, Ui.PINK, Ui.TEXT);
         wheel.noFade();
@@ -8419,16 +8219,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 pick.accept(i);
             }
         });
-        FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(-1, wheel.wheelHeight());
-        wl.setMargins(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
-        box.addView(wheel, wl);
-        // No fade overlays over the wheel: the items show whole, nothing sits on top of the scrolling list.
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
-        wlp.setMargins(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 16));
-        panel.addView(box, wlp);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(-1, wheel.wheelHeight());
+        wl.setMargins(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 18), Ui.dp(this, 18));
+        panel.addView(wheel, wl);
 
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        plp.setMargins(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 12));
+        plp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
         root.addView(panel, plp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
@@ -8437,11 +8233,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         win.setWindowAnimations(0);
         win.setDimAmount(0.58f);
         d.show();
-        if (seal < 0) {
-            panel.setTranslationY(0f);
-            panel.setAlpha(1f);
-            return;
-        }
         panel.setTranslationY(Ui.dp(this, 180));
         panel.setAlpha(0.35f);
         panel.animate().translationY(0f).alpha(1f).setDuration(150)
@@ -8617,27 +8408,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return Color.rgb(r, g, bl);
     }
 
-    /** Round glass for the little balls at the top of settings: soft gradient and light line. */
-    private android.graphics.drawable.GradientDrawable glassPill(int radiusPx) {
-        android.graphics.drawable.GradientDrawable g = Ui.round(Ui.a(Ui.TEXT, 0x12), radiusPx);
-        g.setStroke(Ui.dp(this, 1), Ui.a(Ui.HONEY, 0x59));
-        return g;
-    }
-
-    /** Background of the area cards in settings: a flat veil of the text tone with a hairline. */
-    private android.graphics.drawable.Drawable settingsCardBg(int accent, int radiusPx) {
-        android.graphics.drawable.GradientDrawable edge = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(Ui.HONEY, 0x73), Ui.a(Ui.BLUSH, 0x4D)});
-        edge.setCornerRadius(radiusPx);
-        android.graphics.drawable.GradientDrawable core = Ui.round(Ui.a(Ui.BAR, 0xF2), Math.max(0, radiusPx - Ui.dp(this, 1)));
-        android.graphics.drawable.LayerDrawable both = new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{edge, core});
-        int line = Math.max(1, Ui.dp(this, 1));
-        both.setLayerInset(1, line, line, line, line);
-        return both;
-    }
-
     /** Little ball in the corner: goes to the new menu (from inside the old one) or to the old one (from inside the new one). */
     private View modeBubble(Dialog d, boolean toNew) {
         FrameLayout b = new FrameLayout(this);
@@ -8657,72 +8427,48 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return b;
     }
 
-    /** Card-button for an area on the settings home screen: gradient icon, name, value, summary and arrow. */
-    private View settingsHomeCard(String title, String subtitle, String value, int iconId, int accent, Runnable action) {
-        int ink = Ui.light() ? mix(accent, 0xFF000000, 0.45f) : accent;
-        LinearLayout card = new LinearLayout(this);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        android.graphics.drawable.GradientDrawable cardEdge = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(ink, 0xD9), Ui.a(ink, 0x59), Ui.a(Ui.BLUSH, 0x80)});
-        cardEdge.setCornerRadius(Ui.dp(this, 22));
-        android.graphics.drawable.GradientDrawable cardCore = Ui.round(Ui.a(Ui.BAR, 0xF2), Ui.dp(this, 21));
-        android.graphics.drawable.LayerDrawable cardBg = new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{cardEdge, cardCore});
-        int cardLine = Math.max(1, Ui.dp(this, 1));
-        cardBg.setLayerInset(1, cardLine, cardLine, cardLine, cardLine);
-        card.setBackground(cardBg);
-        card.setElevation(Ui.dp(this, 3));
-        card.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
-        card.setClickable(true);
-        card.setContentDescription(title + ", " + value);
-
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(ink, Ui.dp(this, 20)));
-        badge.addView(new Icons(this, iconId, 0xFFFFFFFF), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        card.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+    /** One area on the settings home screen: thin icon, name with a short summary, and the current value in quiet text. */
+    private View settingsHomeRow(String title, String subtitle, String value, int iconId, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        row.setContentDescription(title + ", " + value);
+        row.addView(new Icons(this, iconId, Ui.HONEY), new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
 
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        words.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 12), 0);
         TextView name = Ui.label(this, title, 16, Ui.TEXT);
         name.setGravity(Gravity.START);
         name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setTypeface(Ui.medium());
-        titleRow.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView chip = Ui.label(this, value, 11, ink);
-        chip.setSingleLine(true);
-        chip.setTypeface(Ui.medium());
-        chip.setMaxWidth(Ui.dp(this, 110));
-        chip.setPadding(Ui.dp(this, 8), Ui.dp(this, 3), Ui.dp(this, 8), Ui.dp(this, 3));
-        chip.setBackground(Ui.round(Ui.a(ink, 0x26), Ui.dp(this, 14)));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-        clp.leftMargin = Ui.dp(this, 6);
-        titleRow.addView(chip, clp);
-        words.addView(titleRow);
+        words.addView(name);
         TextView desc = Ui.label(this, subtitle, 12, Ui.DIM);
         desc.setGravity(Gravity.START);
-        desc.setTypeface(Ui.sansLight());
         desc.setSingleLine(true);
         desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        desc.setPadding(0, Ui.dp(this, 1), 0, 0);
+        desc.setPadding(0, Ui.dp(this, 2), 0, 0);
         words.addView(desc);
-        card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        FrameLayout arrowBox = new FrameLayout(this);
-        TextView arrow = Ui.label(this, "›", 20, Ui.DIM);
-        arrow.setGravity(Gravity.CENTER);
-        arrow.setPadding(0, 0, 0, Ui.dp(this, 2));
-        arrowBox.addView(arrow, new FrameLayout.LayoutParams(-1, -1));
-        card.addView(arrowBox, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
+        TextView now = Ui.label(this, value, 13, Ui.DIM);
+        now.setSingleLine(true);
+        now.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        now.setMaxWidth(Ui.dp(this, 120));
+        row.addView(now);
+        row.setOnClickListener(v -> action.run());
+        Ui.press(row);
+        return row;
+    }
 
-        card.setOnClickListener(v -> action.run());
-        Ui.press(card);
-        return card;
+    /** Header button of the settings home screen: just the symbol, with a full touch area. */
+    private View settingsHomeIcon(int iconId, String name, Runnable action) {
+        FrameLayout b = new FrameLayout(this);
+        b.addView(new Icons(this, iconId, Ui.a(Ui.TEXT, 0xC8)), new FrameLayout.LayoutParams(Ui.dp(this, 21), Ui.dp(this, 21), Gravity.CENTER));
+        b.setContentDescription(name);
+        b.setOnClickListener(v -> action.run());
+        Ui.press(b);
+        return b;
     }
 
     private FrameLayout.LayoutParams bubbleParams() {
@@ -8731,138 +8477,95 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return p;
     }
 
-    /** Settings in a compact floating sheet: colors in pills at the top and area cards, each with its current value. */
+    /** Settings in a compact floating sheet: themes as moons at the top and the areas in one list, each with its current value. */
     private void showSettingsHome() {
         oneTone = true;
         Dialog d = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         FrameLayout root = new FrameLayout(this);
         root.setOnClickListener(v -> d.dismiss());
-        int rad = Ui.dp(this, 30);
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable sbg = Ui.round(mix(Ui.BG, Ui.ACCENT, 0.06f), rad);
-        sbg.setStroke(Ui.dp(this, 1), Ui.a(Ui.TEXT, 0x18));
-        sheet.setBackground(sbg);
+        sheet.setBackground(Ui.round(MoonSky.ground(), Ui.dp(this, 30)));
         sheet.setElevation(Ui.dp(this, 22));
         sheet.setClickable(true);
-        sheet.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12));
+        sheet.setClipToOutline(true);
 
-        // header: handle, title, new/old menu ball, search and close
-        FrameLayout top = new FrameLayout(this);
-        View handle = new View(this);
-        handle.setBackground(Ui.round(Ui.a(Ui.TEXT, 0x55), Ui.dp(this, 2)));
-        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 4), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        hp.topMargin = Ui.dp(this, 2);
-        top.addView(handle, hp);
-        TextView heading = Ui.label(this, "Settings", 17, Ui.TEXT);
-        heading.setGravity(Gravity.CENTER);
-        heading.setTypeface(Ui.medium());
-        heading.setLetterSpacing(0.012f);
-        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
-        hlp.topMargin = Ui.dp(this, 4);
-        top.addView(heading, hlp);
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.START);
-        bp.topMargin = Ui.dp(this, 5);
-        top.addView(modeBubble(d, false), bp);
-        FrameLayout lupa = new FrameLayout(this);
-        lupa.setBackground(glassPill(Ui.dp(this, 20)));
-        lupa.addView(new Icons(this, Icons.FIND, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-        lupa.setContentDescription("search a setting");
-        lupa.setOnClickListener(v -> {
-            d.dismiss();
-            settingsFindOpen = true;
-            showSettings(null);
-        });
-        Ui.press(lupa);
-        FrameLayout.LayoutParams lpp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.START);
-        lpp.topMargin = Ui.dp(this, 5);
-        lpp.leftMargin = Ui.dp(this, 48);
-        top.addView(lupa, lpp);
-        FrameLayout x = new FrameLayout(this);
-        x.setBackground(glassPill(Ui.dp(this, 20)));
-        x.addView(new Icons(this, Icons.CLOSE, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-        x.setContentDescription("close");
-        x.setOnClickListener(v -> d.dismiss());
-        Ui.press(x);
-        FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.END);
-        xp.topMargin = Ui.dp(this, 5);
-        top.addView(x, xp);
-        sheet.addView(top, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
-
-        // themes: a little ball with the real colors (the background around it, the accent in the middle), no name
-        LinearLayout dots = new LinearLayout(this);
+        // the sky: every theme on one orbit, the current one as the big moon
+        MoonSky sky = new MoonSky(this, true);
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = Ui.label(this, "Settings", 30, Ui.TEXT);
+        heading.setGravity(Gravity.START);
+        heading.setTypeface(Ui.serif());
+        top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1f));
+        View[] tools = {
+                settingsHomeIcon(Icons.LIST, "old menu", () -> {
+                    Store.setFlag(this, "oldsettings", true);
+                    d.dismiss();
+                    showSettings(null);
+                }),
+                settingsHomeIcon(Icons.FIND, "search a setting", () -> {
+                    d.dismiss();
+                    settingsFindOpen = true;
+                    showSettings(null);
+                }),
+                settingsHomeIcon(Icons.CLOSE, "close", d::dismiss),
+        };
+        for (View tool : tools) {
+            top.addView(tool, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+        }
+        FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        // the last symbol lines up with the values below, not with its touch area
+        topLp.setMargins(Ui.dp(this, 24), Ui.dp(this, 14), Ui.dp(this, 13), 0);
+        sky.addView(top, topLp);
         int cur = Store.theme(this);
         for (int i = 0; i < Ui.THEME_NAMES.length; i++) {
-            final int idx = i;
-            int[] pal = Ui.palette(i);
-            FrameLayout cell = new FrameLayout(this);
+            View moon = themeMoon(i);
             if (i == cur) {
-                android.graphics.drawable.GradientDrawable ring = Ui.round(Color.TRANSPARENT, Ui.dp(this, 20));
-                ring.setStroke(Ui.dp(this, 2), pal[4]);
-                View around = new View(this);
-                around.setBackground(ring);
-                cell.addView(around, new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
+                // the sky itself draws this one, big and glowing
+                moon.setAlpha(0f);
             }
-            android.graphics.drawable.GradientDrawable base = Ui.round(pal[0], Ui.dp(this, 15));
-            base.setStroke(Math.max(1, Ui.dp(this, 1)), Ui.a(Ui.TEXT, 0x33));
-            View disc = new View(this);
-            disc.setBackground(base);
-            cell.addView(disc, new FrameLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30), Gravity.CENTER));
-            View core = new View(this);
-            core.setBackground(Ui.round(pal[4], Ui.dp(this, 9)));
-            cell.addView(core, new FrameLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18), Gravity.CENTER));
-            cell.setContentDescription(Ui.THEME_NAMES[i]);
-            cell.setOnClickListener(v -> {
-                if (idx != Store.theme(this)) {
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                    applyTheme(idx);
-                }
-            });
-            Ui.press(cell);
-            dots.addView(cell, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
+            sky.addView(moon, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
         }
-        dots.setBackground(settingsCardBg(Ui.ACCENT, Ui.dp(this, 22)));
-        dots.setPadding(Ui.dp(this, 6), Ui.dp(this, 3), Ui.dp(this, 6), Ui.dp(this, 3));
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-        dlp.bottomMargin = Ui.dp(this, 3);
-        sheet.addView(dots, dlp);
+        sheet.addView(sky, new LinearLayout.LayoutParams(-1, Ui.dp(this, 160)));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(Ui.dp(this, 24), 0, Ui.dp(this, 24), Ui.dp(this, 10));
+        sheet.addView(list);
 
-        // the areas: colorful cards, each with the current value in a pill
-        LinearLayout cards = new LinearLayout(this);
-        cards.setOrientation(LinearLayout.VERTICAL);
+        // the areas: a single list split by hairlines, all in the theme's color
         int shield = Shield.count(this);
-        View[] cardViews = {
-                settingsHomeCard("Appearance", "theme, bar and favorites", Ui.THEME_NAMES[cur], Icons.SPARK, 0xFFFF7EB6, () -> {
+        View[] rows = {
+                settingsHomeRow("Appearance", "theme, bar and favorites", Ui.THEME_NAMES[cur], Icons.SPARK, () -> {
                     d.dismiss();
                     showSettings("appearance");
                 }),
-                settingsHomeCard("Navigation", "search, tabs and automatic", ENGINE_NAMES[engineIndex()], Icons.GLOBE, 0xFF64D2FF, () -> {
+                settingsHomeRow("Navigation", "search, tabs and automatic", ENGINE_NAMES[engineIndex()], Icons.GLOBE, () -> {
                     d.dismiss();
                     showSettings("navigation");
                 }),
-                settingsHomeCard("Sites", "each site your way", "one by one", Icons.SLIDERS, 0xFFB794FF, () -> {
+                settingsHomeRow("Sites", "each site your way", "one by one", Icons.SLIDERS, () -> {
                     d.dismiss();
                     showSettings("sites");
                 }),
-                settingsHomeCard("Privacy", "shield, traces and cleaning", shield >= Shield.KEYS.length ? "protected" : shield + " of " + Shield.KEYS.length, Icons.SHIELD, 0xFF2DD4BF, () -> {
+                settingsHomeRow("Privacy", "shield, traces and cleaning", shield >= Shield.KEYS.length ? "protected" : shield + " of " + Shield.KEYS.length, Icons.SHIELD, () -> {
                     d.dismiss();
                     showSettings("privacy");
                 }),
         };
-        for (int i = 0; i < cardViews.length; i++) {
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        for (int i = 0; i < rows.length; i++) {
             if (i > 0) {
-                clp.topMargin = Ui.dp(this, 7);
+                View line = new View(this);
+                line.setBackgroundColor(Ui.a(Ui.TEXT, 0x1C));
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+                llp.leftMargin = Ui.dp(this, 38);
+                list.addView(line, llp);
             }
-            cards.addView(cardViews[i], clp);
+            list.addView(rows[i], new LinearLayout.LayoutParams(-1, -2));
         }
-        LinearLayout.LayoutParams cardsLp = new LinearLayout.LayoutParams(-1, -2);
-        cardsLp.topMargin = Ui.dp(this, 4);
-        sheet.addView(cards, cardsLp);
-
 
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        sp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 32));
+        sp.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 16));
         root.addView(sheet, sp);
         d.setContentView(root);
         android.view.Window win = d.getWindow();
@@ -8888,6 +8591,23 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         sheet.setAlpha(0f);
         d.show();
         sheet.animate().translationY(0f).alpha(1f).setDuration(110).setInterpolator(DECEL2);
+        sky.rise();
+    }
+
+    /** A theme's moon, that applies it when tapped. */
+    private View themeMoon(int idx) {
+        boolean chosen = idx == Store.theme(this);
+        MoonDot dot = new MoonDot(this, idx, 15, chosen);
+        dot.setContentDescription(Ui.THEME_NAMES[idx]);
+        dot.setSelected(chosen);
+        dot.setOnClickListener(v -> {
+            if (idx != Store.theme(this)) {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                applyTheme(idx);
+            }
+        });
+        Ui.press(dot);
+        return dot;
     }
 
     /** Searchable text of each row, already lowercase: the search reads it once per opening, not on every letter. */
@@ -9053,10 +8773,10 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     private boolean cute;
 
     private void subhead(LinearLayout body, String text) {
-        TextView t = Ui.label(this, text, 13, Ui.TEXT);
+        TextView t = Ui.label(this, cap(text), 20, Ui.TEXT);
         t.setGravity(Gravity.START);
-        t.setTypeface(Ui.medium());
-        t.setPadding(Ui.dp(this, 8), Ui.dp(this, 16), 0, Ui.dp(this, 6));
+        t.setTypeface(Ui.serif());
+        t.setPadding(0, Ui.dp(this, body.getChildCount() == 0 ? 10 : 30), 0, Ui.dp(this, 6));
         body.addView(t);
     }
 
@@ -9068,25 +8788,24 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         return android.graphics.Color.HSVToColor(hsv);
     }
 
+    private LinearLayout lastGroup;
+
+    private static String cap(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /** Rows split by hairlines, straight on the sheet; right after another group, it continues that one. */
     private LinearLayout group(LinearLayout body) {
+        if (lastGroup != null && body.getChildCount() > 0 && body.getChildAt(body.getChildCount() - 1) == lastGroup) {
+            return lastGroup;
+        }
         LinearLayout g = new LinearLayout(this);
         g.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable panelEdge = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{Ui.a(Ui.HONEY, 0x73), Ui.a(Ui.BLUSH, 0x4D)});
-        panelEdge.setCornerRadius(Ui.dp(this, 22));
-        android.graphics.drawable.GradientDrawable panelCore = Ui.round(Ui.a(Ui.BAR, 0xF2), Ui.dp(this, 21));
-        android.graphics.drawable.LayerDrawable panelBg = new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{panelEdge, panelCore});
-        int panelLine = Math.max(1, Ui.dp(this, 1));
-        panelBg.setLayerInset(1, panelLine, panelLine, panelLine, panelLine);
-        g.setBackground(panelBg);
-        g.setPadding(Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
-        // a thin line between the rows, indented to start after the icon
         android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
-        line.setColor(Ui.a(Ui.TEXT, 0x12));
-        line.setSize(1, Ui.dp(this, 1));
-        g.setDividerDrawable(new android.graphics.drawable.InsetDrawable(line, Ui.dp(this, 70), 0, Ui.dp(this, 12), 0));
+        line.setColor(Ui.a(Ui.TEXT, 0x1C));
+        line.setSize(1, Math.max(1, Ui.dp(this, 1) / 2));
+        g.setDividerDrawable(new android.graphics.drawable.InsetDrawable(line, Ui.dp(this, 38), 0, 0, 0));
+        lastGroup = g;
         g.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
         body.addView(g, new LinearLayout.LayoutParams(-1, -2));
         return g;
@@ -9159,36 +8878,6 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     /** Clean link, filters and clearing, on the same rows as the rest: tapping clear opens the wheel. */
-    private void linkAndClean(LinearLayout box) {
-        box.addView(switchRow("i:link", "clean link", Store.flag(this, "clean", true), on -> Store.setFlag(this, "clean", on)));
-
-        LinearLayout filters = pickRow(roundMark(Icons.BAN, Ui.TEXT), "filters", filtersOn());
-        filters.setOnClickListener(v -> showFilters(() -> valueOf(filters).setText(filtersOn())));
-        box.addView(filters);
-
-        LinearLayout wipe = pickRow(roundMark(Icons.TRASH, Ui.HONEY), "clear", "");
-        valueOf(wipe).setVisibility(View.GONE);
-        // the wheel starts in the middle, which deletes nothing
-        wipe.setOnClickListener(v -> glassWheel(Icons.TRASH, "clear", new String[]{"everything", "history", "nothing", "cookies", "cache"}, null, 2, i -> {
-            if (i == 0) {
-                confirmClear();
-            } else if (i == 1) {
-                historyWheel(this::clearHistoryPart);
-            } else if (i == 3) {
-                sassyConfirm("i:cookie", "eat the cookies?", "the accounts go away, except those of sites with keep login. then don't cry on the password screen.",
-                        "eat them all", "leave the cookies", () -> {
-                            Logins.wipe(this);
-                            toast("cookies devoured ✧");
-                            reloadCurrent();
-                        });
-            } else if (i == 4) {
-                clearPageCache();
-                toast("cache cleared ✧");
-            }
-        }));
-        box.addView(wipe);
-    }
-
     private View roundMark(int icon, int color) {
         FrameLayout f = new FrameLayout(this);
         f.setBackground(Ui.round(Ui.a(color == Ui.TEXT ? Ui.HONEY : color, 0x2E), Ui.dp(this, 20)));
@@ -9210,7 +8899,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER_HORIZONTAL);
         c.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 10));
-        c.addView(Ui.badge(this, icon, 36, 16, color, Ui.a(color, 0x26)), new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        c.addView(Ui.badge(this, icon, 36, 16, color, 0), new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         TextView t = Ui.label(this, name, 13, Ui.TEXT);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
@@ -9222,8 +8911,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     private void litTile(View tile, int color, boolean on) {
-        android.graphics.drawable.GradientDrawable g = Ui.round(on ? Ui.a(Ui.HONEY, 0x33) : Ui.a(Ui.TEXT, 0x0E), Ui.dp(this, 20));
-        g.setStroke(Ui.dp(this, 1), on ? Ui.HONEY : Ui.a(Ui.TEXT, 0x18));
+        android.graphics.drawable.GradientDrawable g = Ui.round(on ? Ui.a(Ui.HONEY, 0x2E) : Ui.a(Ui.TEXT, 0x0C), Ui.dp(this, 18));
         tile.setBackground(g);
         tile.setSelected(on);
         android.view.ViewGroup in = (android.view.ViewGroup) tile;
@@ -9891,7 +9579,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
 
     /** Like pickRow, but with a switch at the end and no caption: the name says it all. */
     private View switchRow(String icon, String title, boolean on, java.util.function.Consumer<Boolean> change) {
-        LinearLayout row = pickRow(Ui.badge(this, icon, 40, 16, Ui.TEXT, Ui.a(Ui.HONEY, 0x2E)), title, "");
+        LinearLayout row = pickRow(Ui.badge(this, icon, 36, 17, Ui.HONEY, 0), title, "");
         valueOf(row).setVisibility(View.GONE);
         row.removeViewAt(row.getChildCount() - 1);
         Ui.Toggle tg = new Ui.Toggle(this, on);
@@ -10021,15 +9709,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     /** Favorites: the strip's switch (with the star) and three scrolling choices. */
-    private View favRows() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-
+    private void favRows(LinearLayout box) {
         // the strip: the star (opens the list) sits right before the switch
         int n = Store.favCount(this);
         TextView star = Ui.label(this, n == 0 ? "★" : "★ " + n, 13, sectionColor);
         star.setGravity(Gravity.CENTER);
-        star.setBackground(Ui.round(Ui.a(sectionColor, 0x33), Ui.dp(this, 15)));
+        star.setBackground(Ui.round(Ui.a(sectionColor, 0x26), Ui.dp(this, 15)));
         star.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         star.setMinWidth(Ui.dp(this, 30));
         star.setContentDescription("see and remove favorites");
@@ -10048,13 +9733,12 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
                 }));
         box.addView(favWheel(Icons.STAR, "tap on the star", new String[]{"opens the strip", "favorites right away"},
                 Store.flag(this, "starquick", true) ? 0 : 1, i -> Store.setFlag(this, "starquick", i == 0)));
-        box.addView(favWheel(Icons.STAR, "strip style", StyleMock.FAVS, favLook(), i -> {
+        box.addView(favWheel(Icons.SPARK, "strip style", StyleMock.FAVS, favLook(), i -> {
             Store.setNum(this, "favlook", i);
             quickSig = null;
             updateQuick();
             updateQuickHeight();
         }));
-        return box;
     }
 
     /** Changes only the favorites strip height (mini ⇄ capsule) without rebuilding the screen. */
@@ -10078,19 +9762,14 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             pick.accept(i);
             quickSig = null;
         };
-        row.setOnClickListener(v -> glassWheel(icon, title, names, null, at, apply));
+        row.setOnClickListener(v -> glassWheel(title, names, null, at, apply));
         slideRow(row, label, names, at, apply);
         return row;
     }
 
     /** Short row: the name, something optional before the switch, and the switch. */
     private View favSwitch(String label, View before, boolean on, java.util.function.Consumer<Boolean> change) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 10), Ui.dp(this, 7), Ui.dp(this, 8), Ui.dp(this, 7));
-        TextView t = Ui.label(this, label, 14, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        row.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout row = settingRow(Ui.badge(this, "★", 36, 17, Ui.HONEY, 0), label, null);
         if (before != null) {
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, Ui.dp(this, 30));
             bp.rightMargin = Ui.dp(this, 10);
@@ -10108,32 +9787,7 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
     }
 
     private View toggleRow(String icon, String label, String sub, boolean on, java.util.function.Consumer<Boolean> change) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
-        row.setMinimumHeight(Ui.dp(this, 56));
-        FrameLayout badgeRing = new FrameLayout(this);
-        android.graphics.drawable.GradientDrawable ringBg = new android.graphics.drawable.GradientDrawable();
-        ringBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ringBg.setStroke(Ui.dp(this, 1), Ui.a(Ui.HONEY, 0x59));
-        badgeRing.setBackground(ringBg);
-        badgeRing.addView(Ui.badge(this, icon, 36, 16, Ui.light() ? 0xFFFFFFFF : Ui.BAR, Ui.HONEY), new FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36), Gravity.CENTER));
-        row.addView(badgeRing, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-        Ui.press(row);
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 6), 0);
-        TextView t = Ui.label(this, label, 16, Ui.TEXT);
-        t.setGravity(Gravity.START);
-        t.setTypeface(Ui.medium());
-        words.addView(t);
-        if (sub != null) {
-            TextView s = Ui.label(this, sub, 12, Ui.DIM);
-            s.setGravity(Gravity.START);
-            s.setTypeface(Ui.sansLight());
-            words.addView(s);
-        }
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout row = settingRow(Ui.badge(this, icon, 36, 17, Ui.HONEY, 0), label, sub);
         Ui.Toggle tg = new Ui.Toggle(this, on);
         row.addView(tg);
         row.setOnClickListener(v -> {

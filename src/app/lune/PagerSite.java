@@ -46,9 +46,9 @@ function mkSvg(type){
 }
 var linkTpl=mkSvg(0),okTpl=mkSvg(1);
 var KP={v:['M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z','M10 9l5 3-5 3z'],
-g:['M17 3l3 3-3 3','M4 11V9a3 3 0 0 1 3-3h13','M7 21l-3-3 3-3','M20 13v2a3 3 0 0 1-3 3H4'],
+g:['M7.2 8.4C5 8.4 3.2 10 3.2 12s1.8 3.6 4 3.6c3.9 0 5.7-7.2 9.6-7.2 2.2 0 4 1.6 4 3.6s-1.8 3.6-4 3.6c-3.9 0-5.7-7.2-9.6-7.2z'],
 i:['M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z','M8.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3z','M21 16l-5-5-9 9'],
-a:['M4 4h6v6H4z','M14 4h6v6h-6z','M4 14h6v6H4z','M14 14h6v6h-6z']};
+a:['M8 4h11a2 2 0 0 1 2 2v9','M5 8h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z']};
 function kindSvg(k){
   var s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 24 24');
   KP[k].forEach(function(d){var p=document.createElementNS(NS,'path');p.setAttribute('d',d);s.appendChild(p);});
@@ -245,11 +245,15 @@ function findPager(words,rel,keys){
 var pager=document.createElement('div');pager.className='nm-pager';
 var pst=document.createElement('style');
 pst.textContent='.nm-pager button{position:fixed;top:50%;margin-top:-17px;z-index:'+Z+';display:none}'
-+'.nm-pager .nm-filter{right:6px;margin-top:-61px;font-size:14px}'
-+'.nm-hide{display:none!important}.nm-filter svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;display:block;margin:auto}'
++'.nm-hide{display:none!important}.nm-filter svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;display:block;margin:auto}'
 +'.nm-pager .nm-prev{left:6px}.nm-pager .nm-next{right:6px}.nm-pager .nm-back{top:10px;margin-top:0;left:6px;font-size:15px}'
 +'.nm-pager button{width:34px;height:34px;border-radius:17px;border:1px solid rgba(255,255,255,.18);background:rgba(33,25,21,.62);color:#fff;font:700 17px/1 sans-serif;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35)}'
 +'.nm-pager button:active{background:rgba(232,201,135,.9)}'
+// Filter: a tab docked to the edge, in the app's theme (--nm-* come from Tab); lit in the accent color while it hides something.
++'.nm-pager .nm-filter,.nm-pager .nm-filter:active{right:0;margin-top:-66px;width:42px;height:44px;border-radius:22px 0 0 22px;border:1px solid rgba(var(--nm-fg,255,255,255),.16);border-right:0;background:rgba(var(--nm-bg,24,24,37),.9);color:rgb(var(--nm-ac,203,166,247));box-shadow:0 3px 14px rgba(0,0,0,.22);transition:background .18s,color .18s}'
+// "only light": the forced dark mode must not repaint colors that already follow the theme.
++'.nm-pager .nm-filter,.nm-menu,.nm-tip{color-scheme:only light}'
++'.nm-pager .nm-filter.lit{background:rgb(var(--nm-ac,203,166,247));color:rgb(var(--nm-on,30,30,46))}'
 +'.nm-pager .nm-reload{top:52px;left:6px;opacity:.32}';
 root.appendChild(pst);
 var prevBtn=document.createElement('button');prevBtn.textContent='‹';prevBtn.className='nm-prev';
@@ -276,7 +280,7 @@ function scanPager(){
 window.__neonPager=function(d){if(LITE)return 0;scanPager();var el=d>0?pNext:d<0?pPrev:null;if(el){window.__neonTurn=1;go(el);}return (pPrev?1:0)|(pNext?2:0);};
 // Address of the next page, if it is a normal link of the same site: the download images sheet already fetches its thumbnails.
 window.__neonNext=function(){var h=!LITE&&pNext&&pNext.getAttribute('href')||'';return h&&h.charAt(0)!=='#'&&pNext.href.indexOf(location.origin+'/')===0&&pNext.href!==location.href?pNext.href:'';};
-var filterBtn=document.createElement('button');filterBtn.className='nm-filter';pager.appendChild(filterBtn);
+var filterBtn=document.createElement('button');filterBtn.className='nm-filter';filterBtn.setAttribute('aria-label','filter media');pager.appendChild(filterBtn);
 var FILTERS=[['a',''],['v','ig'],['i','vg'],['g','vi']];
 var filterMode=0;
 try{filterMode=parseInt(localStorage.getItem('nmFilter')||'0',10)||0;}catch(e){}
@@ -297,35 +301,56 @@ function applyFilter(){
   }
   for(var j=0;j<jobs.length;j++)jobs[j][0].classList.toggle('nm-hide',jobs[j][1]);
   if(filterBtn._k!==FILTERS[filterMode][0]){filterBtn._k=FILTERS[filterMode][0];setKind(filterBtn,filterBtn._k);}
+  filterBtn.classList.toggle('lit',filterMode>0);
   filterBtn.style.display=(count>=3||filterMode)?'block':'none';
 }
 function setMode(m){filterMode=m%FILTERS.length;try{localStorage.setItem('nmFilter',String(filterMode));}catch(x){}applyFilter();relayout();}
 var LABELS=['All','Videos','Images','GIFs'];
 var menu=document.createElement('div');menu.className='nm-menu';pager.appendChild(menu);
 var mst=document.createElement('style');
-mst.textContent='.nm-menu{position:fixed;right:48px;top:calc(50% - 61px);z-index:'+Z+';display:none;flex-direction:column;background:rgba(33,25,21,.94);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.5)}'
-+'.nm-menu.on{display:flex}.nm-menu div{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;color:#e8e8f0;font:600 14px/1 sans-serif;white-space:nowrap}'
-+'.nm-menu div.sel{background:rgba(232,201,135,.35)}.nm-menu div:active{background:rgba(232,201,135,.6)}'
-+'.nm-menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}';
+// Holding the tab opens a capsule of four symbols beside it; a disc slides to the option under the finger and its name floats above.
+mst.textContent='.nm-menu{position:fixed;right:50px;top:calc(50% - 70px);z-index:'+Z+';display:none;padding:3px;border-radius:26px;background:rgba(var(--nm-bg,24,24,37),.86);border:1px solid rgba(var(--nm-fg,255,255,255),.16);box-shadow:0 8px 28px rgba(0,0,0,.32);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);transform-origin:100% 50%}'
++'.nm-menu.on{display:flex;animation:nmopen .2s cubic-bezier(.2,.9,.3,1.12)}@keyframes nmopen{from{opacity:0;transform:translateX(14px) scaleX(.45)}}'
++'.nm-menu .nm-opt{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:44px;color:rgba(var(--nm-fg,255,255,255),.72);transition:color .15s}'
++'.nm-menu .nm-opt.sel{color:rgb(var(--nm-on,30,30,46))}'
++'.nm-menu .nm-disc{position:absolute;left:5px;top:3px;width:44px;height:44px;border-radius:22px;background:rgb(var(--nm-ac,203,166,247));transition:transform .2s cubic-bezier(.2,.9,.3,1.15)}'
++'.nm-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;pointer-events:none}'
++'.nm-tip{position:fixed;z-index:'+Z+';padding:6px 11px;border-radius:13px;background:rgba(var(--nm-bg,24,24,37),.94);color:rgb(var(--nm-fg,255,255,255));font:600 12px/1.2 system-ui,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}.nm-tip.on{opacity:1}';
 pager.appendChild(mst);
+var disc=document.createElement('div');disc.className='nm-disc';menu.appendChild(disc);
+var tip=document.createElement('div');tip.className='nm-tip';pager.appendChild(tip);
+var opts=[],tipT=0;
+// With the capsule open the name sits above option i; closed, beside the tab, and leaves on its own.
+function showTip(i,open){
+  clearTimeout(tipT);tip.textContent=LABELS[i];
+  tip.style.right=open?(78+(3-i)*48)+'px':'50px';
+  tip.style.top=open?'calc(50% - 104px)':'calc(50% - 44px)';
+  tip.style.transform=open?'translateX(50%)':'translateY(-50%)';
+  tip.classList.add('on');
+  if(!open)tipT=setTimeout(function(){tip.classList.remove('on');},1100);
+}
+function mark(i){
+  for(var k=0;k<opts.length;k++)opts[k].classList.toggle('sel',k===i);
+  disc.style.transform='translateX('+i*48+'px)';showTip(i,true);
+}
+function closeMenu(){menu.classList.remove('on');tip.classList.remove('on');}
 FILTERS.forEach(function(F,i){
-  var it=document.createElement('div');it.appendChild(kindSvg(F[0]));
-  var t=document.createElement('span');t.textContent=LABELS[i];it.appendChild(t);
-  it.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();menu.classList.remove('on');setMode(i);},true);
+  var it=document.createElement('div');it.className='nm-opt';it.setAttribute('role','button');it.setAttribute('aria-label',LABELS[i]);it.appendChild(kindSvg(F[0]));opts.push(it);
+  it.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();closeMenu();setMode(i);},true);
   menu.appendChild(it);
 });
 function openMenu(){
-  for(var i=0;i<menu.children.length;i++)menu.children[i].classList.toggle('sel',i===filterMode);
-  menu.classList.add('on');
+  mark(filterMode);menu.classList.add('on');
 }
-document.addEventListener('touchstart',function(e){if(menu.classList.contains('on')&&!menu.contains(e.target))menu.classList.remove('on');},true);
+document.addEventListener('touchstart',function(e){if(menu.classList.contains('on')&&!menu.contains(e.target))closeMenu();},true);
 var lpTimer=0,lpDone=false;
 filterBtn.addEventListener('touchstart',function(){lpDone=false;clearTimeout(lpTimer);lpTimer=setTimeout(function(){lpDone=true;openMenu();},450);},{passive:true});
 // Holding opens the list; dragging the finger over it marks the option and releasing chooses.
 var hov=-1;
 function hoverAt(x,y){
   var el=document.elementFromPoint(x,y),n=-1;
-  for(var i=0;i<menu.children.length;i++){var on=el&&(el===menu.children[i]||menu.children[i].contains(el));menu.children[i].classList.toggle('sel',on);if(on)n=i;}
+  for(var i=0;i<opts.length;i++){if(el&&(el===opts[i]||opts[i].contains(el)))n=i;}
+  if(n!==hov)mark(n<0?filterMode:n);
   hov=n;
 }
 filterBtn.addEventListener('touchmove',function(e){
@@ -335,13 +360,13 @@ filterBtn.addEventListener('touchmove',function(e){
 ['touchend','touchcancel'].forEach(function(n){filterBtn.addEventListener(n,function(){
   clearTimeout(lpTimer);
   if(lpDone&&menu.classList.contains('on')){
-    if(n==='touchend'&&hov>=0){menu.classList.remove('on');setMode(hov);}
+    if(n==='touchend'&&hov>=0){closeMenu();setMode(hov);}
     else if(hov<0&&n==='touchend'){/* released outside: leaves the list open to tap */}
     hov=-1;
   }
 },{passive:true});});
 filterBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
-filterBtn.onclick=function(e){e.stopPropagation();if(lpDone){lpDone=false;return;}menu.classList.remove('on');setMode(filterMode+1);};
+filterBtn.onclick=function(e){e.stopPropagation();if(lpDone){lpDone=false;return;}closeMenu();setMode(filterMode+1);showTip(filterMode,false);};
 applyFilter();if(LITE)setTimeout(applyFilter,4000);
 newMedia=newLinks=true;
 function calm(f){if(window.requestIdleCallback)requestIdleCallback(function(){f();},{timeout:1000});else f();}

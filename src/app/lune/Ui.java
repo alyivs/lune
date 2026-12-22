@@ -573,15 +573,10 @@ final class Ui {
     }
 
     static final class Toggle extends android.view.View {
-        private final android.graphics.Paint track = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint knob = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint halo = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.RectF rect = new android.graphics.RectF();
-        private final android.graphics.Path trackPath = new android.graphics.Path();
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path moon = new android.graphics.Path();
+        private final android.graphics.Path shade = new android.graphics.Path();
         private final float density;
-        private android.graphics.LinearGradient glowGrad;
-        private int glowW = -1, glowA, glowB;
         private boolean on;
         private float t;
         private android.animation.ValueAnimator anim;
@@ -591,7 +586,6 @@ final class Ui {
             density = c.getResources().getDisplayMetrics().density;
             this.on = on;
             t = on ? 1f : 0f;
-            halo.setColor(0x26000000);
         }
 
         boolean isOn() {
@@ -626,58 +620,31 @@ final class Ui {
 
         @Override
         protected void onMeasure(int w, int h) {
-            setMeasuredDimension(Math.round(52 * density), Math.round(30 * density));
+            setMeasuredDimension(Math.round(48 * density), Math.round(28 * density));
         }
 
         @Override
         protected void onDraw(android.graphics.Canvas c) {
             float w = getWidth();
             float h = getHeight();
-            float cut = h * 0.26f;
-            trackPath.reset();
-            trackPath.moveTo(cut, 0);
-            trackPath.lineTo(w - cut, 0);
-            trackPath.lineTo(w, cut);
-            trackPath.lineTo(w, h - cut);
-            trackPath.lineTo(w - cut, h);
-            trackPath.lineTo(cut, h);
-            trackPath.lineTo(0, h - cut);
-            trackPath.lineTo(0, cut);
-            trackPath.close();
-            track.setStyle(android.graphics.Paint.Style.FILL);
-            track.setColor(a(TEXT, 0x2E));
-            c.drawPath(trackPath, track);
+            paint.setColor(a(TEXT, 0x24));
+            c.drawRoundRect(0, 0, w, h, h / 2, h / 2, paint);
             if (t > 0f) {
-                if (glowGrad == null || glowW != (int) w || glowA != HONEY || glowB != BLUSH) {
-                    glowGrad = new android.graphics.LinearGradient(0, 0, w, 0, HONEY, BLUSH, android.graphics.Shader.TileMode.CLAMP);
-                    glowW = (int) w;
-                    glowA = HONEY;
-                    glowB = BLUSH;
-                    glow.setShader(glowGrad);
-                }
-                glow.setAlpha(Math.round(255 * t));
-                c.drawPath(trackPath, glow);
+                paint.setColor(a(HONEY, Math.round(255 * t)));
+                c.drawRoundRect(0, 0, w, h, h / 2, h / 2, paint);
             }
-            track.setStyle(android.graphics.Paint.Style.STROKE);
-            track.setStrokeWidth(Math.max(1f * density, 1f));
-            track.setColor(a(HONEY, (int) (0x59 + 0x66 * t)));
-            c.drawPath(trackPath, track);
-            track.setStyle(android.graphics.Paint.Style.FILL);
-            float pad = 3 * density;
-            float d = h - pad * 2;
-            float cx = pad + d / 2 + (w - pad * 2 - d) * t;
-            c.drawCircle(cx, h / 2 + density * 0.75f, d / 2 + density * 0.9f, halo);
-            if (t > 0f) {
-                glow.setShader(null);
-                glow.setStyle(android.graphics.Paint.Style.STROKE);
-                glow.setStrokeWidth(1.5f * density);
-                glow.setAlpha(Math.round(255 * t));
-                glow.setColor(a(BLUSH, 0xCC));
-                c.drawCircle(cx, h / 2, d / 2 + 2 * density, glow);
-                glow.setStyle(android.graphics.Paint.Style.FILL);
+            // the knob is a moon: a crescent when off, that fills as it slides on
+            float r = h / 2 - 5 * density;
+            float cx = h / 2 + (w - h) * t;
+            moon.rewind();
+            moon.addCircle(cx, h / 2, r, android.graphics.Path.Direction.CW);
+            if (t < 1f) {
+                shade.rewind();
+                shade.addCircle(cx - r * (0.62f + 1.4f * t), h / 2 - r * 0.28f * (1f - t), r * 0.92f, android.graphics.Path.Direction.CW);
+                moon.op(shade, android.graphics.Path.Op.DIFFERENCE);
             }
-            knob.setColor(t > 0.5f ? 0xFFFFF7F0 : a(TEXT, 0xB0));
-            c.drawCircle(cx, h / 2, d / 2, knob);
+            paint.setColor(t > 0.5f ? light() ? 0xFFFFFFFF : BG : a(TEXT, 0xB0));
+            c.drawPath(moon, paint);
         }
     }
 }

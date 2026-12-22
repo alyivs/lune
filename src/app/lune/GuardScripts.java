@@ -5,6 +5,29 @@ final class GuardScripts {
     private GuardScripts() {
     }
 
+    /** Reports sent behind the page's back: sendBeacon answers "sent" without sending, and links lose their ping. */
+    static final String PING_JS = """
+(function(){
+if(window.__luneping)return;window.__luneping=1;
+try{Navigator.prototype.sendBeacon=function(){return true;};}catch(e){}
+function strip(e){try{var a=e.target&&e.target.closest&&e.target.closest('a[ping]');if(a)a.removeAttribute('ping');}catch(x){}}
+['click','auxclick'].forEach(function(t){window.addEventListener(t,strip,true);});
+})();
+""";
+
+    /** The page asks for the motion events and never gets any; the sensor classes don't exist. */
+    static final String SENSOR_JS = """
+(function(){
+if(window.__lunesens)return;window.__lunesens=1;
+var no={devicemotion:1,deviceorientation:1,deviceorientationabsolute:1};
+Object.keys(no).forEach(function(t){
+  window.addEventListener(t,function(e){e.stopImmediatePropagation();},true);
+  try{Object.defineProperty(window,'on'+t,{get:function(){return null;},set:function(){},configurable:true});}catch(e){}
+});
+['Accelerometer','LinearAccelerationSensor','GravitySensor','Gyroscope','Magnetometer','AbsoluteOrientationSensor','RelativeOrientationSensor','AmbientLightSensor'].forEach(function(k){try{delete window[k];}catch(e){}});
+})();
+""";
+
     /** window.name survives page changes: a site could leave an identifier there for the next one. */
     static final String NAME_JS = """
 (function(){

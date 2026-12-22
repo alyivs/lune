@@ -110,7 +110,8 @@ final class ReaderFetch {
     private static void collect(String region, String base, List<String> out, Set<String> seen, Set<String> imgs, List<String> listBuf) {
         Matcher m = BLOCK.matcher(region);
         while (m.find()) {
-            if (m.group(3) != null) {
+            // no tag name captured: it is a loose <img>
+            if (m.group(1) == null) {
                 flushList(out, listBuf);
                 addImage(m.group(0), "", base, out, seen, imgs);
                 continue;

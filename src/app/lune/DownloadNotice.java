@@ -1,22 +1,14 @@
 package app.lune;
 
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import java.util.List;
 
 /**
- * The download notice sits at the top in eight looks: "minimal" (one line), "aurora"
- * (soft ribbons), "hologram" (neon panel), "prism" (glass panels), "moon" (a moon that
- * fills), "kitty" (a sitting cat), "orbit" (a moon circling the picture) and "eclipse"
- * (a shadow that slides off the light). It goes away by itself and, on tap, opens the list.
+ * The download notice at the top, in one of the SceneNotice looks. It goes away by itself and, on tap, opens the list.
  */
 final class DownloadNotice {
     static final String[] STAYS = {"3 seconds", "5 seconds", "10 seconds", "until done", "fixed"};
@@ -91,234 +83,23 @@ final class DownloadNotice {
         });
     }
 
-    /** The picture (or an arrow) inside the ring that closes. */
-    private static final class Dot extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        private final android.graphics.Matrix m = new android.graphics.Matrix();
-        private final float u;
-        private Downloader.Item item;
-        private Bitmap sample;
-        /** Bitmap and size already skinned: the notice updates four times a second and used to recreate it each time. */
-        private android.graphics.BitmapShader skin;
-        private Bitmap skinOf;
-        private int skinW = -1, skinH = -1;
-        Dot(android.content.Context c) {
-            super(c);
-            u = Ui.dp(c, 1);
-        }
+    static final String[] LOOKS = SceneNotice.NAMES;
 
-        void set(Downloader.Item it) {
-            if (it == item) {
-                return;
-            }
-            item = it;
-            invalidate();
-        }
-
-        private Bitmap picture() {
-            if (item == null) {
-                return null;
-            }
-            if (item.id >= 0) {
-                return ready(item);
-            }
-            if (Ui.THUMBS.length == 0) {
-                return fallback();
-            }
-            if (sample == null) {
-                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-                o.inSampleSize = 2;
-                // no inScaled: the 320 px thumbnail became ~840 px just from screen density.
-                o.inScaled = false;
-                sample = android.graphics.BitmapFactory.decodeResource(getResources(), Ui.THUMBS[0], o);
-            }
-            return sample;
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            Bitmap b = picture();
-            if (b != null) {
-                if (skin == null || skinOf != b || skinW != (int) w || skinH != (int) h) {
-                    skin = new android.graphics.BitmapShader(b,
-                            android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
-                    skinOf = b;
-                    skinW = (int) w;
-                    skinH = (int) h;
-                }
-                float scale = Math.max(w / b.getWidth(), h / b.getHeight());
-                m.setScale(scale, scale);
-                m.postTranslate((w - b.getWidth() * scale) / 2f, (h - b.getHeight() * scale) * 0.25f);
-                skin.setLocalMatrix(m);
-                p.setShader(skin);
-                float round = w > 30 * u ? w / 2f : w * 0.22f;
-                c.drawRoundRect(0, 0, w, h, round, round, p);
-                p.setShader(null);
-            } else {
-                p.setColor(Ui.DIM);
-                p.setTextAlign(Paint.Align.CENTER);
-                p.setTextSize(15 * u);
-                c.drawText("⇣", w / 2f, h / 2f - (p.ascent() + p.descent()) / 2f, p);
-            }
-        }
-    }
-
-    /** The progress line at the base of the tag. */
-    private static final class Line extends View {
-        private final Paint p = new Paint();
-        private float part;
-        private boolean bad;
-        private android.graphics.LinearGradient grad;
-        private float gradW = -1f;
-        private boolean gradBad;
-
-        Line(android.content.Context c) {
-            super(c);
-        }
-
-        void set(float v, boolean bad) {
-            if (part == v && this.bad == bad) {
-                return;
-            }
-            part = v;
-            this.bad = bad;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            if (w <= 0) return;
-            p.setShader(null);
-            p.setColor(Ui.a(Ui.TEXT, 0x24));
-            c.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, p);
-            if (part <= 0f) return;
-            if (grad == null || gradW != w || gradBad != bad) {
-                gradW = w;
-                gradBad = bad;
-                grad = new android.graphics.LinearGradient(0, 0, w, 0,
-                        new int[]{bad ? 0xFFF38BA8 : Ui.HONEY, bad ? 0xFFF38BA8 : Ui.BLUSH}, null, android.graphics.Shader.TileMode.CLAMP);
-            }
-            p.setShader(grad);
-            float fw = Math.max(h, w * part);
-            c.drawRoundRect(0, 0, fw, h, h / 2f, h / 2f, p);
-            p.setShader(null);
-            p.setColor(bad ? 0xFFF38BA8 : Ui.BLUSH);
-            c.drawCircle(fw, h / 2f, h * 0.85f, p);
-        }
-    }
-
-    static final String[] LOOKS = {"minimal", "aurora", "hologram", "prism", "moon", "kitty", "orbit", "eclipse"};
-
-    /** 0 minimal, 1 aurora, 2 hologram, 3 prism, 4 moon, 5 onward the SceneNotice little scenes. */
     static int look(android.content.Context c) {
-        return Math.max(0, Math.min(LOOKS.length - 1, Store.num(c, "dl_tag8", 7)));
+        return Math.max(0, Math.min(LOOKS.length - 1, Store.num(c, "dl_tag9", 0)));
     }
 
-    private static android.graphics.Bitmap demoBitmap;
-    /** Tiny placeholder reused when there are no thumbnails installed (used to allocate an 8x8 bitmap per draw). */
-    private static android.graphics.Bitmap missingBitmap;
+    private static Bitmap demoBitmap;
 
-    private static android.graphics.Bitmap fallback() {
-        if (missingBitmap == null) {
-            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
-            b.eraseColor(Ui.BAR);
-            missingBitmap = b;
-        }
-        return missingBitmap;
-    }
-
-    /** Thumbnail used by the notice preview; decoded only once, not on every update. */
-    private static android.graphics.Bitmap demoPic(android.content.Context c) {
-        if (demoBitmap == null) {
-            if (Ui.THUMBS.length == 0) {
-                demoBitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
-                demoBitmap.eraseColor(Ui.BAR);
-                return demoBitmap;
-            }
+    /** Picture used by the notice preview, decoded only once; null when no thumbnail is installed. */
+    static Bitmap demoPic(android.content.Context c) {
+        if (demoBitmap == null && Ui.THUMBS.length > 0) {
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             // no inScaled: the thumbnail is 320 px; screen density would blow the bitmap up for nothing.
             o.inScaled = false;
             demoBitmap = android.graphics.BitmapFactory.decodeResource(c.getResources(), Ui.THUMBS[0], o);
         }
         return demoBitmap;
-    }
-
-    /** Water rising behind the card: two waves, at the height of what already arrived. */
-    private static final class Tide extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path path = new android.graphics.Path();
-        private final float u;
-        private float target, now;
-        private boolean bad;
-        /** Horizontal gradients: the same for every drop height, so they only change with size/bad/theme. */
-        private android.graphics.LinearGradient grad0, grad1;
-        private float gradW = -1f;
-        private boolean gradBad;
-        private int gradTheme = -1;
-
-        Tide(android.content.Context c) {
-            super(c);
-            u = Ui.dp(c, 1);
-        }
-
-        void set(float v, boolean bad) {
-            if (target == v && this.bad == bad) {
-                return;
-            }
-            target = v;
-            this.bad = bad;
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            now += (target - now) * 0.08f;
-            if (Math.abs(target - now) < 0.003f) {
-                now = target;
-            }
-            // full, the water goes past the top and the wave calms down
-            float level = h * (1f - now) - 6 * u * now;
-            float high = 3.5f * u * (1f - now * now) + 0.4f * u;
-            float t = (android.os.SystemClock.uptimeMillis() % 2400L) / 2400f * (float) (Math.PI * 2);
-            // aurora ribbons: soft diagonal bands that brighten as the download grows
-            float glow = 0.25f + 0.75f * now;
-            int[] bandCols = {Ui.a(Ui.HONEY, (int) (0x30 * glow)), Ui.a(Ui.BLUSH, (int) (0x26 * glow)), Ui.a(Ui.TEXT, (int) (0x18 * glow))};
-            float[] bandThick = {10 * u, 7 * u, 5 * u};
-            for (int k = 0; k < bandCols.length; k++) {
-                int col = bandCols[k];
-                float thick = bandThick[k];
-                float baseY = level * (0.45f + k * 0.22f) + k * 3 * u;
-                float amp = (2.5f + k * 1.5f) * u * (0.4f + glow);
-                path.reset();
-                for (float x = -8 * u; x <= w + 8 * u; x += 8 * u) {
-                    double ph = x / Math.max(1f, w) * Math.PI * (1.1f + k * 0.35f)
-                            + (k == 1 ? -t : t) * (1f - k * 0.25f) + k * 2.1f;
-                    float y = baseY + (float) Math.sin(ph) * amp + x * 0.045f;
-                    if (x <= -8 * u) path.moveTo(x, y); else path.lineTo(x, y);
-                }
-                for (float x = w + 8 * u; x >= -8 * u; x -= 8 * u) {
-                    double ph = x / Math.max(1f, w) * Math.PI * (1.1f + k * 0.35f)
-                            + (k == 1 ? -t : t) * (1f - k * 0.25f) + k * 2.1f;
-                    float y = baseY + (float) Math.sin(ph) * amp + x * 0.045f + thick;
-                    path.lineTo(x, y);
-                }
-                path.close();
-                p.setColor(col);
-                c.drawPath(path, p);
-            }
-            if ((now < 0.999f || Math.abs(target - now) > 0f) && isAttachedToWindow()) {
-                postInvalidateDelayed(32);
-            }
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            invalidate();
-        }
     }
 
     private static boolean looping;
@@ -375,11 +156,17 @@ final class DownloadNotice {
         fake = null;
         if (shown != null && shown.getParent() instanceof android.view.ViewGroup) {
             View v = shown;
-            v.animate().alpha(0f).setDuration(200).withEndAction(() -> {
+            Runnable away = () -> {
                 if (v.getParent() instanceof android.view.ViewGroup) {
                     ((android.view.ViewGroup) v.getParent()).removeView(v);
                 }
-            });
+            };
+            if (SceneNotice.motion(v.getContext())) {
+                v.animate().alpha(0f).scaleX(0.6f).scaleY(0.6f).translationY(-Ui.dp(v.getContext(), 30)).setDuration(220)
+                        .setInterpolator(new android.view.animation.AccelerateInterpolator()).withEndAction(away).start();
+            } else {
+                away.run();
+            }
         }
         shown = null;
         Downloader.watcher = null;
@@ -424,84 +211,20 @@ final class DownloadNotice {
                 }
             }
         };
-        TextView side = Ui.label(act, "", 13, Ui.TEXT);
-        side.setSingleLine();
-        side.setMinWidth(Ui.dp(act, 40));
-        side.setPadding(Ui.dp(act, 10), 0, Ui.dp(act, 4), 0);
-        Dot dot = new Dot(act);
-        Line line = new Line(act);
-
-        LinearLayout row = new LinearLayout(act);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(act, 8), Ui.dp(act, 8), Ui.dp(act, 12), Ui.dp(act, 6));
-        row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(act, 34), Ui.dp(act, 34)));
-        row.addView(side);
-
-        LinearLayout tag = new LinearLayout(act);
-        tag.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable tagBg = Ui.round(Ui.a(Ui.BAR, 0xF2), Ui.dp(act, 18));
-        tagBg.setStroke(Math.max(1, Ui.dp(act, 1) / 2), Ui.a(Ui.TEXT, 0x1A));
-        tag.setBackground(tagBg);
-        tag.setClipToOutline(true);
-        tag.addView(row, new LinearLayout.LayoutParams(-2, -2));
-        // the line doesn't enter the width measurement: it follows the one of the row above
-        tag.addView(line, new LinearLayout.LayoutParams(-1, Math.max(2, Ui.dp(act, 2))));
-        boolean big = look(act) == 1 && !Store.simple(act);
-        HoloNotice holo = look(act) == 2 && !Store.simple(act) ? new HoloNotice(act) : null;
-        ChaosNotice chaos = look(act) == 3 && !Store.simple(act) ? new ChaosNotice(act) : null;
-        CuteNotice cute = look(act) == 4 && !Store.simple(act) ? new CuteNotice(act) : null;
-        SceneNotice scene = Store.simple(act) ? null : SceneNotice.of(act, look(act));
-        Tide tide = new Tide(act);
-        TextView name = Ui.label(act, "", 13, Ui.TEXT);
-        TextView sub = Ui.label(act, "", 10, Ui.DIM);
-        if (big) {
-            name.setTypeface(Ui.medium());
-            name.setSingleLine();
-            name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            sub.setSingleLine();
-            name.setGravity(Gravity.START);
-            sub.setGravity(Gravity.START);
-            row.removeAllViews();
-            row.setPadding(Ui.dp(act, 6), 0, Ui.dp(act, 16), 0);
-            row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(act, 40), Ui.dp(act, 40)));
-            LinearLayout words = new LinearLayout(act);
-            words.setOrientation(LinearLayout.VERTICAL);
-            words.setPadding(Ui.dp(act, 10), 0, Ui.dp(act, 8), 0);
-            words.addView(name);
-            words.addView(sub);
-            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
-            side.setTextSize(17);
-            side.setMinWidth(0);
-            side.setPadding(0, 0, 0, 0);
-            side.setTypeface(Ui.sansLight());
-            row.addView(side);
-            FrameLayout card = new FrameLayout(act);
-            android.graphics.drawable.GradientDrawable shell = Ui.round(Ui.BAR, Ui.dp(act, 26));
-            shell.setStroke(Math.max(1, Ui.dp(act, 1) / 2), Ui.a(Ui.TEXT, 0x1C));
-            card.setBackground(shell);
-            card.setClipToOutline(true);
-            card.setElevation(Ui.dp(act, 6));
-            card.addView(tide, new FrameLayout.LayoutParams(-1, -1));
-            tag.removeView(row);
-            card.addView(row, new FrameLayout.LayoutParams(-1, -1));
-            box.addView(card, new FrameLayout.LayoutParams(-1, Ui.dp(act, 52)));
-        } else if (holo != null) {
-            box.addView(holo, new FrameLayout.LayoutParams(-1, Ui.dp(act, 68)));
-        } else if (scene != null) {
-            box.addView(scene, new FrameLayout.LayoutParams(-1, Ui.dp(act, scene.tall())));
-        } else if (cute != null) {
-            box.addView(cute, new FrameLayout.LayoutParams(-1, Ui.dp(act, 118)));
-        } else if (chaos != null) {
-            box.addView(chaos, new FrameLayout.LayoutParams(-1, Ui.dp(act, 124)));
-        } else {
-            box.addView(tag, new FrameLayout.LayoutParams(-2, -2));
+        final boolean simple = Store.simple(act);
+        // simple mode: always the discreet one, without a picture and without animation
+        final SceneNotice scene = SceneNotice.of(act, simple ? 4 : look(act));
+        final boolean motion = SceneNotice.motion(act);
+        if (!motion) {
+            scene.calm();
         }
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(scene != null ? Ui.dp(act, scene.wide()) : cute != null ? Ui.dp(act, 160) : chaos != null ? Ui.dp(act, 180) : holo != null ? Ui.dp(act, 276) : big ? Ui.dp(act, 252) : -2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.topMargin = Ui.dp(act, looping ? 16 : 10);
+        box.setClipChildren(false);
+        box.addView(scene, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(act, scene.wide()), Ui.dp(act, scene.tall()), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = Ui.dp(act, looping ? 20 : 12);
 
         long born = android.os.SystemClock.elapsedRealtime();
         final android.content.Context app = act.getApplicationContext();
-        final android.view.animation.Interpolator ease = new android.view.animation.DecelerateInterpolator(2f);
         long[] doneAt = {0};
         long[] lastT = {0};
         long[] lastB = {0};
@@ -509,9 +232,7 @@ final class DownloadNotice {
         // Lists and Runnable reused: the notice redraws four times a second and doesn't need to create others every turn.
         final java.util.ArrayList<Downloader.Item> items = new java.util.ArrayList<>();
         final java.util.ArrayList<Downloader.Item> running = new java.util.ArrayList<>();
-        // Last text put in each label (name, sub, side, shown side): the notice ticks four times a second and an unchanged TextView would relayout for nothing.
-        final String[] lastText = new String[4];
-        final Runnable redrawDot = dot::postInvalidate;
+        final Runnable[] redraw = new Runnable[1];
         Runnable[] tick = new Runnable[1];
         tick[0] = () -> {
             items.clear();
@@ -570,56 +291,22 @@ final class DownloadNotice {
             boolean unknown = live > 0 && (count == 1 ? cur.total <= 0 : done == 0);
             float part = Math.min(1f, frac / count);
             batchLive = live > 0;
-            boolean simple = Store.simple(act);
             if (!simple) {
-                load(app, cur, redrawDot);
+                load(app, cur, redraw[0]);
                 int ahead = 0;
                 for (int i = items.size() - 1; i >= 0; i--) {
                     Downloader.Item it = items.get(i);
                     if (it.state == 0 && ahead++ < 6) {
-                        load(app, it, redrawDot);
+                        load(app, it, redraw[0]);
                     }
                 }
             }
-            dot.set(simple ? null : cur);
-            line.set(unknown ? 0.25f : part, bad > 0);
-            tide.set(unknown ? 0.25f : part, bad > 0);
-            String nameNow = count > 1 ? (live > 0 ? "⇣ " : "✓ ") + count : cur.name.isEmpty() ? "…" : cur.name;
-            if (!nameNow.equals(lastText[0])) {
-                lastText[0] = nameNow;
-                name.setText(nameNow);
-            }
-            String subNow = (Downloader.paused() && live > 0 ? "⏸ " : "") + DownloadNote.size(done) + (live > 0 && total > 0 ? " / " + DownloadNote.size(total) : "");
-            if (!subNow.equals(lastText[1])) {
-                lastText[1] = subNow;
-                sub.setText(subNow);
-            }
-            String sideShown = lastText[2] == null ? "" : lastText[2];
-            if (scene != null) {
-                Bitmap pic = cur.id >= 0 ? ready(cur) : demoPic(act);
-                scene.bytes = DownloadNote.size(done) + (live > 0 && total > 0 ? "/" + DownloadNote.size(total) : "");
-                scene.set(pic, sideShown, unknown ? 0.25f : part, bad > 0, live == 0);
-            }
-            if (cute != null) {
-                Bitmap pic = cur.id >= 0 ? ready(cur) : demoPic(act);
-                cute.set(pic, sideShown, unknown ? 0.25f : part, bad > 0, live == 0);
-            }
-            if (chaos != null) {
-                Bitmap pic = cur.id >= 0 ? ready(cur) : demoPic(act);
-                chaos.set(pic, sideShown, unknown ? 0.25f : part, bad > 0, live == 0);
-            }
-            if (holo != null) {
-                Bitmap pic = cur.id >= 0 ? ready(cur) : demoPic(act);
-                holo.set(pic, nameNow, subNow, sideShown,
-                        unknown ? 0.25f : part, bad > 0, live == 0);
-            }
-            // on the right only the essentials: how much is left, how many came or the size
-            String sideNow = live > 0 ? Downloader.paused() ? "⏸" : count > 1 ? ok + "/" + count : unknown ? DownloadNote.size(done) : (int) (part * 100) + "%"
-                    : bad > 0 ? "✕" : "✓";
-            if (!sideNow.equals(lastText[2])) {
-                lastText[2] = sideNow;
-                side.setText(sideNow);
-            }
+            String title = count > 1 ? count + " files" : cur.name.isEmpty() ? "Download" : cur.name;
+            String size = DownloadNote.size(done) + (live > 0 && total > 0 ? " / " + DownloadNote.size(total) : "");
+            // the number: how much is left, how many came or, without a known size, what already came
+            String number = live > 0 ? Downloader.paused() ? "Paused" : count > 1 ? ok + "/" + count : unknown ? "…" : (int) (part * 100) + "%"
+                    : bad > 0 ? "Failed" : "Saved";
+            scene.set(simple ? null : cur.id >= 0 ? ready(cur) : demoPic(act), title, size, number, unknown ? 0.25f : part, bad > 0, live > 0);
             long now = android.os.SystemClock.elapsedRealtime();
             if (live == 0 && doneAt[0] == 0) {
                 doneAt[0] = now;
@@ -665,6 +352,8 @@ final class DownloadNotice {
                 box.postDelayed(tick[0], next);
             }
         };
+        // the picture arrived: rereads right away
+        redraw[0] = () -> box.post(tick[0]);
         onDetach[0] = tick[0];
         box.setOnClickListener(v -> {
             if (looping) {
@@ -673,10 +362,16 @@ final class DownloadNotice {
             hide();
             Library.show(act, 2);
         });
-        box.setAlpha(0f);
-        box.setTranslationY(-Ui.dp(act, 60));
         host.addView(box, lp);
-        box.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(ease).start();
+        if (motion) {
+            // drops in small, with a light bounce
+            box.setAlpha(0f);
+            box.setScaleX(0.5f);
+            box.setScaleY(0.5f);
+            box.setTranslationY(-Ui.dp(act, 48));
+            box.animate().alpha(1f).setDuration(420).scaleX(1f).scaleY(1f).translationY(0f)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
+        }
         shown = box;
         Downloader.watcher = tick[0];
         tick[0].run();

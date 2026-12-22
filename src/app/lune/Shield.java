@@ -13,16 +13,34 @@ import java.util.Collections;
 final class Shield {
     static final String THIRD = "sh_third", HTTPS = "sh_https", MIXED = "sh_mixed", REFERRER = "sh_ref", GPC = "sh_gpc",
             WEBRTC = "sh_rtc", WEBGL = "sh_gl", WIPE = "sh_wipe", HIST = "sh_hist", SECURE = "sh_secure", LOCK = "sh_lock",
-            FINGER = "sh_finger", NAME = "sh_name", CONSENT = "sh_consent", LAN = "sh_lan";
+            FINGER = "sh_finger", NAME = "sh_name", CONSENT = "sh_consent", LAN = "sh_lan",
+            PING = "sh_ping", SENSOR = "sh_sensor", PERM = "sh_perm", RECENT = "sh_recent";
 
-    static final String[] KEYS = {REFERRER, GPC, THIRD, HTTPS, MIXED, WEBRTC, WEBGL, WIPE, HIST, SECURE, LOCK, FINGER, NAME, CONSENT, LAN};
-    static final String[] NAMES = {"don't tell where I came from", "ask them not to sell my data", "third-party cookies out", "https first",
-            "no insecure content", "hide the WebRTC IP", "no WebGL", "cookies vanish on exit", "history vanishes on exit",
-            "incognito tabs invisible", "lock with fingerprint or password", "shuffle the fingerprint", "clear window.name",
-            "refuse cookie notices", "no home network"};
-    static final String[] ICONS = {"i:link", "i:eye", "i:cookie", "i:lock", "!", "i:globe", "i:grid", "❁", "i:clock", "◐", "i:key", "i:eye", "i:clock", "i:cookie", "i:globe"};
+    static final String[] KEYS = {REFERRER, GPC, THIRD, HTTPS, MIXED, WEBRTC, WEBGL, WIPE, HIST, SECURE, LOCK, FINGER, NAME, CONSENT, LAN,
+            PING, SENSOR, PERM, RECENT};
+    /** Icon, name and what it does, in the order of KEYS. */
+    static final String[][] TEXTS = {
+            {"i:link", "hide where I came from", "sites don't see the page you were on before"},
+            {"i:eye", "ask not to sell my data", "sends the do-not-sell signal to every site"},
+            {"i:cookie", "block third-party cookies", "ad companies can't follow you between sites"},
+            {"i:lock", "always try https", "uses the encrypted address when there is one"},
+            {"!", "block insecure content", "nothing unencrypted inside a secure page"},
+            {"i:globe", "hide my IP in calls", "video calls in the browser may stop working"},
+            {"i:grid", "turn off WebGL", "3D maps and games stop working"},
+            {"❁", "forget cookies on exit", "signs you out of every site"},
+            {"i:clock", "forget history on exit", "the list starts empty every time"},
+            {"◐", "protect incognito tabs", "no screenshots while one is open"},
+            {"i:key", "lock the browser", "opens with fingerprint or password"},
+            {"i:spark", "shuffle my fingerprint", "your device looks different every time"},
+            {"i:trash", "clean the tab's name", "a hiding place some sites use to track you"},
+            {"i:cookie", "refuse cookie notices", "says no and closes them for you"},
+            {"i:home", "protect my home network", "sites can't look for devices on your Wi-Fi"},
+            {"i:bell", "block background pings", "sites can't report your clicks or when you leave"},
+            {"i:sliders", "block motion sensors", "sites can't read how the phone moves"},
+            {"⊘", "refuse camera, mic and location", "says no without asking you"},
+            {"i:tabs", "hide in recent apps", "the preview of open pages stays blank"}};
     /** The ones "maximum protection" does NOT turn on by itself: they break too much or require the device to have a password. */
-    private static final java.util.Set<String> SOFT = new java.util.HashSet<>(java.util.Arrays.asList(WEBRTC, WEBGL, LOCK, WIPE, HIST, FINGER, LAN));
+    private static final java.util.Set<String> SOFT = new java.util.HashSet<>(java.util.Arrays.asList(WEBRTC, WEBGL, LOCK, WIPE, HIST, FINGER, LAN, PERM, RECENT));
 
     private Shield() {
     }
@@ -89,7 +107,7 @@ final class Shield {
 
     static final String[] LEVELS = {"loose", "light", "strong", "max"};
     /** These are the person's choice (they wipe data or lock the app): the levels don't touch them. */
-    private static final java.util.Set<String> OWN = new java.util.HashSet<>(java.util.Arrays.asList(LOCK, WIPE, HIST));
+    private static final java.util.Set<String> OWN = new java.util.HashSet<>(java.util.Arrays.asList(LOCK, WIPE, HIST, RECENT));
 
     /** What each level turns on: nothing, the factory default, everything that doesn't break sites, everything. */
     private static boolean inLevel(String key, int level) {
@@ -174,6 +192,8 @@ final class Shield {
                 + (on(c, WEBRTC) ? GuardScripts.WEBRTC_JS : "")
                 + (on(c, LAN) ? GuardScripts.LAN_JS : "")
                 + (on(c, FINGER) ? (GuardScripts.FINGERPRINT_JS + GuardScripts.MORE_JS).replace("__SEED__", Integer.toString(SEED)) : "")
+                + (on(c, PING) ? GuardScripts.PING_JS : "")
+                + (on(c, SENSOR) ? GuardScripts.SENSOR_JS : "")
                 + (on(c, NAME) ? GuardScripts.NAME_JS : "")
                 + (on(c, REFERRER) ? GuardScripts.REFERRER_JS : "")
                 + (zone(c) > 0 ? GuardScripts.ZONE_JS.replace("__ZONE__", ZONES[zone(c)]) : "")
