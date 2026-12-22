@@ -1337,6 +1337,14 @@ queue.push(document.documentElement);flush();
             }
             url = u;
             pageHost = host(u);
+            if (!isReload && !incognito && !quiet && u.startsWith("http")) {
+                // a page that loads for real is stored when it finishes; here, the ones that only swap the address
+                v.postDelayed(() -> {
+                    if (v == web && u.equals(url) && v.getProgress() == 100) {
+                        Store.historyVisit(act, u, v.getTitle());
+                    }
+                }, 1200);
+            }
             act.spaNav();
             pinInject();
             if (System.currentTimeMillis() < pinBlurUntil && Pinterest.isSite(pageHost) && web != null) {
@@ -1466,6 +1474,9 @@ queue.push(document.documentElement);flush();
                 return;
             }
             title = next;
+            if (!incognito && !quiet && url != null && url.startsWith("http") && url.equals(v.getUrl())) {
+                Store.historyTitle(act, url, next);
+            }
             act.changed(Tab.this);
         }
 

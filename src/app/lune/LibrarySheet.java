@@ -236,9 +236,10 @@ final class LibrarySheet {
     private final TextView heading;
     private final BrowserIcon action;
     private final BrowserIcon finder;
-    /** Only in downloads: small grid or mosaic. */
+    /** Switches the look: small grid or mosaic in downloads, simple list or grouped by site in history. */
     private final Frames frames;
     private boolean grid;
+    private boolean simple;
     private final LinearLayout searchBar;
     private final EditText search;
     private final BrowserIcon clear;
@@ -306,8 +307,9 @@ final class LibrarySheet {
         tabs = new Tabs(context);
         head.addView(tabs, new LinearLayout.LayoutParams(0, dp(38), 1f));
         grid = Store.flag(context, "library_grid", false);
+        simple = Store.flag(context, "library_simple", false);
         frames = new Frames(context);
-        frames.setOnClickListener(v -> toggleGrid());
+        frames.setOnClickListener(v -> toggleLook());
         Palette.springy(frames);
         frames.setVisibility(View.GONE);
         head.addView(frames, new LinearLayout.LayoutParams(dp(32), dp(32)));
@@ -522,7 +524,7 @@ final class LibrarySheet {
             setAction(BrowserIcon.TRASH, "Clear list", () -> ((MainActivity) context).clearWheel(
                     () -> Dl.clearFinished(context), () -> Dl.clear(context)));
         }
-        frames.setVisibility(tab == DOWNLOADS ? View.VISIBLE : View.GONE);
+        frames.setVisibility(tab == BOOKMARKS ? View.GONE : View.VISIBLE);
         frames.name();
         tabs.select(tab);
         nameTab();
@@ -918,7 +920,7 @@ final class LibrarySheet {
             }
             Row stop = stopRow(h);
             Row before = out.get(out.size() - 1);
-            stop.follows = before.type == STOP && stop.host != null && stop.host.equals(before.host);
+            stop.follows = !simple && before.type == STOP && stop.host != null && stop.host.equals(before.host);
             out.add(stop);
             head.side = String.valueOf(++count);
         }
@@ -1327,6 +1329,7 @@ final class LibrarySheet {
             h.sideText = side;
             h.side.setText(side);
         }
+        h.planet.flat(simple);
         h.planet.setVisibility(r.follows ? View.GONE : View.VISIBLE);
         h.dot.setVisibility(r.follows ? View.VISIBLE : View.GONE);
         h.sub.setVisibility(r.follows ? View.GONE : View.VISIBLE);
@@ -2150,15 +2153,20 @@ final class LibrarySheet {
 
     private boolean renaming;
 
-    /** From its button or a tap on the number of files. */
-    private void toggleGrid() {
-        grid = !grid;
-        Store.setFlag(context, "library_grid", grid);
+    /** From its button or a tap on the number of pages or files. */
+    private void toggleLook() {
+        if (tab == HISTORY) {
+            simple = !simple;
+            Store.setFlag(context, "library_simple", simple);
+        } else {
+            grid = !grid;
+            Store.setFlag(context, "library_grid", grid);
+        }
         frames.name();
-        pages[DOWNLOADS].render(true);
+        pages[tab].render(true);
     }
 
-    /** Draws the arrangement a tap leads to: four small squares, or a big one with two beside it. */
+    /** Draws the look a tap leads to: four small squares or a big one with two beside it; equal lines or a planet with its dots. */
     private final class Frames extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -2169,7 +2177,7 @@ final class LibrarySheet {
         }
 
         void name() {
-            String name = grid ? "Mosaic" : "Small grid";
+            String name = tab == HISTORY ? simple ? "Grouped by site" : "Simple list" : grid ? "Mosaic" : "Small grid";
             setContentDescription(name);
             setTooltipText(name);
             invalidate();
@@ -2179,6 +2187,15 @@ final class LibrarySheet {
         protected void onDraw(Canvas canvas) {
             paint.setColor(Palette.text);
             float side = dp(17), x = (getWidth() - side) / 2f, y = (getHeight() - side) / 2f, gap = dp(3), r = dp(2), half = (side - gap) / 2f;
+            if (tab == HISTORY) {
+                for (int i = 0; i < 3; i++) {
+                    boolean head = !simple || i == 0;
+                    float cy = y + side * (0.12f + 0.38f * i), dot = simple ? i == 0 ? dp(3) : dp(1) : dp(3) / 2f;
+                    canvas.drawCircle(x + dp(3), cy, dot, paint);
+                    canvas.drawLine(x + dp(9), cy, head ? x + side : x + side * 0.85f, cy, paint);
+                }
+                return;
+            }
             if (grid) {
                 float wide = side * 0.6f;
                 canvas.drawRoundRect(x, y, x + wide, y + side, r, r, paint);
@@ -2551,12 +2568,12 @@ final class LibrarySheet {
                 root.animate().translationY(root.getHeight()).alpha(0f).setDuration(160L).withEndAction(dialog::dismiss).start();
             } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 boolean still = act == MotionEvent.ACTION_UP && Math.abs(ev.getRawY() - down[0]) < dp(8) && ev.getEventTime() - ev.getDownTime() < 400L;
-                if (still && tab != HISTORY && ev.getX() < heading.getRight() + dp(16) && ev.getY() > heading.getTop() - dp(12)) {
+                if (still && ev.getX() < heading.getRight() + dp(16) && ev.getY() > heading.getTop() - dp(12)) {
                     v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
                     if (tab == BOOKMARKS) {
                         toggleRename();
                     } else {
-                        toggleGrid();
+                        toggleLook();
                     }
                 }
                 root.animate().translationY(0f).setDuration(200L).setInterpolator(Palette.EASE_OUT).start();

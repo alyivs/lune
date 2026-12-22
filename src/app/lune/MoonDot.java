@@ -29,9 +29,14 @@ final class MoonDot extends View {
         r = radiusDp * dp;
     }
 
-    /** Moon of a theme (thin crescent on the first, almost full on the last), in shades of gray to be tinted. */
-    static Bitmap phase(Context c, int theme, boolean small) {
-        int i = Math.max(0, Math.min(PHASES.length - 1, theme));
+    /** Each theme's phase: a crescent on the first, almost full on the last. */
+    static int phaseOf(int theme) {
+        return 1 + theme * 2;
+    }
+
+    /** The moon from a thin crescent (0) to almost full (5), in shades of gray to be tinted. */
+    static Bitmap phase(Context c, int level, boolean small) {
+        int i = Math.max(0, Math.min(PHASES.length - 1, level));
         if (small && SMALL[i] != null) {
             return SMALL[i];
         }
@@ -64,7 +69,7 @@ final class MoonDot extends View {
     protected void onDraw(Canvas canvas) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
         int[] pal = Ui.palette(theme);
-        draw(canvas, paint, box, phase(getContext(), theme, true), cx, cy, r, pal[0], MoonSky.mix(pal[4], 0xFFFFFFFF, 0.4f));
+        draw(canvas, paint, box, phase(getContext(), phaseOf(theme), true), cx, cy, r, pal[0], MoonSky.mix(pal[4], 0xFFFFFFFF, 0.4f));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1f, dp));
         paint.setColor(Ui.a(Ui.TEXT, 0x2A));

@@ -10,18 +10,14 @@ final class Ui {
     static int BG, BAR, TEXT, DIM, ACCENT, RAISED, HONEY, BLUSH, PINK, PANEL, DEEP;
 
     /** name, BG, BAR, TEXT, DIM, HONEY(primary), BLUSH, PINK(2nd gradient stop), PANEL, RAISED, DEEP */
-    static final String[] THEME_NAMES = {"soft dark", "night blue", "light", "purple", "light pink", "dark pink"};
-    static final String[] THEME_NOTES = {"dark in coffee tones, with lilac and pink", "night blue with discreet neon",
-            "light and creamy, to use by day",
-            "grape night, with lavender and orchid", "cotton candy: light and very fluffy pink",
-            "the fluffy pink of dimmed lights, with pages in the dark"};
+    static final String[] THEME_NAMES = {"aurora", "eclipse", "dawn"};
+    static final String[] THEME_NOTES = {"a deep blue-green night, lit in mint and lilac", "dark plum with the rose gold of a covered sun",
+            "light, for the day: pale lilac with a touch of peach"};
+    static final int FIRST_THEME = 1;
     private static final int[][] THEMES = {
-            {0xFF1E1E2E, 0xFF181825, 0xFFCDD6F4, 0xFFA6ADC8, 0xFFCBA6F7, 0xFFF5C2E7, 0xFF89B4FA, 0xFF45475A, 0xFF313244, 0xFF11111B},
-            {0xFF1A1B26, 0xFF16161E, 0xFFC0CAF5, 0xFF787C99, 0xFF7AA2F7, 0xFFBB9AF7, 0xFF7DCFFF, 0xFF3B4261, 0xFF24283B, 0xFF101014},
-            {0xFFEFF1F5, 0xFFE6E9EF, 0xFF4C4F69, 0xFF6C6F85, 0xFF8839EF, 0xFFEA76CB, 0xFF1E66F5, 0xFFCCD0DA, 0xFFDCE0E8, 0xFFBCC0CC},
-            {0xFF221833, 0xFF1B1229, 0xFFF1E8FF, 0xFFB7A6D6, 0xFFC39BFF, 0xFFF0A8F0, 0xFF9B7BFF, 0xFF4A3770, 0xFF34264F, 0xFF140D20},
-            {0xFFFFF0F6, 0xFFFFE1EE, 0xFF6B2346, 0xFFA85C7E, 0xFFE8488E, 0xFFFF8FBC, 0xFFB86BD6, 0xFFFFC2DA, 0xFFFFD3E5, 0xFFF7B5D0},
-            {0xFF2A1622, 0xFF21101B, 0xFFFFE4F0, 0xFFD39AB6, 0xFFFF8FC0, 0xFFFFC1DB, 0xFFE28BE0, 0xFF5C2F47, 0xFF422134, 0xFF180A13},
+            {0xFF0E1B24, 0xFF0A151C, 0xFFDDF3F0, 0xFF8FB0B5, 0xFF7FE5C8, 0xFFB7A8FA, 0xFF6CB8F5, 0xFF26414D, 0xFF1A2E39, 0xFF060E13},
+            {0xFF25141F, 0xFF1C0E17, 0xFFFFE9E4, 0xFFCDA0A6, 0xFFFFA899, 0xFFFFD0A6, 0xFFE889C0, 0xFF563344, 0xFF3D2331, 0xFF12080E},
+            {0xFFF6F2FB, 0xFFECE5F6, 0xFF3A2F55, 0xFF6E6288, 0xFF7550D0, 0xFFE9809A, 0xFFF0A070, 0xFFD6CBEA, 0xFFE3DAF2, 0xFFC6B8E0},
     };
     static int theme;
 
@@ -32,7 +28,7 @@ final class Ui {
     }
 
     static {
-        apply(0);
+        apply(FIRST_THEME);
     }
 
     static int[] palette(int i) {

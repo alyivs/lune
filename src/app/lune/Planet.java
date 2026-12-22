@@ -26,6 +26,7 @@ final class Planet extends View {
     private String letter = "";
     private int tint;
     private int[] look;
+    private boolean flat;
     private Shader glow, shade, skin;
 
     Planet(Context c, float radiusDp) {
@@ -46,6 +47,14 @@ final class Planet extends View {
         look = icon == null ? new int[]{tint, 0, 0} : lookOf(icon);
         shaders();
         invalidate();
+    }
+
+    /** Flat: just the icon on a quiet disc, with no light or glow. */
+    void flat(boolean on) {
+        if (flat != on) {
+            flat = on;
+            invalidate();
+        }
     }
 
     private static int[] lookOf(Bitmap b) {
@@ -102,6 +111,22 @@ final class Planet extends View {
             return;
         }
         float x = getWidth() / 2f, y = getHeight() / 2f;
+        if (flat) {
+            paint.setShader(null);
+            paint.setColor(MoonSky.mix(MoonSky.ground(), icon == null ? tint : Ui.TEXT, icon == null ? 0.24f : 0.1f));
+            c.drawCircle(x, y, r, paint);
+            if (icon != null) {
+                float half = r * 0.56f;
+                box.set(x - half, y - half, x + half, y + half);
+                paint.setColor(0xFFFFFFFF);
+                c.drawBitmap(icon, null, box, paint);
+            } else {
+                paint.setColor(tint | 0xFF000000);
+                paint.setTextSize(r * 0.9f);
+                c.drawText(letter, x, y - (paint.ascent() + paint.descent()) / 2f, paint);
+            }
+            return;
+        }
         paint.setColor(0xFF000000);
         paint.setShader(glow);
         c.drawCircle(x, y, Math.min(x, r * 1.5f), paint);

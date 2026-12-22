@@ -391,14 +391,14 @@ final class Store {
         return host == null || host.isEmpty() ? null : Favicons.peek(host);
     }
 
-    // "theme4": the theme list started over from zero, the numbers stored before are no longer valid
+    // "theme5": the theme list started over from zero, the numbers stored before are no longer valid
     static int theme(Context c) {
-        return Math.max(0, Math.min(Ui.THEME_NAMES.length - 1, cachedNum(c, "theme4", 0)));
+        return Math.max(0, Math.min(Ui.THEME_NAMES.length - 1, cachedNum(c, "theme5", Ui.FIRST_THEME)));
     }
 
     static void theme(Context c, int v) {
-        NUMS.put("theme4", v);
-        p(c).edit().putInt("theme4", v).apply();
+        NUMS.put("theme5", v);
+        p(c).edit().putInt("theme5", v).apply();
     }
 
     static boolean minis(Context c) {
@@ -545,6 +545,47 @@ final class Store {
             }
         }
         return hist;
+    }
+
+    /** Pages that change without reloading (YouTube): stores the new address, unless it is already the last one. Only another "#" is not another page. */
+    static synchronized void historyVisit(Context c, String url, String title) {
+        java.util.List<String[]> h = history(c);
+        if (!h.isEmpty() && page(h.get(0)[0]).equals(page(url))) {
+            historyTitle(c, url, title);
+            return;
+        }
+        historyAdd(c, url, title);
+    }
+
+    /** The real title sometimes arrives after the visit was stored: replaces it, only while the visit is recent. */
+    static synchronized void historyTitle(Context c, String url, String title) {
+        java.util.List<String[]> h = history(c);
+        String t = title == null ? "" : title.replace('\t', ' ').replace('\n', ' ').trim();
+        if (t.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < Math.min(5, h.size()); i++) {
+            String[] e = h.get(i);
+            if (!page(e[0]).equals(page(url))) {
+                continue;
+            }
+            long time = 0;
+            try {
+                time = Long.parseLong(e[2]);
+            } catch (NumberFormatException ignored) {
+            }
+            if (!t.equals(e[1]) && System.currentTimeMillis() - time < 60_000L) {
+                h.set(i, new String[]{e[0], t, e[2]});
+                saveHistory(c);
+            }
+            return;
+        }
+    }
+
+    /** The address without the "#..." part, unless the site uses it as its path. */
+    private static String page(String url) {
+        int at = url.indexOf('#');
+        return at < 0 || url.startsWith("#/", at) || url.startsWith("#!", at) ? url : url.substring(0, at);
     }
 
     static synchronized void historyAdd(Context c, String url, String title) {

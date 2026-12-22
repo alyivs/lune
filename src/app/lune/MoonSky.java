@@ -34,7 +34,7 @@ final class MoonSky extends FrameLayout {
         super(c);
         this.home = home;
         dp = c.getResources().getDisplayMetrics().density;
-        moon = MoonDot.phase(c, Ui.theme, false);
+        moon = MoonDot.phase(c, MoonDot.phaseOf(Ui.theme), false);
         java.util.Random random = new java.util.Random(7);
         for (int i = 0; i < stars.length; i += 4) {
             stars[i] = random.nextFloat();
