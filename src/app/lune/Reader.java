@@ -29,7 +29,10 @@ final class Reader {
                 function hidden(n){if(n.offsetParent===null&&n.tagName!=='BODY'){var cs=getComputedStyle(n);if(cs.position!=='fixed')return true;}return false;}
                 function linkRatio(n){var t=text(n).length||1,l=0;n.querySelectorAll('a').forEach(function(a){l+=text(a).length;});return l/t;}
                 function bad(n){var c=(typeof n.className==='string'?n.className:'')+' '+(n.id||'')+' '+(n.getAttribute('role')||'');return BAD.test(c);}
-                var root=document.querySelector('[itemprop=articleBody]')||document.querySelector('article');
+                // sections folded by the page (Wikipedia on phones) are part of the article: open them to read, fold them back at the end
+                var folded=[];document.querySelectorAll('[hidden="until-found"],.mw-collapsible-content,.collapsible-block,details:not([open])').forEach(function(e){folded.push([e,e.getAttribute('hidden'),e.getAttribute('style'),e.tagName==='DETAILS']);e.removeAttribute('hidden');if(e.tagName==='DETAILS')e.open=true;if(getComputedStyle(e).display==='none')e.style.display='block';});
+                // MediaWiki keeps each section in its own box: the whole text is the root, not the longest box
+                var root=document.querySelector('#mw-content-text .mw-parser-output')||document.querySelector('[itemprop=articleBody]')||document.querySelector('article');
                 if(!root||text(root).length<400){var sc=new Map(),best=null,score=0;document.querySelectorAll('p').forEach(function(p){var l=text(p).length;if(l<=60)return;var e=p.parentElement,w=1;for(var k=0;e&&k<3;k++){sc.set(e,(sc.get(e)||0)+l*w);w/=2;e=e.parentElement;}});sc.forEach(function(v,el){if(v>score&&!bad(el)&&!hidden(el)){score=v;best=el;}});root=best||document.body;}
                 var out=[],seen={},imgs={};
                 function src(im){return im.currentSrc||im.getAttribute('data-src')||im.getAttribute('data-original')||im.getAttribute('data-lazy-src')||im.src||'';}
@@ -38,8 +41,8 @@ final class Reader {
                 function para(tag,n){var t=text(n);if(!t)return;var r=n.getBoundingClientRect();if(r.width<3||r.height<3)return;var bare=t.replace(/^[^\\p{L}\\p{N}]+/u,'');if(JUNK.test(bare))return;if(t.length<160&&linkRatio(n)>0.5)return;if(seen[t])return;seen[t]=1;var up=n.closest('a[href]'),h=up&&/^https?:/.test(up.href)?up.href:'';out.push(h?'<'+tag+' class="go"><a href="'+esc(h)+'">'+esc(t)+'</a></'+tag+'>':'<'+tag+'>'+clean(n)+'</'+tag+'>');}
                 function capOf(im){var f=im.closest('figure'),c=f&&f.querySelector('figcaption');if(c)return text(c);for(var p=im.parentElement,i=0;p&&i<4&&p!==root;p=p.parentElement,i++){if(p.querySelectorAll('img').length>1)break;var e=p.querySelector('figcaption,[class*="caption"],[class*="Caption"],[class*="credit"]');if(e){var t=text(e);if(t&&t.length<500)return t;}}return '';}
                 function img(im){var u=src(im);if(!u||/^data:/.test(u)||imgs[u])return;var w=im.naturalWidth||im.width||0;if(w&&w<200)return;imgs[u]=1;var ct=capOf(im);if(ct)seen[ct]=1;out.push('<figure><img loading="lazy" decoding="async" src="'+esc(u)+'">'+(ct?'<figcaption>'+esc(ct)+'</figcaption>':'')+'</figure>');}
-                function walk(n){for(var c=n.firstElementChild;c;c=c.nextElementSibling){var t=c.tagName;if(/^(SCRIPT|STYLE|NOSCRIPT|IFRAME|VIDEO|AUDIO|NAV|ASIDE|FOOTER|FORM|BUTTON|SVG|CANVAS|HEADER|SELECT|INPUT)$/.test(t))continue;if(hidden(c)||bad(c)||c.getAttribute('aria-hidden')==='true')continue;
-                if(t==='P')para('p',c);else if(/^H[2-4]$/.test(t))para('h3',c);else if(t==='BLOCKQUOTE'){var q=text(c);if(q&&!seen[q]){seen[q]=1;out.push('<blockquote>'+esc(q)+'</blockquote>');}}
+                function walk(n){for(var c=n.firstElementChild;c;c=c.nextElementSibling){var t=c.tagName;if(/^(SCRIPT|STYLE|NOSCRIPT|IFRAME|VIDEO|AUDIO|NAV|ASIDE|FOOTER|FORM|BUTTON|SVG|CANVAS|HEADER|SELECT|INPUT)$/.test(t))continue;if(hidden(c)||bad(c)||c.getAttribute('aria-hidden')==='true'||c.matches('.navbox,.toc,#toc,.mw-editsection'))continue;
+                if(t==='P')para('p',c);else if(/^H[2-4]$/.test(t)){var n0=out.length;para('h3',c);if(t!=='H2'&&out.length>n0)out[n0]=out[n0].replace('<h3','<h3 data-sub="1"');}else if(t==='BLOCKQUOTE'){var q=text(c);if(q&&!seen[q]){seen[q]=1;out.push('<blockquote>'+esc(q)+'</blockquote>');}}
                 else if((t==='UL'||t==='OL')&&c.querySelector('li p,li h2,li h3,li h4,li figure'))walk(c);else if((t==='UL'||t==='OL')&&linkRatio(c)<0.5){var li=[];c.querySelectorAll(':scope>li').forEach(function(l){var x=text(l);if(x&&!JUNK.test(x))li.push('<li>'+esc(x)+'</li>');});if(li.length)out.push('<'+t.toLowerCase()+'>'+li.join('')+'</'+t.toLowerCase()+'>');}
                 else if(t==='LI'&&c.querySelector('p,h2,h3,h4,figure'))walk(c);else if(t==='IMG')img(c);else if(t==='FIGURE'){var im=c.querySelector('img');if(im)img(im);}else walk(c);}}
                 walk(root);
@@ -50,6 +53,7 @@ final class Reader {
                 var te=root.querySelector('time[datetime]')||document.querySelector('[itemprop=datePublished][datetime]')||document.querySelector('h1~* time[datetime],header time[datetime]'),dm=document.querySelector('meta[property="article:published_time"],meta[itemprop=datePublished],meta[name=pubdate]'),iso=(dm&&dm.content)||(te&&te.getAttribute('datetime'))||'',d=new Date(iso);
                 var dt=iso&&!isNaN(d)?d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'}):(te?text(te):'');
                 dt=dt.replace(/\\s*[·|,-]?\\s*(às\\s*)?\\d{1,2}\\s*(h|:)\\s*\\d{2}.*$/i,'').trim();if(dt.length>40)dt='';
+                folded.forEach(function(f){var e=f[0];if(f[1]!==null)e.setAttribute('hidden',f[1]);if(f[2]!==null)e.setAttribute('style',f[2]);else e.removeAttribute('style');if(f[3])e.open=false;});
                 return JSON.stringify({title:title,host:location.hostname,author:an,date:dt,html:out.join('')});
                 })();
                 """;
@@ -61,7 +65,9 @@ final class Reader {
                 function pic(a){for(var e=a,i=0;e&&i<7&&e!==document.body;e=e.parentElement,i++){var ims=e.querySelectorAll('img');if(!ims.length)continue;if(ims.length>2)return '';
                 for(var k=0;k<ims.length;k++){var m=ims[k],w=m.offsetWidth||0;if(w&&w<90)continue;var s=m.currentSrc||m.src||'';if(!/^https?:/.test(s))s=m.getAttribute('data-src')||'';
                 if(/^https?:/.test(s)&&!used[s]){used[s]=1;return s;}}return '';}return '';}
-                document.querySelectorAll('p').forEach(function(p){var tx=(p.innerText||p.textContent||'').trim();if(tx.length>200)longp++;});
+                document.querySelectorAll('p').forEach(function(p){if(longp>=2)return;var tx=(p.innerText||p.textContent||'').trim();if(tx.length>200)longp++;});
+                // tryHeadlines already treats longp>=2 as an article: skip the link scan (and pic()'s ancestor walks) on those pages
+                if(longp>=2)return JSON.stringify({items:[],longp:longp});
                 document.querySelectorAll('a[href]').forEach(function(a){
                 if(out.length>=40)return;
                 if(!a.getClientRects().length||a.closest('nav,footer,[role=navigation],[class*=menu i],[id*=menu i]'))return;
@@ -457,7 +463,14 @@ final class Reader {
     }
 
     private static final java.util.concurrent.ExecutorService PHOTOS = java.util.concurrent.Executors.newFixedThreadPool(3);
-    private static final android.util.LruCache<String, android.graphics.Bitmap> PHOTO_CACHE = new android.util.LruCache<>(32);
+    /** Byte-sized (12 MB), not 32 entries: a lead photo decoded at wantPx can weigh several MB, so a count cap let
+     *  the cache grow unbounded (a Bitmap evicted mid-display is not recycled, only dropped, same as before). */
+    private static final android.util.LruCache<String, android.graphics.Bitmap> PHOTO_CACHE = new android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024) {
+        @Override
+        protected int sizeOf(String key, android.graphics.Bitmap b) {
+            return Math.max(1, b.getByteCount() / 1024);
+        }
+    };
 
     /** Photo of the cover, decoded near the size it is shown at; without one, its space goes away. */
     private static void loadPhoto(android.widget.ImageView into, String src, String ua, String page, int wantPx) {

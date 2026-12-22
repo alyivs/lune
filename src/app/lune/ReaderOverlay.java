@@ -126,6 +126,71 @@ final class ReaderOverlay extends FrameLayout {
                 + "ul,ol{padding-left:1.3em;margin:0 0 1.25em;}li{margin:.5em 0;padding-left:.2em;}li::marker{color:var(--link);}";
     }
 
+    /** The sections button and its sheet: only in articles with three headings or more. */
+    private static final String TOC_CSS = "#tocb{position:fixed;left:16px;bottom:16px;width:48px;height:48px;border-radius:24px;padding:3px;box-sizing:border-box;"
+            + "background:conic-gradient(var(--link) calc(var(--p,0)*1turn),color-mix(in srgb,var(--fg) 18%,var(--bg)) 0);"
+            + "box-shadow:0 6px 18px rgba(0,0,0,.35);z-index:8;transition:transform .06s,opacity .09s;}#tocb:active{transform:scale(.9);}"
+            + "#tocb span{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;background:var(--bg);color:var(--link);}"
+            + "#toc{position:fixed;inset:0;display:flex;align-items:flex-end;background:rgba(0,0,0,.5);z-index:10;opacity:0;visibility:hidden;"
+            + "transition:opacity .09s,visibility .09s;}#toc.on{opacity:1;visibility:visible;}"
+            + "#toc>div{width:100%;max-height:80%;display:flex;flex-direction:column;border-radius:28px 28px 0 0;"
+            + "background:linear-gradient(180deg,color-mix(in srgb,var(--link) 11%,var(--bg)),var(--bg) 130px);border-top:" + HAIRLINE + ";"
+            + "transform:translateY(16px);transition:transform .11s ease-out;}#toc.on>div{transform:none;}"
+            + "#toc header{padding:10px 24px 12px;}#toc header i{display:block;width:36px;height:4px;border-radius:2px;margin:0 auto 14px;"
+            + "background:color-mix(in srgb,var(--fg) 22%,transparent);}"
+            + "#toc header div{display:flex;align-items:center;gap:14px;}#toc header svg{flex:none;width:40px;height:40px;"
+            + "filter:drop-shadow(0 0 7px color-mix(in srgb,var(--link) 55%,transparent));}#toc header p{margin:0;min-width:0;}"
+            + "#toc header b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.3rem;font-weight:400;line-height:1.25;color:var(--fg);}"
+            + "#toc ol{list-style:none;margin:0;padding:0 14px 22px;overflow-y:auto;overscroll-behavior:contain;}"
+            // one line runs through every section; the dots on it say what was read
+            + "#toc li{position:relative;margin:0;padding:2px 0;}"
+            + "#toc li:before{content:'';position:absolute;left:19px;top:0;bottom:0;width:2px;background:color-mix(in srgb,var(--fg) 13%,transparent);}"
+            + "#toc li:first-child:before{top:50%;}#toc li:last-child:before{bottom:50%;}"
+            + "#toc li.done:before,#toc li.now:before{background:color-mix(in srgb,var(--link) 55%,transparent);}#toc li.now:before{bottom:50%;}"
+            + "#toc li:after{content:'';position:absolute;left:15px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;box-sizing:border-box;"
+            + "background:var(--bg);border:2px solid color-mix(in srgb,var(--fg) 30%,transparent);}"
+            + "#toc li.sub:after{left:17px;width:6px;height:6px;margin-top:-3px;border-width:1px;}"
+            + "#toc li.done:after{background:var(--link);border-color:var(--link);}"
+            // the one being read is a small crescent with a halo
+            + "#toc li.now:after{left:12px;width:16px;height:16px;margin-top:-8px;border:0;background:var(--bg);box-shadow:inset 5px -2px 0 0 var(--link),"
+            + "0 0 0 1px color-mix(in srgb,var(--link) 45%,transparent),0 0 14px var(--link);}"
+            + "#toc a{display:flex;margin:0;padding:12px 14px 12px 42px;border-radius:16px;font-size:1rem;line-height:1.35;color:var(--fg);}"
+            + "#toc a span{flex:1;min-width:0;}"
+            + "#toc li.done a span{color:var(--sub);}"
+            + "#toc li.sub a{padding-left:56px;font-size:.9rem;color:var(--sub);}"
+            + "#toc li.now a{background:color-mix(in srgb,var(--link) 14%,transparent);color:var(--fg);font-weight:700;}"
+            + "#toc a:active{background:color-mix(in srgb,var(--fg) 9%,transparent);}"
+            + "@media (prefers-reduced-motion:reduce){#toc,#toc>div,#tocb{transition:none;}}"
+            + "html.shot #tocb,html.shot #toc{display:none;}";
+
+    private static final String TOC_JS = "(function(){var heads=[].slice.call(document.querySelectorAll('main h3'));if(heads.length<3)return;"
+            + "var b=document.createElement('span');b.id='tocb';b.setAttribute('aria-label','Sections');"
+            + "b.innerHTML=\"<span><svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round'><path d='M9 6h11M9 12h11M9 18h8M4 6h.01M4 12h.01M4 18h.01'/></svg></span>\";"
+            + "var t=document.createElement('nav');t.id='toc';t.innerHTML='<div><header><i></i><div><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"currentColor\" opacity=\".14\"/><path fill=\"var(--link)\"/></svg><p><b></b></p></div></header><ol></ol></div>';"
+            + "t.querySelector('svg').style.color='var(--fg)';"
+            + "document.body.appendChild(b);document.body.appendChild(t);var l=t.querySelector('ol');"
+            + "function shut(){t.className='';b.style.opacity='';}"
+            // the far blocks have a guessed height until drawn: jump again once they are
+            + "function go(h){var y=function(){scrollTo(0,h?h.getBoundingClientRect().top+scrollY-12:0);};y();requestAnimationFrame(function(){y();setTimeout(y,120);});}"
+            + "function read(){var m=document.documentElement.scrollHeight-innerHeight;return m>0?Math.max(0,Math.min(1,scrollY/m)):1;}"
+            + "var pend=0;function ring(){pend=0;b.style.setProperty('--p',read());}addEventListener('scroll',function(){if(!pend)pend=requestAnimationFrame(ring);},{passive:true});ring();"
+            // lets :active answer the finger at once
+            + "document.addEventListener('touchstart',function(){},{passive:true});"
+            // swiping the head down closes the sheet
+            + "var y0=0,head=t.querySelector('header');head.addEventListener('touchstart',function(e){y0=e.touches[0].clientY;},{passive:true});"
+            + "head.addEventListener('touchmove',function(e){if(e.touches[0].clientY-y0>50)shut();},{passive:true});"
+            + "function row(text,h,cls){var li=document.createElement('li'),a=document.createElement('a'),s=document.createElement('span');"
+            + "s.textContent=text;a.appendChild(s);li.className=cls;"
+            + "a.addEventListener('click',function(){shut();go(h);});li.appendChild(a);l.appendChild(li);return li;}"
+            + "b.addEventListener('click',function(){l.textContent='';var at=-1;heads.forEach(function(h,i){if(h.getBoundingClientRect().top<innerHeight/3)at=i;});"
+            + "var title=document.getElementById('t').textContent,mark=row('Introduction',null,at<0?'now':'done');"
+            + "heads.forEach(function(h,i){var li=row(h.textContent,h,(h.dataset.sub?'sub ':'')+(i<at?'done':i===at?'now':''));if(i===at)mark=li;});"
+            + "t.querySelector('b').textContent=title;var p=read();"
+            // a waxing moon: full when the article is over
+            + "t.querySelector('path').setAttribute('d','M12 2A10 10 0 0 1 12 22A'+Math.abs(10-20*p)+' 10 0 0 '+(p<.5?0:1)+' 12 2Z');"
+            + "t.className='on';b.style.opacity='0';l.scrollTop=mark.offsetTop-l.offsetTop-l.clientHeight/2;});"
+            + "t.addEventListener('click',function(e){if(e.target===t)shut();});})();";
+
     private final Listener listener;
     private final FrameLayout card;
     private WebView readerWeb;
@@ -523,8 +588,12 @@ final class ReaderOverlay extends FrameLayout {
             c.drawColor(Color.parseColor(colors(theme())[0]));
             readerWeb.draw(c);
             Screenshots.IO.execute(() -> {
-                Uri saved = Screenshots.save(context, out, imageName());
-                out.recycle();
+                Uri saved;
+                try {
+                    saved = Screenshots.save(context, out, imageName());
+                } finally {
+                    out.recycle();
+                }
                 post(() -> Notice.show(context, saved == null ? "Failed to save" : "Image saved to Pictures/lune"));
             });
         } catch (RuntimeException | OutOfMemoryError e) {
@@ -732,6 +801,7 @@ final class ReaderOverlay extends FrameLayout {
                 + ".toast.on{opacity:1;transform:translate(-50%,0);}"
                 + "#bar{position:fixed;top:0;left:0;right:0;height:2px;background:var(--link);transform-origin:0 0;"
                 + "transform:scaleX(0);will-change:transform;z-index:9;}"
+                + TOC_CSS
                 + "</style></head><body><main>";
         }
         boolean auto = autoTranslate;
@@ -780,7 +850,7 @@ final class ReaderOverlay extends FrameLayout {
                 + "addEventListener('touchend',function(e){if(!d0||e.touches.length>=2)return;d0=0;if(raf){cancelAnimationFrame(raf);raf=0;}"
                 + "M.style.transform='';if(want&&want!==size){size=want;H.style.fontSize=size+'px';scrollTo(0,y0*document.body.scrollHeight);Reader.font(size);}},{passive:true});"
                 + "setTimeout(function(){if(window.__auto&&goal==='pt'&&!shown&&!busy)tb.click();},80);"
-                + "})();</script>"
+                + "})();" + TOC_JS + "</script>"
                 + "</body></html>";
         }
         String doc = htmlPrefix
