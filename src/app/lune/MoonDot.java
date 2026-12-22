@@ -66,6 +66,18 @@ final class MoonDot extends View {
         }
     }
 
+    /** The moon in the theme's light, with its glow. */
+    static void lit(Canvas canvas, Paint paint, RectF box, Context c, float x, float y, float r, int phase) {
+        int shine = Ui.light() ? 0xFFFFFFFF : Ui.HONEY;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF000000);
+        paint.setShader(new android.graphics.RadialGradient(x, y, r * 1.4f, new int[]{Ui.a(shine, 0x78), Ui.a(shine, 0x78), Ui.a(shine, 0)},
+                new float[]{0f, 0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawCircle(x, y, r * 1.4f, paint);
+        draw(canvas, paint, box, phase(c, phase, true), x, y, r,
+                Ui.light() ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.42f) : MoonSky.mix(Ui.DEEP, Ui.HONEY, 0.13f), MoonSky.mix(Ui.HONEY, 0xFFFFFFFF, Ui.light() ? 0.9f : 0.62f));
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f;

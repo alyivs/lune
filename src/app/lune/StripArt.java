@@ -19,7 +19,6 @@ final class StripArt extends Drawable {
     static final int MOON_ROOM = 62;
     private final int kind;
     private final android.graphics.RectF box = new android.graphics.RectF();
-    private android.graphics.RadialGradient halo;
     private final float u;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -50,14 +49,14 @@ final class StripArt extends Drawable {
                 c.drawArc(box, -clear - 40, 40, false, p);
             }
             p.setStyle(Paint.Style.FILL);
-            moon(c, x, y, 14 * u, 4);
+            MoonDot.lit(c, p, box, row.getContext(), x, y, 14 * u, 4);
             return;
         }
         if (kind == PHASES) {
             // from new to full along the strip
             for (int i = 0; i < n; i++) {
                 View v = row.getChildAt(i);
-                moon(c, v.getX() + v.getWidth() / 2f, v.getY() + v.getHeight() / 2f, 15 * u, n < 2 ? 5 : Math.round(Math.min(1f, i / (float) Math.min(5, n - 1)) * 5));
+                MoonDot.lit(c, p, box, row.getContext(), v.getX() + v.getWidth() / 2f, v.getY() + v.getHeight() / 2f, 15 * u, n < 2 ? 5 : Math.round(Math.min(1f, i / (float) Math.min(5, n - 1)) * 5));
             }
             return;
         }
@@ -94,22 +93,6 @@ final class StripArt extends Drawable {
             p.setColor(Ui.light() ? Ui.HONEY : MoonSky.mix(Ui.HONEY, 0xFFFFFFFF, 0.45f));
             c.drawLine(x - half, y, x + half, y, p);
         }
-    }
-
-    private void moon(Canvas c, float x, float y, float r, int phase) {
-        if (halo == null) {
-            int shine = Ui.light() ? 0xFFFFFFFF : Ui.HONEY;
-            halo = new android.graphics.RadialGradient(0, 0, 1f, new int[]{Ui.a(shine, 0x78), Ui.a(shine, 0x78), Ui.a(shine, 0)}, new float[]{0f, 0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-        }
-        c.save();
-        c.translate(x, y);
-        c.scale(r * 1.4f, r * 1.4f);
-        p.setColor(0xFF000000);
-        p.setShader(halo);
-        c.drawCircle(0, 0, 1f, p);
-        c.restore();
-        MoonDot.draw(c, p, box, MoonDot.phase(row.getContext(), phase, true), x, y, r,
-                Ui.light() ? MoonSky.mix(Ui.BG, Ui.HONEY, 0.42f) : MoonSky.mix(Ui.DEEP, Ui.HONEY, 0.13f), MoonSky.mix(Ui.HONEY, 0xFFFFFFFF, Ui.light() ? 0.9f : 0.62f));
     }
 
     @Override

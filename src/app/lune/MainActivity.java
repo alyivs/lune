@@ -4178,24 +4178,92 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
         if (favs.size() > 8) {
             favs = favs.subList(0, 8);
         }
+        java.util.List<String[]> shown = favs;
+        samplePicker("strip style", STRIPS, STRIP_ORDER, this::favLook, i -> STRIP_H[i], i -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            fillQuick(row, shown, i, false);
+            return row;
+        }, i -> {
+            Store.setNum(this, "favlook", i);
+            quickSig = null;
+            updateQuick();
+            updateQuickHeight();
+        });
+    }
+
+    /** The looks of the tabs, each card with real tabs in it; the ones at the top change on tap. */
+    private void tabPicker() {
+        java.util.List<String[]> sites = new java.util.ArrayList<>(quickFavs());
+        for (String one : SEED_FAVS) {
+            String[] a = one.split("\\|", 2);
+            if (sites.size() < 3) {
+                sites.add(new String[]{"https://" + a[0] + "/", a[1]});
+            }
+        }
+        boolean named = Store.flag(this, "tabnames", false);
+        samplePicker("tab style", TabArt.NAMES, TabArt.ORDER, () -> TabArt.look(this), i -> 32, i -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+            for (int k = 0; k < 3; k++) {
+                String[] f = sites.get(k);
+                String host = favHost(f[0]);
+                if (i != TabArt.PHOTO) {
+                    row.addView(TabStrip.face(this, i, k == 0, favName(f, 14), host, named, false, false));
+                    continue;
+                }
+                // the photo tabs in small: a card in the site's colour with its icon
+                FrameLayout card = new FrameLayout(this);
+                int tint = Palette.tileColor(host);
+                android.graphics.drawable.GradientDrawable photo = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{MoonSky.mix(Ui.BG, tint, 0.75f), MoonSky.mix(Ui.BG, tint, 0.25f)});
+                photo.setCornerRadius(Ui.dp(this, 9));
+                photo.setStroke(Ui.dp(this, k == 0 ? 2 : 1), k == 0 ? Ui.HONEY : Ui.a(Ui.TEXT, 0x30));
+                card.setBackground(photo);
+                int d = Ui.dp(this, 15);
+                card.addView(bareIcon(host, d), new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.dp(this, 58), -1);
+                cp.rightMargin = k < 2 ? Ui.dp(this, 6) : 0;
+                row.addView(card, cp);
+            }
+            return row;
+        }, i -> {
+            boolean was = Store.tabPhoto(this), photo = i == TabArt.PHOTO;
+            Store.tabPhoto(this, photo);
+            Store.setFlag(this, "tabmode_thin1", true);
+            if (!photo) {
+                Store.setNum(this, "tablook", i);
+            }
+            if (was != photo) {
+                reskin(false);
+            } else if (strip != null) {
+                strip.relook();
+            }
+        });
+    }
+
+    /** Low sheet with a card per option, each with the real thing inside; the browser above changes on tap. */
+    private void samplePicker(String title, String[] names, int[] order, java.util.function.IntSupplier now, java.util.function.IntUnaryOperator tall,
+            java.util.function.IntFunction<View> made, java.util.function.IntConsumer pick) {
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(LinearLayout.VERTICAL);
         all.setPadding(Ui.dp(this, 17), 0, Ui.dp(this, 17), 0);
-        FrameLayout[] cards = new FrameLayout[STRIPS.length];
-        TextView[] names = new TextView[STRIPS.length];
+        FrameLayout[] cards = new FrameLayout[names.length];
+        TextView[] titles = new TextView[names.length];
         Runnable paint = () -> {
             for (int i = 0; i < cards.length; i++) {
-                boolean on = STRIP_ORDER[i] == favLook();
+                boolean on = order[i] == now.getAsInt();
                 android.graphics.drawable.GradientDrawable face = Ui.round(MoonSky.mix(Ui.BAR, Ui.HONEY, on ? 0.14f : 0.03f), Ui.dp(this, 18));
                 face.setStroke(on ? Ui.dp(this, 2) : Math.max(1, Ui.dp(this, 1) / 2), on ? Ui.HONEY : Ui.a(Ui.TEXT, 0x24));
                 cards[i].setBackground(face);
-                names[i].setTextColor(on ? Ui.HONEY : Ui.DIM);
+                titles[i].setTextColor(on ? Ui.HONEY : Ui.DIM);
                 ((View) cards[i].getParent()).setSelected(on);
             }
         };
         LinearLayout line = null;
-        for (int i = 0; i < STRIPS.length; i++) {
-            final int idx = STRIP_ORDER[i];
+        for (int i = 0; i < names.length; i++) {
+            final int idx = order[i];
             if (i % 2 == 0) {
                 line = new LinearLayout(this);
                 all.addView(line, new LinearLayout.LayoutParams(-1, -2));
@@ -4209,41 +4277,36 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             };
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setPadding(Ui.dp(this, 5), Ui.dp(this, 4), Ui.dp(this, 5), Ui.dp(this, 6));
-            cell.setContentDescription(cap(STRIPS[idx]));
+            cell.setContentDescription(cap(names[idx]));
             android.widget.HorizontalScrollView sample = new android.widget.HorizontalScrollView(this);
             sample.setHorizontalScrollBarEnabled(false);
             sample.setHorizontalFadingEdgeEnabled(true);
             sample.setFadingEdgeLength(Ui.dp(this, 28));
             sample.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            fillQuick(row, favs, idx, false);
-            sample.addView(row, new FrameLayout.LayoutParams(-2, -1));
+            View real = made.apply(idx);
+            sample.addView(real, new FrameLayout.LayoutParams(-2, -1));
             FrameLayout card = new FrameLayout(this);
             card.setPadding(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
-            card.addView(sample, new FrameLayout.LayoutParams(-2, Ui.dp(this, STRIP_H[idx]), Gravity.CENTER));
+            card.addView(sample, new FrameLayout.LayoutParams(-2, Ui.dp(this, tall.applyAsInt(idx)), Gravity.CENTER));
             cards[i] = card;
             cell.addView(card, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
-            names[i] = Ui.label(this, cap(STRIPS[idx]), 13, Ui.DIM);
-            names[i].setTypeface(Ui.medium());
-            names[i].setPadding(0, Ui.dp(this, 4), 0, 0);
-            cell.addView(names[i], new LinearLayout.LayoutParams(-1, -2));
+            titles[i] = Ui.label(this, cap(names[idx]), 13, Ui.DIM);
+            titles[i].setTypeface(Ui.medium());
+            titles[i].setPadding(0, Ui.dp(this, 4), 0, 0);
+            cell.addView(titles[i], new LinearLayout.LayoutParams(-1, -2));
             cell.setOnClickListener(v -> {
-                if (idx == favLook()) {
+                if (idx == now.getAsInt()) {
                     return;
                 }
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                Store.setNum(this, "favlook", idx);
-                quickSig = null;
-                updateQuick();
-                updateQuickHeight();
+                pick.accept(idx);
                 paint.run();
             });
             Ui.press(cell);
             line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1f));
         }
         paint.run();
-        liveSheet("strip style", null, all, false, null);
+        liveSheet(title, null, all, false, null);
     }
 
     /** The little dot on the bar's downloads button. */
@@ -7402,23 +7465,9 @@ public final class MainActivity extends Activity implements ImagePicker.Host {
             Store.setFlag(this, "tabstrip", on);
             reskin(false);
         }));
-        // Tab style: drag to cycle, tap to see both looks.
-        FrameLayout tsMark = new FrameLayout(this);
-        tsMark.setBackground(Ui.round(Ui.a(Ui.HONEY, 0x2E), Ui.dp(this, 20)));
-        tsMark.addView(new Icons(this, Icons.TABS, Ui.TEXT), new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        String[] tabStyleNames = {"Thin strip", "Photo tabs"};
-        int tsAt = Store.tabPhoto(this) ? 1 : 0;
-        LinearLayout tsRow = pickRow(tsMark, "Tab style", tabStyleNames[tsAt]);
-        java.util.function.IntConsumer tsPick = i -> {
-            Store.tabPhoto(this, i == 1);
-            Store.setFlag(this, "tabmode_thin1", true);
-            valueOf(tsRow).setText(tabStyleNames[i]);
-            reskin(false);
-        };
-        tsRow.setOnClickListener(v -> livePick("tab style", tabStyleNames,
-                new String[]{"small icons in a row", "big cards with the page photo"},
-                new View[]{new TabStyleCard(this, 0), new TabStyleCard(this, 1)}, tsAt, tsPick));
-        slideRow(tsRow, valueOf(tsRow), tabStyleNames, tsAt, tsPick);
+        LinearLayout tsRow = pickRow(roundMark(Icons.TABS, Ui.HONEY), "Tab style", TabArt.NAMES[TabArt.look(this)]);
+        tsRow.setOnClickListener(v -> tabPicker());
+        Ui.press(tsRow);
         tabG.addView(tsRow);
         tabG.addView(toggleRow("i:tabs", "names on tabs", "off: just the icon, more fit", Store.flag(this, "tabnames", false), on -> {
             Store.setFlag(this, "tabnames", on);

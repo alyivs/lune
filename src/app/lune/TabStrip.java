@@ -110,6 +110,8 @@ final class TabStrip extends FrameLayout {
         row.setGravity(Gravity.CENTER_VERTICAL);
         // Padding on the right so the + and the last tab don't end up under the fixed button.
         row.setPadding(dp(8), dp(3), dp(44), dp(5));
+        // the folder look goes down to the edge
+        row.setClipToPadding(false);
         scroller.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
         addView(scroller, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         session = makeSession();
@@ -139,6 +141,12 @@ final class TabStrip extends FrameLayout {
             performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             act.swipeTab(dx < 0 ? 1 : -1);
         }
+    }
+
+    /** Another look was chosen: every tab is built again. */
+    void relook() {
+        drawn = null;
+        refresh();
     }
 
     void refresh() {
@@ -365,28 +373,14 @@ final class TabStrip extends FrameLayout {
         });
     }
 
-    /** Background of the current tab: the theme's light coming from the left, over a soft pill. */
-    private android.graphics.drawable.Drawable lit() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{MoonSky.mix(Ui.BG, Ui.HONEY, 0.36f), MoonSky.mix(Ui.BG, Ui.HONEY, 0.14f)});
-        g.setCornerRadius(dp(16));
-        return g;
-    }
-
     private View chip(Tab tab, boolean current, String lbl, String hostRaw, boolean names) {
-        LinearLayout chip = new LinearLayout(getContext());
-        chip.setGravity(Gravity.CENTER_VERTICAL);
-        // Icon only by default: the phone screen is small. The name is optional (settings › bar).
-        // no ✕: holding (or flicking up) closes
-        chip.setPadding(names ? dp(10) : dp(7), 0, names ? dp(13) : dp(7), 0);
-        // only the current one is lit; the others rest directly on the bar
-        chip.setBackground(current ? lit() : null);
+        int look = Math.min(TabArt.SIGHT, TabArt.look(act));
+        LinearLayout chip = face(act, look, current, lbl, Tab.noWww(hostRaw), names, tab.incognito, tab.loading);
         chip.setOnClickListener(v -> {
             if (tab == act.current()) {
                 return;
             }
-            v.setBackground(lit());
+            v.setBackground(new TabArt(act, look, true));
             afterFrame(() -> act.pickTab(tab));
         });
         chip.setOnLongClickListener(v -> {
@@ -395,51 +389,101 @@ final class TabStrip extends FrameLayout {
             return true;
         });
         flickToClose(chip, tab);
-
-        FrameLayout nest = new FrameLayout(getContext());
-        String host = Tab.noWww(hostRaw);
-        if (tab.incognito) {
-            nest.addView(new Icons(act, Icons.MASK, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
-        } else if (!host.isEmpty()) {
-            ImageView fav = new ImageView(getContext());
-            fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            Favicons.into(act, host, fav, () -> { });
-            Ui.clip(fav, dp(5));
-            nest.addView(fav, new FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER));
-        } else {
-            nest.addView(new Icons(act, Icons.HOME, Ui.a(Ui.TEXT, 0xAA)), new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
-        }
-        if (tab.loading) {
-            nest.addView(new Ring(getContext(), tab.incognito ? Ui.PINK : Ui.HONEY), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-        }
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(24), dp(24));
-        chip.addView(nest, ilp);
-
-        if (!names) {
-            nest.setContentDescription(lbl);
-        }
-        if (names) {
-            TextView name = new TextView(getContext());
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            name.setSingleLine(true);
-            name.setIncludeFontPadding(false);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            name.setMaxWidth(current ? dp(150) : dp(92));
-            name.setText(lbl);
-            name.setTextColor(current ? Ui.TEXT : Ui.a(Ui.TEXT, 0xA0));
-            if (current) {
-                name.setTypeface(Ui.medium());
-            }
-            chip.addView(name);
-        }
-        ilp.rightMargin = names ? dp(7) : 0;
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        lp.rightMargin = dp(4);
-        chip.setLayoutParams(lp);
         if (current) {
             activeChip = chip;
         }
+        return chip;
+    }
+
+    /** How a tab looks, with nothing that answers to touch: the strip and the samples of the picker use it. */
+    static LinearLayout face(Context c, int look, boolean current, String lbl, String host, boolean names, boolean incognito, boolean loading) {
+        float u = c.getResources().getDisplayMetrics().density;
+        java.util.function.IntUnaryOperator dp = v -> Math.round(u * v);
+        boolean words = look == TabArt.WORDS;
+        // Icon only by default: the phone screen is small. The name is optional (settings > bar), except where the look is made of it.
+        boolean named = words || (look == TabArt.PLANETS ? names && current : names);
+        LinearLayout chip = new LinearLayout(c);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        // no close button: holding (or flicking up) closes
+        int end = named ? 13 : 7;
+        if (look == TabArt.MOON && current) {
+            end = 34;
+        }
+        chip.setPadding(dp.applyAsInt(words ? 6 : look == TabArt.PLANETS ? 4 : named ? 10 : 7), 0, dp.applyAsInt(words ? 6 : look == TabArt.PLANETS && !named ? 4 : end), 0);
+        chip.setBackground(new TabArt(c, look, current));
+        int solid = Ui.light() ? 0xFFFFFFFF : Ui.BG;
+        int ink = look == TabArt.SOLID && current ? solid : current ? Ui.TEXT : Ui.a(Ui.TEXT, 0xA0);
+
+        if (words) {
+            // the current one has a point of light before its name
+            View dot = new View(c);
+            dot.setBackground(Ui.round(loading ? Ui.PINK : current ? Ui.HONEY : 0, dp.applyAsInt(3)));
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp.applyAsInt(current || loading ? 5 : 0), dp.applyAsInt(5));
+            dl.rightMargin = dp.applyAsInt(current || loading ? 7 : 0);
+            chip.addView(dot, dl);
+        } else {
+            FrameLayout nest = new FrameLayout(c);
+            boolean planet = look == TabArt.PLANETS && !incognito && !host.isEmpty();
+            if (planet) {
+                Planet ball = new Planet(c, 10);
+                String letter = host.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+                int tint = Palette.tileColor(host);
+                ball.set(Favicons.peek(host), letter, tint);
+                Favicons.ensure(c, host, () -> ball.set(Favicons.peek(host), letter, tint));
+                ball.setAlpha(current ? 1f : 0.8f);
+                nest.addView(ball, new FrameLayout.LayoutParams(-1, -1));
+            } else if (incognito || host.isEmpty()) {
+                nest.addView(new Icons(c, incognito ? Icons.MASK : Icons.HOME, look == TabArt.SOLID && current ? solid : Ui.a(Ui.TEXT, 0xAA)),
+                        new FrameLayout.LayoutParams(dp.applyAsInt(18), dp.applyAsInt(18), Gravity.CENTER));
+            } else {
+                ImageView fav = new ImageView(c);
+                fav.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Favicons.into(c, host, fav, () -> {
+                    // a black drawing with no background would vanish on a dark bar
+                    android.graphics.Bitmap b = Favicons.peek(host);
+                    if (!Ui.light() && !(look == TabArt.SOLID && current) && b != null && Planet.darkGlyph(b)) {
+                        fav.setColorFilter(Ui.TEXT, android.graphics.PorterDuff.Mode.SRC_IN);
+                    }
+                });
+                Ui.clip(fav, dp.applyAsInt(5));
+                nest.addView(fav, new FrameLayout.LayoutParams(dp.applyAsInt(17), dp.applyAsInt(17), Gravity.CENTER));
+            }
+            int size = dp.applyAsInt(planet ? 30 : 24);
+            if (loading) {
+                nest.addView(new Ring(c, look == TabArt.SOLID && current ? solid : incognito ? Ui.PINK : Ui.HONEY), new FrameLayout.LayoutParams(dp.applyAsInt(24), dp.applyAsInt(24), Gravity.CENTER));
+            }
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(size, size);
+            ilp.rightMargin = named ? dp.applyAsInt(planet ? 4 : 7) : 0;
+            chip.addView(nest, ilp);
+        }
+        if (named) {
+            TextView name = new TextView(c);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, words ? current ? 17 : 14 : look == TabArt.SIGHT ? 12 : 13);
+            name.setSingleLine(true);
+            name.setIncludeFontPadding(false);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setMaxWidth(dp.applyAsInt(current ? 150 : 92));
+            name.setText(lbl);
+            name.setTextColor(ink);
+            if (words) {
+                name.setTypeface(Ui.serif());
+            } else if (look == TabArt.SIGHT) {
+                name.setTypeface(Typeface.MONOSPACE);
+            } else if (current) {
+                name.setTypeface(Ui.medium());
+            }
+            chip.addView(name);
+        } else {
+            chip.setContentDescription(lbl);
+        }
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.rightMargin = dp.applyAsInt(look == TabArt.GLASS ? 6 : look == TabArt.FOLDER ? 3 : 4);
+        if (look == TabArt.FOLDER) {
+            lp.gravity = Gravity.TOP;
+            lp.bottomMargin = -dp.applyAsInt(5);
+        }
+        chip.setLayoutParams(lp);
         return chip;
     }
 
